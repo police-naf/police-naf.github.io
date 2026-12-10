@@ -4424,6 +4424,125 @@ body::before { content:""; position:fixed; inset:0 0 auto 0; height:3px; z-index
 }
 body div.hero-search-live > input { border:0 !important; background:transparent !important; box-shadow:none !important; }
 </style>
+<style id="visual-fix-v2">
+/* ===== owner-photo fixes 2026-12-11 — visual only ===== */
+/* toasts: dedicated stack above the mobile bottom nav, never over it;
+   clicks pass through the wrap so nothing interactive is blocked */
+body .toast-wrap { pointer-events:none; }
+body .toast-wrap .toast { pointer-events:auto; }
+@media (max-width:820px) {
+  body .toast-wrap { bottom:calc(82px + env(safe-area-inset-bottom)) !important;
+    left:12px !important; right:12px !important; max-width:none !important; align-items:stretch; }
+  body .toast { text-align:center; }
+}
+/* offline banner: fixed but below the sticky header, never over controls */
+body .offline-banner { top:calc(86px + env(safe-area-inset-top)) !important; z-index:94 !important; }
+/* when the persistent sync banner is up it carries the same message —
+   the floating offline banner must not cover its text */
+body:has(#nafSyncAlertBanner) .offline-banner { display:none !important; }
+@media (max-width:820px) {
+  body .offline-banner { top:calc(80px + env(safe-area-inset-top)) !important; }
+}
+/* light mode: dark-mode pastel text colours become readable dark tones.
+   Inline-style alert boxes (attribute selectors) + pastel classes. */
+body.theme-light [style*="color:#fecaca"], body.viewer-mode:not(.theme-dark) [style*="color:#fecaca"],
+body.theme-light [style*="color:#fca5a5"], body.viewer-mode:not(.theme-dark) [style*="color:#fca5a5"],
+body.theme-light [style*="color:#f87171"], body.viewer-mode:not(.theme-dark) [style*="color:#f87171"] { color:#991b1b !important; }
+body.theme-light [style*="color:#fcd34d"], body.viewer-mode:not(.theme-dark) [style*="color:#fcd34d"],
+body.theme-light [style*="color:#fbbf24"], body.viewer-mode:not(.theme-dark) [style*="color:#fbbf24"] { color:#92400e !important; }
+body.theme-light [style*="color:#6ee7b7"], body.viewer-mode:not(.theme-dark) [style*="color:#6ee7b7"],
+body.theme-light [style*="color:#34d399"], body.viewer-mode:not(.theme-dark) [style*="color:#34d399"] { color:#047857 !important; }
+body.theme-light [style*="color:#93c5fd"], body.viewer-mode:not(.theme-dark) [style*="color:#93c5fd"],
+body.theme-light [style*="color:#bae6fd"], body.viewer-mode:not(.theme-dark) [style*="color:#bae6fd"] { color:#1d4ed8 !important; }
+body.theme-light [style*="color:#7dd3fc"], body.viewer-mode:not(.theme-dark) [style*="color:#7dd3fc"],
+body.theme-light [style*="color:#67e8f9"], body.viewer-mode:not(.theme-dark) [style*="color:#67e8f9"] { color:#0369a1 !important; }
+body.theme-light .alert-danger, body.viewer-mode:not(.theme-dark) .alert-danger,
+body.theme-light .error-msg, body.viewer-mode:not(.theme-dark) .error-msg,
+body.theme-light .delta-down, body.viewer-mode:not(.theme-dark) .delta-down,
+body.theme-light .pct-low, body.viewer-mode:not(.theme-dark) .pct-low,
+body.theme-light .sym-cross, body.viewer-mode:not(.theme-dark) .sym-cross,
+body.theme-light .chip-excluded, body.viewer-mode:not(.theme-dark) .chip-excluded,
+body.theme-light .team-arrest, body.viewer-mode:not(.theme-dark) .team-arrest,
+body.theme-light .sched-type-meeting, body.viewer-mode:not(.theme-dark) .sched-type-meeting,
+body.theme-light .btn-danger, body.viewer-mode:not(.theme-dark) .btn-danger { color:#991b1b !important; }
+body.theme-light .alert-warn, body.viewer-mode:not(.theme-dark) .alert-warn,
+body.theme-light .pct-mid, body.viewer-mode:not(.theme-dark) .pct-mid,
+body.theme-light .sym-late, body.viewer-mode:not(.theme-dark) .sym-late,
+body.theme-light .badge-save.dirty, body.viewer-mode:not(.theme-dark) .badge-save.dirty,
+body.theme-light .rank-pill-1, body.viewer-mode:not(.theme-dark) .rank-pill-1,
+body.theme-light .team-swat, body.viewer-mode:not(.theme-dark) .team-swat,
+body.theme-light .off-badge-nom, body.viewer-mode:not(.theme-dark) .off-badge-nom,
+body.theme-light .off-badge-star, body.viewer-mode:not(.theme-dark) .off-badge-star,
+body.theme-light .sched-type-eval, body.viewer-mode:not(.theme-dark) .sched-type-eval { color:#92400e !important; }
+body.theme-light .rank-pill-3, body.viewer-mode:not(.theme-dark) .rank-pill-3,
+body.theme-light .team-badge-exam, body.viewer-mode:not(.theme-dark) .team-badge-exam { color:#9a3412 !important; }
+body.theme-light .alert-ok, body.viewer-mode:not(.theme-dark) .alert-ok,
+body.theme-light .delta-up, body.viewer-mode:not(.theme-dark) .delta-up,
+body.theme-light .pct-high, body.viewer-mode:not(.theme-dark) .pct-high,
+body.theme-light .sym-check, body.viewer-mode:not(.theme-dark) .sym-check,
+body.theme-light .chip-active, body.viewer-mode:not(.theme-dark) .chip-active,
+body.theme-light .badge-week, body.viewer-mode:not(.theme-dark) .badge-week,
+body.theme-light .badge-save, body.viewer-mode:not(.theme-dark) .badge-save,
+body.theme-light .team-sof, body.viewer-mode:not(.theme-dark) .team-sof,
+body.theme-light .sched-type-event, body.viewer-mode:not(.theme-dark) .sched-type-event,
+body.theme-light .leader-grade, body.viewer-mode:not(.theme-dark) .leader-grade,
+body.theme-light .cma-other-final, body.viewer-mode:not(.theme-dark) .cma-other-final { color:#047857 !important; }
+body.theme-light .badge-faction, body.viewer-mode:not(.theme-dark) .badge-faction,
+body.theme-light .badge-role, body.viewer-mode:not(.theme-dark) .badge-role,
+body.theme-light .team-fbi, body.viewer-mode:not(.theme-dark) .team-fbi { color:#1d4ed8 !important; }
+body.theme-light .badge-publish.published, body.viewer-mode:not(.theme-dark) .badge-publish.published,
+body.theme-light .team-fto, body.viewer-mode:not(.theme-dark) .team-fto,
+body.theme-light .team-media, body.viewer-mode:not(.theme-dark) .team-media,
+body.theme-light .sym-exc, body.viewer-mode:not(.theme-dark) .sym-exc,
+body.theme-light .off-rank-badge, body.viewer-mode:not(.theme-dark) .off-rank-badge,
+body.theme-light .sched-type-joint, body.viewer-mode:not(.theme-dark) .sched-type-joint,
+body.theme-light .cal-day-head, body.viewer-mode:not(.theme-dark) .cal-day-head,
+body.theme-light .cal-today .cal-day-head, body.viewer-mode:not(.theme-dark) .cal-today .cal-day-head,
+body.theme-light .cal-chip-time, body.viewer-mode:not(.theme-dark) .cal-chip-time { color:#0369a1 !important; }
+body.theme-light .badge-publish, body.viewer-mode:not(.theme-dark) .badge-publish,
+body.theme-light .rank-pill-2, body.viewer-mode:not(.theme-dark) .rank-pill-2,
+body.theme-light .sched-type-custom, body.viewer-mode:not(.theme-dark) .sched-type-custom,
+body.theme-light .delta-flat, body.viewer-mode:not(.theme-dark) .delta-flat,
+body.theme-light .sym-dash, body.viewer-mode:not(.theme-dark) .sym-dash { color:#475569 !important; }
+/* dark mode: violet accent text was 3.97:1 on soft tint — lighten text only */
+body.theme-dark .badge, body.theme-dark .mobile-bottom-nav .mbn-item.active,
+body.theme-dark .drawer-item.active, body.theme-dark .drawer-item[aria-current="page"],
+body.theme-dark .btn.btn-cyan { color:#b3a1ff !important; }
+/* schedule event cards — Proton surfaces + one semantic accent system:
+   MEETING violet #6d4aff · JOINT cyan #0891b2 · EVAL amber #d97706 ·
+   EVENT emerald #059669 · CUSTOM slate #64748b (same in chips/cards/badges) */
+body .cal-day { background:var(--bg-card) !important; border:1px solid var(--border) !important;
+  border-radius:12px !important; padding:10px !important; box-shadow:var(--shadow-card); }
+body .cal-day-head { color:var(--text-main) !important; font-size:.82rem; margin-bottom:8px; }
+body .cal-day.cal-today { border-color:#6d4aff !important; box-shadow:0 0 0 1px #6d4aff inset, var(--shadow-card) !important; }
+body .cal-today .cal-day-head { color:var(--accent) !important; }
+body .cal-chip { background:color-mix(in srgb, var(--cal-color, #6d4aff) 9%, var(--bg-card)) !important;
+  border:1px solid color-mix(in srgb, var(--cal-color, #6d4aff) 32%, transparent) !important;
+  border-inline-start:3px solid var(--cal-color, #6d4aff) !important;
+  border-radius:10px !important; padding:8px 10px !important; margin-bottom:8px !important;
+  text-align:start; line-height:1.55; box-shadow:0 1px 4px rgba(55,37,128,.06); }
+body .cal-chip-time { font-family:'Inter','IBM Plex Sans Arabic',sans-serif; font-size:.8rem;
+  font-weight:700; letter-spacing:.03em; font-variant-numeric:tabular-nums; direction:ltr; text-align:end;
+  color:color-mix(in srgb, var(--cal-color, #6d4aff) 78%, #1b1340) !important; }
+body.theme-dark .cal-chip-time { color:color-mix(in srgb, var(--cal-color, #8a6eff) 55%, #ffffff) !important; }
+body .cal-chip-title { color:var(--text-main) !important; font-size:.78rem; font-weight:700; }
+body .cal-empty { color:var(--text-muted) !important; }
+body .sched-section-title { color:var(--text-main) !important; }
+body .sched-pro-card { background:linear-gradient(165deg, color-mix(in srgb, var(--card-accent, #6d4aff) 7%, var(--bg-card)), var(--bg-card)) !important;
+  border:1px solid var(--border) !important; border-radius:12px !important; box-shadow:var(--shadow-card); }
+body .sched-pro-card.type-meeting { --card-accent:#6d4aff; border-color:rgba(109,74,255,.4) !important; }
+body .sched-pro-card.type-joint { --card-accent:#0891b2; border-color:rgba(8,145,178,.38) !important; }
+body .sched-type-meeting { background:rgba(109,74,255,.12) !important; border-color:rgba(109,74,255,.45) !important; }
+body.theme-light .sched-type-meeting, body.viewer-mode:not(.theme-dark) .sched-type-meeting { color:#5b36f2 !important; }
+body.theme-dark .sched-type-meeting { color:#b3a1ff !important; }
+body .sched-day-chip { background:var(--bg-s3) !important; border:1px solid var(--border) !important; color:var(--text-sub) !important; }
+body .sched-time-box { background:var(--accent-soft) !important; border:1px solid var(--gold-line) !important;
+  color:var(--text-main) !important; font-variant-numeric:tabular-nums; }
+body .sched-note-box { background:var(--bg-s3) !important; color:var(--text-sub) !important; }
+/* skeleton bars: visible violet shimmer in both modes */
+body .skeleton-line { background:linear-gradient(90deg, rgba(109,74,255,.10) 25%, rgba(109,74,255,.24) 50%, rgba(109,74,255,.10) 75%) !important;
+  background-size:200% 100% !important; }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -4637,7 +4756,7 @@ body div.hero-search-live > input { border:0 !important; background:transparent 
         <button type="button" class="drawer-item hidden" id="drawerAuditLogBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg> سجل التعديلات</button>
         <button type="button" class="drawer-item hidden" id="drawerBackupsBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> مركز الاسترجاع</button>
       </nav>
-      <div class="drawer-foot">One State • GLENDALE NAF<br />V1.3.1</div>
+      <div class="drawer-foot">One State • GLENDALE NAF<br />v2.0.0</div>
     </aside>
 
     <!-- v1.4.0: fixed mobile bottom navigation (one-hand use) -->
@@ -5094,7 +5213,7 @@ body div.hero-search-live > input { border:0 !important; background:transparent 
   <div id="loginModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 id="loginModalTitle" class="modal-title">تسجيل الدخول حسب الدور <span style="font-size:0.7rem;color:var(--text-muted);font-weight:700;">V1.3.1</span></h3>
+        <h3 id="loginModalTitle" class="modal-title">تسجيل الدخول حسب الدور <span style="font-size:0.7rem;color:var(--text-muted);font-weight:700;">v2.0.0</span></h3>
         <button type="button" class="btn btn-sm" data-close-modal="loginModal">✕</button>
       </div>
       <form id="loginForm" class="modal-body">
@@ -7964,7 +8083,7 @@ body div.hero-search-live > input { border:0 !important; background:transparent 
         if (!attempts.length) html += '<span style="color:var(--text-muted);">لا توجد محاولات مسجّلة بعد.</span>';
         attempts.slice(0, 30).forEach((a) => {
           const t = a.ts ? new Date(a.ts).toLocaleString("ar-DZ") : "";
-          html += '<div style="border-bottom:1px solid rgba(148,163,184,.2);padding:4px 0;">' + (a.success ? "" : "") + " " + escapeHtml(a.role || "?") + " — " + escapeHtml(t) + (a.success ? " (ناجح)" : " (فاشل)") + "</div>";
+          html += '<div style="border-bottom:1px solid rgba(148,163,184,.2);padding:4px 0;"><bdi>' + escapeHtml(a.role || "?") + '</bdi> — <span dir="auto" style="unicode-bidi:isolate;">' + escapeHtml(t) + "</span>" + (a.success ? " (ناجح)" : " (فاشل)") + "</div>";
         });
         // v6.3.0: local storage usage — quota failures used to be silent.
         let storageHtml = "";
@@ -7976,7 +8095,7 @@ body div.hero-search-live > input { border:0 !important; background:transparent 
           }
           const kb = Math.round((bytes * 2) / 1024);
           const pct = Math.min(100, Math.round((bytes * 2) / (5 * 1024 * 1024) * 100));
-          storageHtml = '<div style="border:1px solid rgba(148,163,184,.25);border-radius:10px;padding:8px 10px;margin-bottom:10px;"><b>تخزين هذا الجهاز:</b> ~' + kb + ' KB (' + pct + '% من حدّ ~5MB التقريبي)' + (pct >= 80 ? ' — <b style="color:#f87171;">قارب الامتلاء! صدّر نسخة احتياطية واحذف أرشيفاً قديماً.</b>' : '') + "</div>";
+          storageHtml = '<div style="border:1px solid rgba(148,163,184,.25);border-radius:10px;padding:8px 10px;margin-bottom:10px;"><b>تخزين هذا الجهاز:</b> <bdi>~' + kb + ' KB</bdi> (<bdi>' + pct + '%</bdi> من حدّ <bdi>~5MB</bdi> التقريبي)' + (pct >= 80 ? ' — <b style="color:#f87171;">قارب الامتلاء! صدّر نسخة احتياطية واحذف أرشيفاً قديماً.</b>' : '') + "</div>";
         } catch (_) {}
         el.innerHTML = storageHtml + html;
       }
@@ -7992,7 +8111,7 @@ body div.hero-search-live > input { border:0 !important; background:transparent 
           const t = e.ts ? new Date(e.ts).toLocaleString("ar-DZ") : "";
           html += '<div style="border-bottom:1px solid rgba(148,163,184,.2);padding:5px 0;">'
             + "<b>" + escapeHtml(e.action || "") + "</b> — " + escapeHtml(e.detail || "")
-            + ' <span style="color:var(--text-muted);">(' + escapeHtml(e.role || e.user || "") + " • " + escapeHtml(t) + ")</span>"
+            + ' <span style="color:var(--text-muted);">(<bdi>' + escapeHtml(e.role || e.user || "") + '</bdi> • <span dir="auto" style="unicode-bidi:isolate;">' + escapeHtml(t) + "</span>)</span>"
             + ((e.oldValue !== undefined || e.newValue !== undefined) ? '<br><span style="color:var(--text-muted);">قبل: ' + escapeHtml(String(e.oldValue ?? "")) + " ← بعد: " + escapeHtml(String(e.newValue ?? "")) + "</span>" : "")
             + "</div>";
         });
@@ -13886,7 +14005,7 @@ body div.hero-search-live > input { border:0 !important; background:transparent 
           else other.push(it);
         });
         const todayName = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"][new Date().getDay()];
-        const catColor = { JOINT: "#22d3ee", MEETING: "#ef4444", EVAL: "#f59e0b", EVENT: "#a78bfa", CUSTOM: "#94a3b8" };
+        const catColor = { JOINT: "#0891b2", MEETING: "#6d4aff", EVAL: "#d97706", EVENT: "#059669", CUSTOM: "#64748b" };
         const catOf = (it) => {
           const c = String(it.category || "").toUpperCase();
           return ["JOINT", "MEETING", "EVAL", "EVENT", "CUSTOM"].includes(c) ? c : "CUSTOM";
@@ -19843,21 +19962,24 @@ ${cmaOwnOnly ? othersHtml : `
           el = document.createElement("div");
           el.id = "nafSyncAlertBanner";
           el.setAttribute("role", "alert");
-          // In-flow sticky banner: it pushes content down instead of
-          // overlaying the header, so the week/role/logout/theme
-          // controls are never covered or made unclickable.
-          el.style.cssText = "position:sticky;top:8px;z-index:60;background:#7f1d1d;color:#fff;padding:12px 14px;margin:8px 0;font-size:15px;line-height:1.7;text-align:center;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35)";
+          // In-flow banner BELOW the header: the header is sticky
+          // (top:10px, z-index:95), so a sticky banner placed before
+          // it slid underneath the header card and its first line was
+          // clipped (owner photo 2026-12-11). Static flow after the
+          // header can never cover or be covered by the controls.
+          el.style.cssText = "position:static;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;background:#7f1d1d;color:#fff;padding:12px 14px;margin:8px 0;font-size:15px;line-height:1.7;text-align:center;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.35)";
           const msg = document.createElement("span");
           msg.id = "nafSyncAlertText";
+          msg.style.cssText = "flex:1 1 220px;min-width:0";
           const btn = document.createElement("button");
           btn.type = "button";
           btn.textContent = "إعادة تحميل الصفحة الآن";
-          btn.style.cssText = "margin-inline-start:10px;background:#fff;color:#7f1d1d;border:0;border-radius:10px;padding:6px 14px;font-weight:800;cursor:pointer";
+          btn.style.cssText = "flex:0 0 auto;background:#fff;color:#7f1d1d;border:0;border-radius:10px;padding:6px 14px;font-weight:800;cursor:pointer";
           btn.addEventListener("click", () => location.reload());
           el.appendChild(msg); el.appendChild(btn);
           const host = document.querySelector(".container") || document.body;
           const header = host.querySelector ? host.querySelector("header.top-header") : null;
-          if (header && header.parentNode === host) host.insertBefore(el, header);
+          if (header && header.parentNode === host) host.insertBefore(el, header.nextSibling);
           else host.insertBefore(el, host.firstChild);
         }
         const msg = document.getElementById("nafSyncAlertText");
