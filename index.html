@@ -4539,6 +4539,21 @@ body .sched-day-chip { background:var(--bg-s3) !important; border:1px solid var(
 body .sched-time-box { background:var(--accent-soft) !important; border:1px solid var(--gold-line) !important;
   color:var(--text-main) !important; font-variant-numeric:tabular-nums; }
 body .sched-note-box { background:var(--bg-s3) !important; color:var(--text-sub) !important; }
+/* sticky header: solid surface, gap above it filled with page bg so
+   scrolling content never shows clipped under/around the header card */
+html { scroll-padding-top:96px; }
+body .top-header { background:var(--bg-surface) !important; backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important; z-index:95 !important;
+  box-shadow:0 -16px 0 16px var(--bg-base), var(--shadow-card) !important; }
+/* bottom nav: last content scrolls fully clear of the bar */
+@media (max-width:820px) {
+  body { padding-bottom:calc(104px + env(safe-area-inset-bottom)) !important; }
+  body .container { padding-bottom:calc(28px + env(safe-area-inset-bottom)) !important; }
+  body .mobile-bottom-nav { padding-bottom:calc(8px + env(safe-area-inset-bottom)) !important; }
+}
+/* time line: balanced wrap, no orphan timezone word */
+body .sched-time-box { font-size:.8rem !important; line-height:1.65; text-wrap:balance; }
+body .sched-time-box > span { min-width:0; }
 /* skeleton bars: visible violet shimmer in both modes */
 body .skeleton-line { background:linear-gradient(90deg, rgba(109,74,255,.10) 25%, rgba(109,74,255,.24) 50%, rgba(109,74,255,.10) 75%) !important;
   background-size:200% 100% !important; }
@@ -13984,7 +13999,7 @@ body .skeleton-line { background:linear-gradient(90deg, rgba(109,74,255,.10) 25%
         el.innerHTML = `
           <div>
             <div class="next-appt-label">الموعد القادم</div>
-            <div class="next-appt-title">${escapeHtml(it.title || it.typeLabel || "موعد")}</div>
+            <div class="next-appt-title">${bidiLatin(escapeHtml(it.title || it.typeLabel || "موعد"))}</div>
             <div class="next-appt-meta">${escapeHtml(it.typeLabel || "")} • ${escapeHtml(dayTimeClean)}${tzName ? ` (${escapeHtml(tzName)})` : ""}${escapeHtml(localNote)}</div>
           </div>
           <div class="count" data-countdown-to="${next.date.getTime()}" role="timer" aria-label="العدّاد التنازلي للموعد القادم"><div class="cell"><span class="num" data-cd="d">${Math.floor(ms / 86400000)}</span><span class="unit">يوم</span></div><div class="cell"><span class="num" data-cd="h">${String(Math.floor((ms % 86400000) / 3600000)).padStart(2, "0")}</span><span class="unit">ساعة</span></div><div class="cell"><span class="num" data-cd="m">${String(Math.floor((ms % 3600000) / 60000)).padStart(2, "0")}</span><span class="unit">دقيقة</span></div><div class="cell"><span class="num" data-cd="s">${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}</span><span class="unit">ثانية</span></div></div>
@@ -14013,7 +14028,7 @@ body .skeleton-line { background:linear-gradient(90deg, rgba(109,74,255,.10) 25%
         el.innerHTML = V17_WEEK_DAYS.map((d) => {
           const chips = byDay[d].map((it) => {
             const tm = String(it.dayTime || "").match(/(\d{1,2}:\d{2})/);
-            return `<div class="cal-chip" style="--cal-color:${catColor[catOf(it)]};"><div class="cal-chip-time">${tm ? escapeHtml(tm[1]) : "—"}</div><div class="cal-chip-title">${escapeHtml(it.title || it.typeLabel || "موعد")}</div></div>`;
+            return `<div class="cal-chip" style="--cal-color:${catColor[catOf(it)]};"><div class="cal-chip-time">${tm ? escapeHtml(tm[1]) : "—"}</div><div class="cal-chip-title">${bidiLatin(escapeHtml(it.title || it.typeLabel || "موعد"))}</div></div>`;
           }).join("");
           return `<div class="cal-day${d === todayName ? " cal-today" : ""}"><div class="cal-day-head">${d === todayName ? "" : ""}${d}</div>${chips || '<div class="cal-empty">لا مواعيد</div>'}</div>`;
         }).join("") + (other.length ? `<div class="cal-other">مواعيد بدون يوم محدد: ${other.length}</div>` : "");
@@ -15272,12 +15287,12 @@ body .skeleton-line { background:linear-gradient(90deg, rgba(109,74,255,.10) 25%
                   ${typeBadge}
                   <span class="sched-day-chip">${escapeHtml(meta.day)}</span>
                 </div>
-                <div style="font-weight:900;color:#ffffff;font-size:0.94rem;line-height:1.45;">${escapeHtml(sc.title)}</div>
+                <div style="font-weight:900;color:#ffffff;font-size:0.94rem;line-height:1.45;">${bidiLatin(escapeHtml(sc.title))}</div>
                 <div class="sched-time-box">
                   <span><svg class="cat-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> ${escapeHtml(displayTime)}</span>
                 </div>
                 ${(squadChips || statusChips) ? `<div class="sched-tags-row">${squadChips}${statusChips}</div>` : ""}
-                ${sc.notes ? `<div class="sched-note-box">${escapeHtml(sc.notes)}</div>` : ""}
+                ${sc.notes ? `<div class="sched-note-box">${bidiLatin(escapeHtml(sc.notes))}</div>` : ""}
               </div>
             `;
           }).join("");
@@ -16867,6 +16882,13 @@ ${cmaOwnOnly ? othersHtml : `
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
+      }
+
+      // Visual only: isolate Latin runs (team names/pairs) inside
+      // Arabic text so parentheses and + order render correctly.
+      function bidiLatin(escaped) {
+        return String(escaped).replace(/\([A-Z][A-Z ]*(?:\+[A-Z ]+)?\)|[A-Z]{2,}(?:\s*\+\s*[A-Z]{2,})*/g,
+          (m) => '<bdi dir="ltr">' + m + '</bdi>');
       }
 
       function escapeAttr(str) {
