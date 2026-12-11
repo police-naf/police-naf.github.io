@@ -4987,6 +4987,16 @@ body table.sup-table tbody td:nth-child(16) {
 body table.sup-table thead th.day-head:last-of-type {
   border-inline-end:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
 </style>
+<style id="name-contrast-v15">
+/* names readable in BOTH modes, all tables/roles (was #ffffff base) */
+body table td.name-cell, body .name-cell { color:var(--text-main) !important; }
+body table td.name-cell .input, body table td.name-cell input {
+  color:var(--text-main) !important; }
+body .team-summary-table td { color:var(--text-main); }
+body.theme-light .team-summary-table td[style*="color:#6ee7b7"],
+body.viewer-mode:not(.theme-dark) .team-summary-table td[style*="color:#6ee7b7"] {
+  color:#047857 !important; }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -13828,13 +13838,17 @@ body table.sup-table thead th.day-head:last-of-type {
         return Math.round((d + i + t) / 3);
       }
 
-      function calcTeamOverallScore(teamData) {
+      function calcTeamOverallScore(teamData, advisorsOnly) {
         // v16.3.8: a missing/partial team must score 0, not throw.
+        // Stage 15 (owner): advisorsOnly = CMA view — the Colonel's
+        // evaluation never enters a mean/count an advisor can see.
         const safeTeam = teamData || {};
-        const colFinal = calcFinalEvaluatorScore(safeTeam.col || {});
-        const scores = [colFinal];
-        if (safeTeam.col2 && safeTeam.col2.included === true) {
-          scores.push(calcFinalEvaluatorScore(safeTeam.col2));
+        const scores = [];
+        if (!advisorsOnly) {
+          scores.push(calcFinalEvaluatorScore(safeTeam.col || {}));
+          if (safeTeam.col2 && safeTeam.col2.included === true) {
+            scores.push(calcFinalEvaluatorScore(safeTeam.col2));
+          }
         }
 
         ["CMA1", "CMA2"].forEach((advKey) => {
@@ -14998,14 +15012,15 @@ body table.sup-table thead th.day-head:last-of-type {
           });
       }
 
-      function getRankedTeams(sourceTeamEvaluations = appState.teamEvaluations) {
+      function getRankedTeams(sourceTeamEvaluations = appState.teamEvaluations, advisorsOnly = false) {
         return EVALUATED_TEAMS
           .map((team, idx) => {
             const tData = sourceTeamEvaluations?.[team];
             if (!tData) return null;
-            const score = calcTeamOverallScore(tData);
+            const score = calcTeamOverallScore(tData, advisorsOnly);
             const auto = getAutoEvaluationAndNote(score);
-            const includedCount = 1 + (tData.col2 && tData.col2.included === true ? 1 : 0) + ["CMA1", "CMA2"].filter((k) => tData.advisors[k]?.included !== false).length;
+            const includedCount = (advisorsOnly ? 0 : 1 + (tData.col2 && tData.col2.included === true ? 1 : 0)) + ["CMA1", "CMA2"].filter((k) => tData.advisors[k]?.included !== false).length;
+            const totalCount = advisorsOnly ? 2 : 4;
             const excludedAdvisors = ["CMA1", "CMA2"].filter((k) => tData.advisors[k]?.included === false);
             return {
               team,
@@ -15014,6 +15029,7 @@ body table.sup-table thead th.day-head:last-of-type {
               grade: auto.evalLabel,
               autoNote: auto.noteText,
               includedCount,
+              totalCount,
               excludedAdvisors
             };
           })
@@ -15496,7 +15512,7 @@ body table.sup-table thead th.day-head:last-of-type {
         const isViewerRole = currentRole === "VIEWER";
 
         if (barsContainer) {
-          const rankedTeams = getRankedTeams(viewTeamEvaluations());
+          const rankedTeams = getRankedTeams(viewTeamEvaluations(), currentRole === "CMA1" || currentRole === "CMA2");
           barsContainer.innerHTML = rankedTeams.map((rt, idx) => {
             // v16.3.8: shortened so the tile fits on a 360px phone — "4/4"
             // already implies all advisors are counted.
@@ -15517,7 +15533,7 @@ body table.sup-table thead th.day-head:last-of-type {
                   <div class="progress-fill" style="width:${Math.max(0, Math.min(100, rt.score))}%;"></div>
                 </div>
                 <div style="font-size:0.72rem;color:var(--text-muted);">
-                  المحتسبة: ${rt.includedCount}/4${escapeHtml(exclText)}
+                  المحتسبة: ${rt.includedCount}/${rt.totalCount || 4}${escapeHtml(exclText)}
                 </div>
               </div>
             `;
@@ -15849,7 +15865,7 @@ body table.sup-table thead th.day-head:last-of-type {
 
         const renderSingleSnapshotBox = (entry) => {
           const rankedS = getRankedSupervisors(entry.supervisors || []);
-          const rankedT = getRankedTeams(entry.teamEvaluations || {});
+          const rankedT = getRankedTeams(entry.teamEvaluations || {}, currentRole === "CMA1" || currentRole === "CMA2");
           const avg = rankedS.length
             ? Math.round(rankedS.reduce((acc, s) => acc + s.metrics.pct, 0) / rankedS.length)
             : 0;
@@ -15903,7 +15919,14 @@ body table.sup-table thead th.day-head:last-of-type {
         const filterSel = document.getElementById("teamEvaluatorFilter");
         if (filterSel) {
           const colOpt = filterSel.querySelector('option[value="COL"]');
-          if (colOpt) colOpt.hidden = isCmaRole;
+          if (isCmaRole && colOpt) colOpt.remove();
+          if (!isCmaRole && !colOpt) {
+            const o = document.createElement("option");
+            o.value = "COL"; o.textContent = "العقيد العام";
+            const advOpt = filterSel.querySelector('option[value="ADVISORS"]');
+            if (advOpt) filterSel.insertBefore(o, advOpt); else filterSel.appendChild(o);
+          }
+          document.querySelectorAll('[data-export-table="teams"]').forEach((b) => { b.style.display = isCmaRole ? "none" : ""; });
           const allOpt = filterSel.querySelector('option[value="ALL"]');
           if (allOpt) allOpt.textContent = isCmaRole ? "الكل (المستشارون)" : "الكل (العقداء والمستشارون)";
           if (isCmaRole && filterSel.value === "COL") filterSel.value = "ALL";
@@ -15927,19 +15950,19 @@ body table.sup-table thead th.day-head:last-of-type {
                 <div class="team-title-wrap">
                   ${teamIconChip(team)}
                   <span class="${getTeamBadgeClass(team)}" style="font-size:0.95rem;padding:5px 13px;">${escapeHtml(formatTeamLabel(team))}</span>
-                  <h3 style="font-size:1.05rem;font-weight:900;color:#fff;">تقييم فرقة ${escapeHtml(team)}</h3>
+                  <h3 style="font-size:1.05rem;font-weight:900;color:var(--text-main);">تقييم فرقة ${escapeHtml(team)}</h3>
                 </div>
               </div>
               <div style="padding:18px;color:var(--text-muted);font-weight:700;">لا توجد بيانات تقييم لهذه الفرقة في الأسبوع ${view.weekNumber}.</div>
             </article>`;
           }
           const tData = savedTeam;
-          const overallScore = calcTeamOverallScore(tData);
+          const overallScore = calcTeamOverallScore(tData, isCmaRole);
           const autoOverall = getAutoEvaluationAndNote(overallScore);
           // v1.3.9 (Phase 3, B25): no recorded score anywhere means the
           // team was never evaluated — show that, not a fabricated 0%.
-          const teamEvaluated = !!(tData.col && (tData.col.discipline || tData.col.interaction || tData.col.tasks))
-            || !!(tData.col2 && (tData.col2.discipline || tData.col2.interaction || tData.col2.tasks))
+          const teamEvaluated = (!isCmaRole && !!(tData.col && (tData.col.discipline || tData.col.interaction || tData.col.tasks)))
+            || (!isCmaRole && !!(tData.col2 && (tData.col2.discipline || tData.col2.interaction || tData.col2.tasks)))
             || ["CMA1", "CMA2"].some((k) => {
                 const a = tData.advisors && tData.advisors[k];
                 return !!(a && (a.discipline || a.interaction || a.tasks));
@@ -16151,9 +16174,9 @@ body table.sup-table thead th.day-head:last-of-type {
                 <div class="team-title-wrap">
                   ${teamIconChip(team)}
                   <span class="${getTeamBadgeClass(team)}" style="font-size:0.95rem;padding:5px 13px;">${escapeHtml(formatTeamLabel(team))}</span>
-                  <h3 style="font-size:1.05rem;font-weight:900;color:#fff;">تقييم فرقة ${escapeHtml(team)}</h3>
+                  <h3 style="font-size:1.05rem;font-weight:900;color:var(--text-main);">تقييم فرقة ${escapeHtml(team)}</h3>
                 </div>
-                <div class="team-overall-pill">${teamEvaluated ? `التقييم العام للفرقة: ${escapeHtml(autoOverall.evalLabel)} (${overallScore}%)` : "التقييم العام للفرقة: لم يُقيَّم بعد"}</div>
+                <div class="team-overall-pill">${teamEvaluated ? `${isCmaRole ? "متوسط تقييم المستشارين" : "التقييم العام للفرقة"}: ${escapeHtml(autoOverall.evalLabel)} (${overallScore}%)` : (isCmaRole ? "متوسط تقييم المستشارين: لم يُقيَّم بعد" : "التقييم العام للفرقة: لم يُقيَّم بعد")}</div>
               </div>
 
               <div class="evaluators-grid">
@@ -16331,7 +16354,7 @@ ${cmaOwnOnly ? othersHtml : `
                     <tbody>
                       ${summaryRows.map((sr) => `
                         <tr style="${sr.status === "مستبعد" ? "opacity:0.55;" : ""}">
-                          <td style="font-weight:800;color:#fff;">${escapeHtml(sr.actor)}</td>
+                          <td style="font-weight:800;color:var(--text-main);">${escapeHtml(sr.actor)}</td>
                           <td>${escapeHtml(sr.status)}</td>
                           <td>${sr.d} / 100</td>
                           <td>${sr.i} / 100</td>
@@ -16508,7 +16531,7 @@ ${cmaOwnOnly ? othersHtml : `
           EVALUATED_TEAMS.forEach((team) => {
             const tData = w.teamEvaluations && w.teamEvaluations[team];
             if (!tData) return;
-            const score = calcTeamOverallScore(tData);
+            const score = calcTeamOverallScore(tData, currentRole === "CMA1" || currentRole === "CMA2");
             if (typeof score !== "number" || isNaN(score)) return;
             (byTeam[team] = byTeam[team] || []).push(score);
           });
@@ -17936,6 +17959,10 @@ ${cmaOwnOnly ? othersHtml : `
         if (confirmBtn) confirmBtn.disabled = !ok;
       }
       function openExportModal(tableKind) {
+        if (tableKind === "teams" && (currentRole === "CMA1" || currentRole === "CMA2")) {
+          showToast("تصدير تقييم الفرق غير متاح للمستشارين.");
+          return;
+        }
         exportTableKind = tableKind || "supervision";
         const titles = { supervision: "جدول المهام الإشرافية", teams: "تقييم الفرق", officers: "متابعة الضباط", schedule: "جدول المواعيد والتدريبات" };
         const titleEl = document.getElementById("exportModalTitle");
