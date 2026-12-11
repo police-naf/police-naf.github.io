@@ -16768,13 +16768,7 @@ ${cmaOwnOnly ? othersHtml : `
 
         const toolbar = document.getElementById("officerToolbar");
         if (toolbar) {
-          const meetingSelect = isColRole(currentRole) ? `
-            <label style="font-weight:800;">يوم اجتماع الفرقة:</label>
-            <select id="officerMeetingDaySelect" class="select" style="min-height:36px;">
-              <option value="" ${!meetingDay ? "selected" : ""}>— غير محدد —</option>
-              ${OFFICER_DAYS.map((d) => `<option value="${d.key}" ${meetingDay === d.key ? "selected" : ""}>${d.label}</option>`).join("")}
-            </select>
-          ` : (meetingDayLabel ? `<span style="font-weight:800;">اجتماع الفرقة: ${meetingDayLabel}</span>` : "");
+          const meetingSelect = ""; // owner 2026-12-11: meeting-day selector removed (day fixed/known); officerMeetingDays data+logic unchanged
           toolbar.innerHTML = `
             <span style="font-weight:900;">فرقة ${div}</span>
             <span style="font-weight:800;color:var(--text-muted);">${officers.length} ضابط</span>
@@ -18780,16 +18774,6 @@ ${cmaOwnOnly ? othersHtml : `
             }
           });
           officersView.addEventListener("change", (e) => {
-            if (e.target && e.target.id === "officerMeetingDaySelect") {
-              const div = activeOfficerDiv;
-              if (!isColRole(currentRole)) return;
-              if (!appState.officerMeetingDays) appState.officerMeetingDays = createDefaultOfficerMeetingDays();
-              appState.officerMeetingDays[div] = e.target.value || "";
-              markDirty();
-              saveState(false);
-              renderAll();
-              return;
-            }
             if (e.target && e.target.id === "officerAuditFilter") {
               renderOfficers();
               return;
