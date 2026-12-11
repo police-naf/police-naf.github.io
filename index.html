@@ -4758,6 +4758,168 @@ body table thead th.meeting-col {
   body table.sup-table thead th, body table.off-table thead th { position:static; box-shadow:none; }
 }
 </style>
+<style id="trial-only-v2">
+/* ===== trial-only Andek modes + complaint FAB — additive ===== */
+#themeToggleBtn { position:relative; }
+#themeToggleBtn.theme-auto::after { content:"A"; position:absolute; top:-4px;
+  inset-inline-end:-4px; width:15px; height:15px; border-radius:50%;
+  background:var(--accent); color:#fff; font-size:9px; font-weight:800;
+  display:flex; align-items:center; justify-content:center; line-height:1; }
+/* smoother slide-in drawer (Andek rhythm), table density untouched */
+body .drawer { transition:transform .42s cubic-bezier(.32,.72,0,1) !important;
+  will-change:transform; }
+body .drawer-backdrop { animation:nafFadeIn .3s ease both; }
+@keyframes nafFadeIn { from { opacity:0; } to { opacity:1; } }
+body .drawer-item { transition:background .18s ease, color .18s ease; }
+/* unified monochrome line icons + spacing rhythm */
+body .ntp-tile svg { background:var(--accent-soft) !important; color:var(--accent) !important; }
+body .tab-btn svg, body .drawer-item svg, body .mbn-item svg { color:currentColor; }
+body .panel { margin-bottom:14px; }
+body .sched-toolbar, body .hero-card { margin-bottom:14px; }
+/* complaint FAB — above bottom nav, never covering it */
+#nafComplaintFab { position:fixed; inset-inline-end:16px; z-index:290;
+  bottom:calc(96px + env(safe-area-inset-bottom)); display:inline-flex;
+  align-items:center; gap:7px; height:48px; padding:0 18px; border-radius:999px;
+  border:1px solid var(--border-strong); background:var(--accent); color:#fff;
+  font:inherit; font-size:.9rem; font-weight:800; cursor:pointer;
+  box-shadow:0 10px 28px rgba(55,37,128,.35); }
+#nafComplaintFab:active { transform:scale(.97); }
+/* COL receives complaints — never shows the submit FAB (owner 2026-12-11) */
+#nafComplaintFab.hide { display:none; }
+#nafInboxFab.solo { bottom:calc(96px + env(safe-area-inset-bottom)); }
+#nafInboxFab { position:fixed; inset-inline-end:16px; z-index:290;
+  bottom:calc(156px + env(safe-area-inset-bottom)); display:none;
+  align-items:center; gap:7px; height:44px; padding:0 16px; border-radius:999px;
+  border:1px solid var(--border-strong); background:var(--bg-surface);
+  color:var(--text-main); font:inherit; font-size:.88rem; font-weight:800;
+  cursor:pointer; box-shadow:var(--shadow-card); }
+#nafInboxFab.show { display:inline-flex; }
+#nafInboxBadge { min-width:20px; height:20px; padding:0 6px; border-radius:999px;
+  background:#d63a3a; color:#fff; font-size:.72rem; font-weight:800;
+  display:none; align-items:center; justify-content:center; }
+#nafInboxBadge.show { display:inline-flex; }
+.naf-modal-back { position:fixed; inset:0; z-index:400; background:rgba(10,6,28,.55);
+  display:none; align-items:flex-end; justify-content:center; padding:12px; }
+.naf-modal-back.open { display:flex; animation:nafFadeIn .25s ease both; }
+.naf-modal { width:min(520px,100%); max-height:88vh; overflow-y:auto;
+  background:var(--bg-surface); color:var(--text-main); border:1px solid var(--border);
+  border-radius:18px; padding:18px; box-shadow:var(--shadow-elev); }
+.naf-modal h3 { margin:0 0 4px; font-size:1.05rem; }
+.naf-modal .naf-sub { color:var(--text-muted); font-size:.85rem; margin-bottom:14px; }
+.naf-field { margin-bottom:12px; }
+.naf-field label { display:block; font-size:.85rem; font-weight:700; margin-bottom:6px; }
+.naf-field input, .naf-field select, .naf-field textarea { width:100%; box-sizing:border-box;
+  border:1px solid var(--border-strong); border-radius:10px; padding:10px 12px;
+  background:var(--bg-input); color:var(--text-main); font:inherit; font-size:.92rem; }
+.naf-field textarea { min-height:110px; resize:vertical; }
+.naf-err { display:none; background:rgba(214,58,58,.1); border:1px solid rgba(214,58,58,.4);
+  color:#b91c1c; border-radius:10px; padding:9px 12px; font-size:.86rem; margin-bottom:12px; }
+body.theme-dark .naf-err { color:#fca5a5; }
+.naf-err.show { display:block; }
+.naf-actions { display:flex; gap:8px; margin-top:14px; }
+.naf-actions button { flex:1; height:44px; border-radius:12px; font:inherit;
+  font-weight:800; cursor:pointer; border:1px solid var(--border-strong);
+  background:var(--bg-surface); color:var(--text-main); }
+.naf-actions button.primary { background:var(--accent); border-color:transparent; color:#fff; }
+.naf-actions button:disabled { opacity:.55; cursor:default; }
+.naf-complaint { border:1px solid var(--border); border-radius:12px; padding:12px;
+  margin-bottom:10px; background:var(--bg-card); }
+.naf-complaint .naf-meta { display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+  font-size:.78rem; color:var(--text-muted); margin-bottom:6px; }
+.naf-chip { border:1px solid var(--border-strong); border-radius:999px;
+  padding:2px 9px; font-weight:700; color:var(--text-sub); }
+.naf-chip.st-new { background:rgba(214,58,58,.1); color:#b91c1c; border-color:rgba(214,58,58,.4); }
+body.theme-dark .naf-chip.st-new { color:#fca5a5; }
+.naf-chip.st-resolved { background:rgba(28,156,124,.12); color:#047857; border-color:rgba(28,156,124,.4); }
+body.theme-dark .naf-chip.st-resolved { color:#5fd3ae; }
+.naf-complaint .naf-text { white-space:pre-wrap; word-break:break-word; font-size:.92rem; line-height:1.65; }
+.naf-complaint .naf-row { display:flex; gap:8px; margin-top:10px; }
+.naf-complaint .naf-row button { flex:1; height:38px; border-radius:10px; font:inherit;
+  font-size:.85rem; font-weight:700; cursor:pointer; border:1px solid var(--border-strong);
+  background:var(--bg-surface); color:var(--text-main); }
+.naf-empty { text-align:center; color:var(--text-muted); padding:26px 10px; font-size:.92rem; }
+@media (min-width:821px) {
+  #nafComplaintFab { bottom:28px; }
+  #nafInboxFab { bottom:88px; }
+  #nafInboxFab.solo { bottom:28px; }
+  .naf-modal-back { align-items:center; }
+}
+</style>
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<style id="trial-enhancements-v2">
+/* micro-motion + press feedback */
+body .btn, body .tab-btn, body .mbn-item, body .sched-pill-btn,
+body .ntp-tile, body .drawer-item { transition:background .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease; }
+body .btn:active, body .sched-pill-btn:active, body .ntp-tile:active { transform:scale(.97); }
+body .panel, body .hero-card, body .sched-pro-card { transition:box-shadow .2s ease; }
+@keyframes nafSheetUp { from { transform:translateY(26px); opacity:.4; } to { transform:none; opacity:1; } }
+body .naf-modal-back.open .naf-modal { animation:nafSheetUp .34s cubic-bezier(.32,.72,0,1) both; }
+@keyframes nafFabIn { from { transform:translateY(14px); opacity:0; } to { transform:none; opacity:1; } }
+#nafComplaintFab { animation:nafFabIn .45s cubic-bezier(.32,.72,0,1) both; }
+/* focus-visible rings (accessibility) */
+body :focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px; border-radius:6px; }
+/* header shrink on scroll (phone) */
+@media (max-width:820px) {
+  body .top-header { transition:min-height .25s ease, padding .25s ease, box-shadow .25s ease; }
+  body .top-header .brand-logo-img { transition:height .25s ease; }
+  body.naf-scrolled .top-header { min-height:50px; padding-top:4px !important; padding-bottom:4px !important;
+    box-shadow:0 8px 24px -12px rgba(20,12,60,.35); }
+  body.naf-scrolled .top-header .brand-logo-img { height:30px !important; }
+}
+/* skeleton while first data loads */
+#nafSkeleton { margin:14px 12px; display:none; }
+#nafSkeleton.show { display:block; }
+#nafSkeleton .sk { border-radius:14px; margin-bottom:12px;
+  background:linear-gradient(100deg, var(--bg-elevated) 40%, var(--accent-soft) 50%, var(--bg-elevated) 60%);
+  background-size:200% 100%; animation:nafShimmer 1.3s ease-in-out infinite; }
+@keyframes nafShimmer { from { background-position:180% 0; } to { background-position:-20% 0; } }
+/* designed empty states */
+body td[colspan] { text-align:center !important; color:var(--text-muted) !important;
+  font-weight:700; padding:30px 14px !important; line-height:1.8; }
+body .naf-empty { border:1.5px dashed var(--border-strong); border-radius:14px;
+  padding:28px 14px; line-height:1.8; }
+/* search highlight */
+body mark.naf-hl { background:rgba(247,164,29,.38); color:inherit; border-radius:3px; padding:0 1px; }
+body.theme-dark mark.naf-hl { background:rgba(247,164,29,.45); }
+body td.naf-hl-cell { background:rgba(247,164,29,.22) !important; }
+body.theme-dark td.naf-hl-cell { background:rgba(247,164,29,.28) !important; }
+/* back-to-top */
+#nafTopBtn { position:fixed; inset-inline-start:16px; z-index:289;
+  bottom:calc(96px + env(safe-area-inset-bottom)); width:46px; height:46px;
+  border-radius:50%; border:1px solid var(--border-strong);
+  background:var(--bg-surface); color:var(--accent); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:var(--shadow-card); opacity:0; pointer-events:none;
+  transform:translateY(10px); transition:opacity .25s ease, transform .25s ease; }
+#nafTopBtn.show { opacity:1; pointer-events:auto; transform:none; }
+#nafTopBtn:active { transform:scale(.94); }
+/* share week summary */
+#nafShareBtn { display:inline-flex; align-items:center; gap:6px; height:36px;
+  padding:0 14px; border-radius:999px; border:1px solid var(--border-strong);
+  background:var(--accent-soft); color:var(--accent); font:inherit;
+  font-size:.84rem; font-weight:800; cursor:pointer; margin-top:10px; }
+#nafShareBtn:active { transform:scale(.97); }
+@media (min-width:821px) { #nafTopBtn { bottom:28px; } }
+@media (prefers-reduced-motion: reduce) {
+  body .btn, body .tab-btn, body .mbn-item, body .sched-pill-btn, body .ntp-tile,
+  body .drawer-item, body .panel, body .hero-card, body .sched-pro-card,
+  body .top-header, body .top-header .brand-logo-img, #nafTopBtn { transition:none !important; }
+  body .btn:active, body .sched-pill-btn:active, body .ntp-tile:active { transform:none; }
+  body .naf-modal-back.open .naf-modal, #nafComplaintFab, #nafSkeleton .sk { animation:none !important; }
+  html { scroll-behavior:auto !important; }
+}
+@media print {
+  #nafComplaintFab, #nafInboxFab, #nafTopBtn, #nafShareBtn, #nafSkeleton,
+  body .mbn, body .drawer, body .drawer-backdrop, body .tb-actions { display:none !important; }
+  body { background:#fff !important; }
+  body .period-btn, body .team-badge, body .rank-pill, body .off-badge-nom {
+    -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -13768,10 +13930,15 @@ body table thead th.meeting-col {
       // preference that wins over the default until changed again.
       const THEME_PREF_KEY = "glendale_theme_pref_v1";
       function themePref() {
-        try { const v = localStorage.getItem(THEME_PREF_KEY); return (v === "light" || v === "dark") ? v : null; } catch (_) { return null; }
+        try { const v = localStorage.getItem(THEME_PREF_KEY); return (v === "light" || v === "dark" || v === "auto") ? v : null; } catch (_) { return null; }
       }
       function effectiveTheme() {
-        return themePref() || (currentRole === "VIEWER" ? "light" : "dark");
+        const p = themePref();
+        if (p === "auto") {
+          try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+          catch (_) { return "light"; }
+        }
+        return p || (currentRole === "VIEWER" ? "light" : "dark");
       }
       function applyTheme() {
         const eff = effectiveTheme();
@@ -13782,13 +13949,26 @@ body table thead th.meeting-col {
         const cs = document.querySelector('meta[name="color-scheme"]');
         if (cs) cs.setAttribute("content", eff);
         const btn = document.getElementById("themeToggleBtn");
+        if (btn) {
+          const isAuto = themePref() === "auto";
+          btn.classList.toggle("theme-auto", isAuto);
+          btn.title = isAuto ? "المظهر: تلقائي (حسب الهاتف)" : "الوضع الداكن / النهاري / التلقائي";
+          btn.setAttribute("aria-label", btn.title);
+        }
         if (btn && !btn.dataset.bound) {
           btn.dataset.bound = "1";
           btn.addEventListener("click", () => {
-            const next = effectiveTheme() === "light" ? "dark" : "light";
+            const cur = themePref() || effectiveTheme();
+            const next = cur === "light" ? "dark" : (cur === "dark" ? "auto" : "light");
             try { localStorage.setItem(THEME_PREF_KEY, next); } catch (_) {}
             applyTheme();
           });
+          try {
+            const mq = window.matchMedia("(prefers-color-scheme: dark)");
+            const onMq = () => { if (themePref() === "auto") applyTheme(); };
+            if (mq.addEventListener) mq.addEventListener("change", onMq);
+            else if (mq.addListener) mq.addListener(onMq);
+          } catch (_) {}
         }
         syncLogoForTheme();
       }
@@ -21387,5 +21567,351 @@ ${cmaOwnOnly ? othersHtml : `
       try { window.__syncWithFirebaseNow(); } catch (_) {}
     }
   </script>
+<script type="module" id="trial-only-complaints">
+/* Trial-only: floating complaint button + COL inbox (additive).
+   Collection: complaints — create viewer+signed-in, read/update COL,
+   delete COL1 (see firestore.rules). Shares the default Firebase app
+   (and its auth session) created by module-v2.js. */
+(async () => {
+  const CATS = ["مشكلة تقنية", "بيانات / نتائج", "مواعيد وتدريبات", "صلاحيات ودخول", "اقتراح", "أخرى"];
+  const role = () => { try { return sessionStorage.getItem("glendale_active_role") || "VIEWER"; } catch (_) { return "VIEWER"; } };
+  const isCOL = () => ["COL1", "COL2"].includes(role());
+  let db = null, fs = null;
+  async function cloud() {
+    if (db) return { db, fs };
+    const appM = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+    fs = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+    let app;
+    try { app = appM.getApp(); }
+    catch (_) { app = appM.initializeApp({
+      apiKey: "AIzaSyDQk1Ktrz-2BeUIMKhOZadQ6RKP3JL00uw",
+      authDomain: "glendale-naf.firebaseapp.com",
+      projectId: "glendale-naf",
+      storageBucket: "glendale-naf.firebasestorage.app",
+      messagingSenderId: "257498597709",
+      appId: "1:257498597709:web:d0a34847ec14ee35a9cf04",
+      measurementId: "G-S4ERVYBZVF"
+    }); }
+    db = fs.getFirestore(app);
+    return { db, fs };
+  }
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const fab = document.createElement("button");
+  fab.id = "nafComplaintFab"; fab.type = "button";
+  fab.setAttribute("aria-label", "إرسال شكوى أو رسالة إلى القيادة");
+  fab.innerHTML = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>شكوى</span>';
+  document.body.appendChild(fab);
+
+  const inboxFab = document.createElement("button");
+  inboxFab.id = "nafInboxFab"; inboxFab.type = "button";
+  inboxFab.setAttribute("aria-label", "صندوق وارد الشكاوى");
+  inboxFab.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>الشكاوى</span><span id="nafInboxBadge"></span>';
+  document.body.appendChild(inboxFab);
+
+  const back = document.createElement("div");
+  back.className = "naf-modal-back"; back.id = "nafComplaintBack";
+  back.innerHTML = `<div class="naf-modal" role="dialog" aria-modal="true" aria-label="إرسال شكوى">
+    <h3>شكوى / رسالة إلى القيادة</h3>
+    <div class="naf-sub">تصل رسالتك إلى العقيد العام (COL) فقط. الاسم اختياري.</div>
+    <div class="naf-err" id="nafComplaintErr"></div>
+    <div class="naf-field"><label for="nafComplaintName">الاسم (اختياري)</label>
+      <input id="nafComplaintName" type="text" maxlength="60" placeholder="اسمك أو اسم الضابط" /></div>
+    <div class="naf-field"><label for="nafComplaintCat">الفئة</label>
+      <select id="nafComplaintCat">${CATS.map((c) => `<option>${c}</option>`).join("")}</select></div>
+    <div class="naf-field"><label for="nafComplaintText">نص الشكوى</label>
+      <textarea id="nafComplaintText" maxlength="1000" placeholder="اكتب التفاصيل بوضوح…"></textarea></div>
+    <div class="naf-actions">
+      <button type="button" id="nafComplaintCancel">إلغاء</button>
+      <button type="button" class="primary" id="nafComplaintSend">إرسال</button>
+    </div></div>`;
+  document.body.appendChild(back);
+
+  const inboxBack = document.createElement("div");
+  inboxBack.className = "naf-modal-back"; inboxBack.id = "nafInboxBack";
+  inboxBack.innerHTML = `<div class="naf-modal" role="dialog" aria-modal="true" aria-label="صندوق وارد الشكاوى">
+    <h3>صندوق وارد الشكاوى</h3>
+    <div class="naf-sub">شكاوى المشاهدين والقادة — للقيادة فقط.</div>
+    <div class="naf-err" id="nafInboxErr"></div>
+    <div id="nafInboxList"><div class="naf-empty">جاري التحميل…</div></div>
+    <div class="naf-actions"><button type="button" id="nafInboxClose">إغلاق</button></div></div>`;
+  document.body.appendChild(inboxBack);
+
+  const $ = (id) => document.getElementById(id);
+  const openBack = (el) => el.classList.add("open");
+  const closeBack = (el) => el.classList.remove("open");
+  [back, inboxBack].forEach((el) => el.addEventListener("click", (e) => { if (e.target === el) closeBack(el); }));
+  $("nafComplaintCancel").addEventListener("click", () => closeBack(back));
+  $("nafInboxClose").addEventListener("click", () => closeBack(inboxBack));
+  fab.addEventListener("click", () => {
+    if (isCOL()) return; /* COL receives complaints, never submits to himself */
+    $("nafComplaintErr").classList.remove("show");
+    const nameEl = $("nafComplaintName");
+    if (!nameEl.value && role() !== "VIEWER") nameEl.value = role();
+    openBack(back);
+  });
+
+  function rateOk() {
+    try {
+      const now = Date.now();
+      const arr = JSON.parse(localStorage.getItem("naf_complaint_times") || "[]")
+        .filter((t) => now - t < 3600000);
+      if (arr.length >= 3) return false;
+      if (arr.length && now - arr[arr.length - 1] < 30000) return false;
+      arr.push(now);
+      localStorage.setItem("naf_complaint_times", JSON.stringify(arr));
+      return true;
+    } catch (_) { return true; }
+  }
+
+  $("nafComplaintSend").addEventListener("click", async () => {
+    const err = $("nafComplaintErr");
+    const showErr = (m) => { err.textContent = m; err.classList.add("show"); };
+    const name = $("nafComplaintName").value.trim().slice(0, 60);
+    const category = $("nafComplaintCat").value;
+    const text = $("nafComplaintText").value.trim();
+    if (!CATS.includes(category)) return showErr("اختر فئة صحيحة.");
+    if (text.length < 5) return showErr("نص الشكوى قصير جداً — اكتب 5 أحرف على الأقل.");
+    if (text.length > 1000) return showErr("نص الشكوى طويل جداً — الحد 1000 حرف.");
+    if (!rateOk()) return showErr("أرسلت عدة رسائل مؤخراً — انتظر قليلاً ثم حاول مجدداً.");
+    const btn = $("nafComplaintSend");
+    btn.disabled = true; btn.textContent = "جاري الإرسال…";
+    try {
+      const { db, fs } = await cloud();
+      await fs.addDoc(fs.collection(db, "complaints"), {
+        name, role: role(), category, text, status: "new",
+        createdAt: Date.now(), createdAtIso: new Date().toISOString()
+      });
+      $("nafComplaintText").value = "";
+      closeBack(back);
+      if (typeof window.showToast === "function") window.showToast("وصلت شكواك إلى القيادة. شكراً لك.");
+      refreshBadge();
+    } catch (e) {
+      showErr("تعذّر إرسال الشكوى حالياً — تحقق من الاتصال وحاول مجدداً.");
+    } finally {
+      btn.disabled = false; btn.textContent = "إرسال";
+    }
+  });
+
+  async function fetchComplaints() {
+    const { db, fs } = await cloud();
+    const snap = await fs.getDocs(fs.collection(db, "complaints"));
+    const rows = [];
+    snap.forEach((d) => rows.push({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return rows;
+  }
+  async function refreshBadge() {
+    const col = isCOL();
+    inboxFab.classList.toggle("show", col);
+    inboxFab.classList.toggle("solo", col);
+    fab.classList.toggle("hide", col);
+    if (col) closeBack(back);
+    if (!col) return;
+    try {
+      const rows = await fetchComplaints();
+      const unread = rows.filter((r) => r.status === "new").length;
+      const badge = $("nafInboxBadge");
+      badge.textContent = unread ? String(unread) : "";
+      badge.classList.toggle("show", unread > 0);
+    } catch (_) { /* rules may not be published yet — stay quiet */ }
+  }
+  const statusLbl = (s) => s === "resolved" ? "تم الحل" : (s === "read" ? "مقروءة" : "جديدة");
+  async function renderInbox() {
+    const list = $("nafInboxList"), err = $("nafInboxErr");
+    err.classList.remove("show");
+    list.innerHTML = '<div class="naf-empty">جاري التحميل…</div>';
+    let rows;
+    try { rows = await fetchComplaints(); }
+    catch (e) {
+      list.innerHTML = "";
+      err.textContent = "تعذّر تحميل الشكاوى — قد لا تكون قواعد الوصول منشورة بعد.";
+      err.classList.add("show");
+      return;
+    }
+    if (!rows.length) { list.innerHTML = '<div class="naf-empty">لا شكاوى واردة بعد.</div>'; return; }
+    list.innerHTML = rows.map((r) => `
+      <div class="naf-complaint" data-id="${esc(r.id)}">
+        <div class="naf-meta">
+          <span class="naf-chip st-${esc(r.status || "new")}">${statusLbl(r.status)}</span>
+          <span class="naf-chip">${esc(r.category || "أخرى")}</span>
+          <span>${esc(r.name || "بدون اسم")} • ${esc(r.role || "VIEWER")}</span>
+          <span dir="auto" style="unicode-bidi:isolate;">${esc(String(r.createdAtIso || "").slice(0, 16).replace("T", " "))}</span>
+        </div>
+        <div class="naf-text">${esc(r.text || "")}</div>
+        <div class="naf-row">
+          ${r.status === "new" ? '<button type="button" data-act="read">تعليم كمقروءة</button>' : ""}
+          ${r.status !== "resolved" ? '<button type="button" data-act="resolved">تم الحل</button>' : ""}
+          ${role() === "COL1" ? '<button type="button" data-act="delete">حذف</button>' : ""}
+        </div>
+      </div>`).join("");
+    list.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", async () => {
+      const id = b.closest(".naf-complaint").dataset.id;
+      b.disabled = true;
+      try {
+        const { db, fs } = await cloud();
+        if (b.dataset.act === "delete") await fs.deleteDoc(fs.doc(db, "complaints", id));
+        else await fs.updateDoc(fs.doc(db, "complaints", id), { status: b.dataset.act });
+        await renderInbox(); refreshBadge();
+      } catch (e) {
+        err.textContent = "تعذّر تنفيذ الإجراء — تحقق من الصلاحية والاتصال.";
+        err.classList.add("show"); b.disabled = false;
+      }
+    }));
+  }
+  inboxFab.addEventListener("click", () => { openBack(inboxBack); renderInbox(); });
+  refreshBadge();
+  /* role appears in sessionStorage only after login — poll fast (class
+     toggle only for non-COL; fetch only for COL) + refresh on tap */
+  setInterval(refreshBadge, 4000);
+  let lastTapRefresh = 0;
+  document.addEventListener("click", () => {
+    const now = Date.now();
+    if (now - lastTapRefresh > 3000) { lastTapRefresh = now; refreshBadge(); }
+  }, { passive: true });
+  window.__nafComplaints = { refreshBadge, renderInbox };
+})();
+</script>
+<script id="trial-enhancements">
+/* Trial-only enhancement pack — visual/UX only. */
+(() => {
+  const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
+  const buzz = () => { try { if (!reduced() && navigator.vibrate) navigator.vibrate(8); } catch (_) {} };
+
+  /* header shrink + back-to-top visibility (passive, rAF-throttled) */
+  const topBtn = document.createElement("button");
+  topBtn.id = "nafTopBtn"; topBtn.type = "button";
+  topBtn.setAttribute("aria-label", "العودة إلى الأعلى");
+  topBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
+  document.body.appendChild(topBtn);
+  topBtn.addEventListener("click", () => { buzz(); window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" }); });
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      const y = window.scrollY || 0;
+      document.body.classList.toggle("naf-scrolled", y > 60);
+      topBtn.classList.toggle("show", y > 700);
+      ticking = false;
+    });
+  };
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+
+  /* haptic-like press feedback on main navigation + FABs */
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".mbn-item, .tab-btn, #nafComplaintFab, #nafInboxFab, .sched-pill-btn")) buzz();
+  }, { passive: true });
+
+  /* theme-color follows effective theme (PWA chrome) */
+  const syncThemeColor = () => {
+    const dark = document.body.classList.contains("theme-dark");
+    let m = document.querySelector('meta[name="theme-color"]');
+    if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); }
+    m.content = dark ? "#17141f" : "#f4f2fb";
+  };
+  new MutationObserver(syncThemeColor).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  syncThemeColor();
+
+  /* skeleton until first data renders (delayed show, hard timeout) */
+  const sk = document.createElement("div");
+  sk.id = "nafSkeleton"; sk.setAttribute("aria-hidden", "true");
+  sk.innerHTML = '<div class="sk" style="height:120px"></div><div class="sk" style="height:64px"></div><div class="sk" style="height:180px"></div>';
+  const header = document.querySelector(".top-header");
+  if (header && header.parentNode) header.parentNode.insertBefore(sk, header.nextSibling);
+  const dataReady = () => {
+    try {
+      const st = JSON.parse(localStorage.getItem("one_state_naf_week_results_v3_data") || "null");
+      if (st && st.officers && Object.keys(st.officers).length) return true;
+    } catch (_) {}
+    return !!document.querySelector("#viewOfficers tbody tr, .sched-pro-card, .next-appt-card");
+  };
+  const skTimer = setTimeout(() => { if (!dataReady()) sk.classList.add("show"); }, 350);
+  const skPoll = setInterval(() => {
+    if (dataReady()) { clearInterval(skPoll); clearTimeout(skTimer); sk.classList.remove("show"); }
+  }, 300);
+  setTimeout(() => { clearInterval(skPoll); sk.classList.remove("show"); }, 15000);
+
+  /* search-result highlighting (exact substring, re-render safe) */
+  const hl = (q) => {
+    q = (q || "").trim();
+    if (q.length < 2) {
+      document.querySelectorAll("td.naf-hl-cell").forEach((el) => el.classList.remove("naf-hl-cell"));
+      return;
+    }
+    const lower = q.toLowerCase();
+    /* editable name cells hold the name in an <input> — highlight the cell */
+    document.querySelectorAll(".name-cell").forEach((el) => {
+      const inp = el.querySelector("input");
+      const val = inp ? inp.value : el.textContent;
+      el.classList.toggle("naf-hl-cell", (val || "").toLowerCase().includes(lower));
+    });
+    document.querySelectorAll(".name-cell, .sched-title, .cal-chip-title, .next-appt-title").forEach((el) => {
+      if (el.querySelector("input, select, textarea, mark.naf-hl")) return;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach((n) => {
+        const idx = n.nodeValue.toLowerCase().indexOf(lower);
+        if (idx < 0) return;
+        const mark = document.createElement("mark");
+        mark.className = "naf-hl";
+        mark.textContent = n.nodeValue.slice(idx, idx + q.length);
+        const after = document.createTextNode(n.nodeValue.slice(idx + q.length));
+        n.nodeValue = n.nodeValue.slice(0, idx);
+        n.parentNode.insertBefore(mark, n.nextSibling);
+        n.parentNode.insertBefore(after, mark.nextSibling);
+      });
+    });
+  };
+  let hlT = null;
+  document.addEventListener("input", (e) => {
+    if (!/search/i.test(e.target.id || "")) return;
+    clearTimeout(hlT);
+    const v = e.target.value;
+    hlT = setTimeout(() => hl(v), 420);
+  }, { passive: true });
+
+  /* share / copy week summary — injected into countdown/hero card */
+  const shareBtn = document.createElement("button");
+  shareBtn.id = "nafShareBtn"; shareBtn.type = "button";
+  shareBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></svg><span>مشاركة ملخص الأسبوع</span>';
+  const placeShare = () => {
+    if (shareBtn.isConnected) return true;
+    const host = document.querySelector(".next-appt-card, .hero-card");
+    if (!host) return false;
+    host.appendChild(shareBtn);
+    return true;
+  };
+  if (!placeShare()) {
+    const iv = setInterval(() => { if (placeShare()) clearInterval(iv); }, 800);
+    setTimeout(() => clearInterval(iv), 20000);
+  }
+  shareBtn.addEventListener("click", async () => {
+    buzz();
+    const badge = (document.getElementById("weekNumberBadge") || {}).textContent || "";
+    const next = (document.querySelector(".next-appt-title") || {}).textContent || "";
+    const when = (document.querySelector(".next-appt-meta") || {}).textContent || "";
+    const lines = ["Police Glendale NAF — نتائج الأسبوع", badge.trim()];
+    if (next.trim()) lines.push("الموعد القادم: " + next.trim());
+    if (when.trim()) lines.push(when.trim());
+    lines.push(location.href);
+    const text = lines.filter(Boolean).join("\n");
+    try {
+      if (navigator.share) { await navigator.share({ title: "Police Glendale NAF", text }); return; }
+      throw new Error("no-share");
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(text);
+        if (typeof window.showToast === "function") window.showToast("نُسخ ملخص الأسبوع — الصقه أين تشاء.");
+      } catch (_) {
+        if (typeof window.showToast === "function") window.showToast("تعذّرت المشاركة على هذا الجهاز.");
+      }
+    }
+  });
+  window.__nafEnh = { hl, placeShare };
+})();
+</script>
 </body>
 </html>
