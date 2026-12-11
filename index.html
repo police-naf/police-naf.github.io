@@ -4758,6 +4758,31 @@ body table thead th.meeting-col {
   body table.sup-table thead th, body table.off-table thead th { position:static; box-shadow:none; }
 }
 </style>
+<style id="table-fullheight-v2">
+/* ===== full-height tables 2026-12-11 — page scrolls, no inner box ===== */
+body .table-wrap, body .summary-table-wrap {
+  max-height:none !important;
+  overflow-x:auto; overflow-y:hidden;
+  overscroll-behavior-x:contain; overscroll-behavior-y:auto; }
+body .table-wrap table thead th, body .summary-table-wrap table thead th {
+  will-change:transform; }
+/* sticky name column also on the officers table (stage 11b scoped it
+   to supervision only — owner leader screenshots 2026-12-11) */
+body .table-wrap.sticky-names-enabled table.off-table th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table td.sticky-name-col {
+  position:sticky; right:0; z-index:4;
+  background:var(--bg-card) !important;
+  box-shadow:-7px 0 10px -7px rgba(20,12,60,.45); }
+body .table-wrap.sticky-names-enabled table.off-table thead th.sticky-name-col {
+  z-index:8; background:var(--bg-elevated) !important; }
+body .table-wrap.sticky-names-enabled table.off-table tbody tr:nth-child(even) td.sticky-name-col {
+  background:color-mix(in srgb, var(--text-main) 3%, var(--bg-card)) !important; }
+body .table-wrap.sticky-names-enabled table.off-table tbody tr:hover td.sticky-name-col {
+  background:color-mix(in srgb, var(--accent) 10%, var(--bg-card)) !important; }
+@media print {
+  body .table-wrap table thead th, body .summary-table-wrap table thead th {
+    transform:none !important; } }
+</style>
 <style id="trial-only-v2">
 /* ===== trial-only Andek modes + complaint FAB — additive ===== */
 #themeToggleBtn { position:relative; }
@@ -21567,6 +21592,48 @@ ${cmaOwnOnly ? othersHtml : `
       try { window.__syncWithFirebaseNow(); } catch (_) {}
     }
   </script>
+<script id="table-fullheight-js">
+/* Full-height tables: thead follows PAGE scroll (pinned under the
+   sticky site header) via translateY, since overflow-x:auto on the
+   wrap breaks CSS sticky-top against page scroll. Visual only. */
+(() => {
+  const SEL = '.table-wrap table.sup-table, .table-wrap table.off-table,' +
+              ' .summary-table-wrap table.team-summary-table';
+  let ticking = false;
+  function update() {
+    ticking = false;
+    const hdr = document.querySelector('.top-header');
+    let off = 8;
+    if (hdr) { const hb = hdr.getBoundingClientRect().bottom; if (hb > 0) off = hb + 4; }
+    document.querySelectorAll(SEL).forEach((table) => {
+      const thead = table.tHead; if (!thead) return;
+      const tr = table.getBoundingClientRect();
+      const ths = thead.querySelectorAll('th');
+      if (!tr.height || tr.bottom < 0 || tr.top > innerHeight) {
+        if (table._nafDy) { ths.forEach((th) => { th.style.transform = ''; }); table._nafDy = 0; }
+        return;
+      }
+      const headH = thead.getBoundingClientRect().height;
+      let dy = off - tr.top;
+      dy = Math.max(0, Math.min(dy, Math.max(0, tr.height - headH - 2)));
+      dy = Math.round(dy * 10) / 10;
+      if (Math.abs(dy - (table._nafDy || 0)) < 0.5) return;
+      table._nafDy = dy;
+      const v = dy ? ('translateY(' + dy + 'px)') : '';
+      ths.forEach((th) => { th.style.transform = v; });
+    });
+  }
+  function queue() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  addEventListener('load', queue);
+  document.addEventListener('DOMContentLoaded', queue);
+  try {
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+  } catch (_) {}
+  queue();
+})();
+</script>
 <script type="module" id="trial-only-complaints">
 /* Trial-only: floating complaint button + COL inbox (additive).
    Collection: complaints — create viewer+signed-in, read/update COL,
