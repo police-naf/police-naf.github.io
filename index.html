@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<script id="naf-ios-detect">
+(function(){try{
+  var ua=navigator.userAgent||"";
+  var ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(!ios&&window.CSS&&CSS.supports&&CSS.supports("-webkit-touch-callout","none")&&navigator.maxTouchPoints>0)ios=true;
+  if(ios)document.documentElement.classList.add("naf-ios");
+  window.__NAF_BUILD__="v2.0.0-ios22";
+}catch(_){}})();
+</script>
 <!--
   Police Glendale NAF — week results (V1.3.1, ~16,660 lines, single HTML file, NO API).
   Index (approximate line ranges — they shift as the file grows):
@@ -5106,6 +5118,55 @@ body table td.name-cell input, body table .off-date-input {
 @media print {
   body .table-wrap table thead th { position:static !important; transform:none !important; } }
 </style>
+<style id="ios-nosticky-v22">
+/* ===== iOS touch: static tables, zero sticky/compositing tricks ===== */
+html.naf-ios .table-wrap, html.naf-ios .summary-table-wrap,
+html.naf-ios .table-wrap table, html.naf-ios .summary-table-wrap table,
+html.naf-ios .table-wrap thead, html.naf-ios .table-wrap tbody,
+html.naf-ios .table-wrap tr, html.naf-ios .summary-table-wrap tr {
+  -webkit-mask-image:none !important; mask-image:none !important;
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  transform:none !important; will-change:auto !important;
+  contain:none !important; }
+html.naf-ios body .table-wrap table thead th,
+html.naf-ios body .summary-table-wrap table thead th,
+html.naf-ios body .table-wrap.sticky-names-enabled table th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table td.sticky-name-col,
+html.naf-ios body table th.sticky-name-col,
+html.naf-ios body table td.sticky-name-col {
+  position:static !important; top:auto !important; right:auto !important;
+  transform:none !important; will-change:auto !important;
+  box-shadow:none !important; -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important; }
+html.naf-ios body .table-wrap table thead th,
+html.naf-ios body .summary-table-wrap table thead th {
+  background:var(--bg-elevated) !important; }
+html.naf-ios body table tbody td.sticky-name-col {
+  background:var(--bg-card) !important; }
+html.naf-ios body table tbody tr:nth-child(even) td {
+  background:var(--bg-card-hover) !important; }
+html.naf-ios body table td.meeting-col,
+html.naf-ios body table th.meeting-col {
+  background:var(--bg-elevated) !important;
+  border-inline-start:3px solid var(--accent) !important;
+  border-inline-end:3px solid var(--accent) !important; }
+html.naf-ios body .top-header, html.naf-ios body .mobile-bottom-nav {
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+/* join-date + name inputs: iOS paints date inputs black/empty without
+   explicit appearance/color-scheme — force solid readable paint */
+html.naf-ios body.theme-dark { color-scheme:dark; }
+html.naf-ios body.theme-light { color-scheme:light; }
+html.naf-ios body table input[type="date"],
+html.naf-ios body table .off-date-input,
+html.naf-ios body table td.name-cell input {
+  -webkit-appearance:none !important; appearance:none !important;
+  background:var(--bg-base) !important; color:var(--text-main) !important;
+  -webkit-text-fill-color:var(--text-main) !important; opacity:1 !important;
+  min-height:30px !important; }
+html.naf-ios body table input[type="date"]::-webkit-date-and-time-value {
+  color:var(--text-main) !important; -webkit-text-fill-color:var(--text-main) !important;
+  text-align:center !important; min-height:1.2em !important; }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -5766,7 +5827,7 @@ body table td.name-cell input, body table .off-date-input {
     <!-- V17 footer -->
     <footer class="site-footer">
       <div class="site-footer-title">Police Glendale NAF <span class="site-footer-sep">•</span> فصيل الشرطة - شمال افريقيا</div>
-      <div class="site-footer-sub">One State - By: Nirmo Dz - <span class="site-footer-ver">v2.0.0</span></div>
+      <div class="site-footer-sub">One State - By: Nirmo Dz - <span class="site-footer-ver">v2.0.0 • iOS-22</span></div>
       <div class="site-footer-copy" dir="ltr">Copyright © <span id="copyYears">2026</span> Police Glendale NAF. All rights reserved.</div>
       <div class="site-footer-trademark" dir="ltr">OneState® is a registered trademark of Chillbase LTD. This is an unofficial fan-made community site.</div>
     </footer>
@@ -21909,6 +21970,12 @@ ${cmaOwnOnly ? othersHtml : `
   let ticking = false;
   function update() {
     ticking = false;
+    if (document.documentElement.classList.contains('naf-ios')) {
+      document.querySelectorAll(SEL).forEach((table) => {
+        if (table._nafDy) { table.tHead && table.tHead.querySelectorAll('th').forEach((th) => { th.style.transform = ''; }); table._nafDy = 0; }
+      });
+      return;
+    }
     const hdr = document.querySelector('.top-header');
     let off = 8;
     if (hdr) { const hb = hdr.getBoundingClientRect().bottom; if (hb > 0) off = hb; }
