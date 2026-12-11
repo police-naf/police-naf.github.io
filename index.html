@@ -4965,6 +4965,28 @@ body .table-wrap table.off-table thead tr:first-child th{border-bottom:none !imp
 body .table-wrap table.sup-table thead th.sticky-name-col,
 body .table-wrap table.off-table thead th.sticky-name-col{z-index:9 !important}
 </style>
+<style id="sup-day-sep-v14">
+/* day-group separators in supervision table: clear vertical line at
+   each day boundary (السبت..الخميس, 2 sub-columns each = body cols
+   5,7,9,11,13,15; sub-head row cols 1,3,5,7,9,11), header+body.
+   Same accent language as meeting-col (3px both sides) at lighter
+   weight: 2px accent at 65% on the group's inline-start edge, plus
+   closing edge after الخميس (col 16) before تقارير يومية. */
+body table.sup-table thead th.day-head,
+body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(odd),
+body table.sup-table tbody td:nth-child(5),
+body table.sup-table tbody td:nth-child(7),
+body table.sup-table tbody td:nth-child(9),
+body table.sup-table tbody td:nth-child(11),
+body table.sup-table tbody td:nth-child(13),
+body table.sup-table tbody td:nth-child(15) {
+  border-inline-start:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
+body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(12),
+body table.sup-table tbody td:nth-child(16) {
+  border-inline-end:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
+body table.sup-table thead th.day-head:last-of-type {
+  border-inline-end:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -15400,7 +15422,7 @@ body .table-wrap table.off-table thead th.sticky-name-col{z-index:9 !important}
                 ${(() => { const _rd = /^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? row.rankDate : "2001-01-01"; const _disp = _rd.slice(8,10) + "-" + _rd.slice(5,7) + "-" + _rd.slice(0,4); const _ad = /^\d{4}-\d{2}-\d{2}$/.test(row.addedAt || "") ? row.addedAt.slice(8,10) + "-" + row.addedAt.slice(5,7) + "-" + row.addedAt.slice(0,4) : ""; return (editable
                   ? `<button type="button" class="sup-rankdate" data-rankdate-btn="${row.origIdx}" title="اضغط لتعديل تاريخ الرتبة" aria-label="تاريخ الرتبة ${escapeAttr(_disp)} — اضغط للتعديل">${escapeHtml(_disp)}</button><input type="date" class="sup-rankdate-input" data-rankdate-idx="${row.origIdx}" data-sup-id="${escapeAttr(row.id)}" value="${escapeAttr(_rd)}" title="تاريخ الرتبة" aria-label="تاريخ الرتبة" tabindex="-1" aria-hidden="true" />`
                   : `<div class="sup-rankdate sup-rankdate-ro">${escapeHtml(_disp)}</div>`)
-                  + (_ad ? `<div class="sup-addedat">الإضافة: ${escapeHtml(_ad)}</div>` : ""); })()}
+                  ; })()}
               </td>
               <td>${teamTransferSelect}</td>
               ${periodCells}
