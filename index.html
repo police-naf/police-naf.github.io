@@ -5069,6 +5069,43 @@ body table.off-table tbody td.meeting-col:nth-child(n) {
   border-inline-start:3px solid var(--accent) !important;
   border-inline-end:3px solid var(--accent) !important; }
 </style>
+<style id="ios-table-paint-v21">
+/* ===== iOS Safari/Instagram in-app table paint fix 2026-12-11 ===== */
+body .table-wrap, body .summary-table-wrap, body .table-wrap.can-scroll {
+  -webkit-mask-image:none !important; mask-image:none !important; }
+body table.sup-table, body table.off-table, body table.team-summary-table {
+  border-collapse:separate !important; border-spacing:0 !important; }
+/* thead: JS translateY only — no sticky-top, no will-change */
+body .table-wrap table thead th, body .summary-table-wrap table thead th {
+  position:relative !important; top:auto !important; will-change:auto !important; }
+/* sticky name header keeps horizontal stick only */
+body .table-wrap.sticky-names-enabled table thead th.sticky-name-col {
+  position:sticky !important; right:0; top:auto !important; z-index:9 !important;
+  background:var(--bg-elevated) !important; box-shadow:none !important;
+  border-inline-end:1px solid var(--border-strong) !important; }
+/* sticky name cells: fully solid opaque, no shadow/color-mix */
+body .table-wrap.sticky-names-enabled table tbody td.sticky-name-col {
+  background:var(--bg-card) !important; box-shadow:none !important;
+  border-inline-end:1px solid var(--border-strong) !important; }
+body .table-wrap.sticky-names-enabled table tbody tr:nth-child(even) td.sticky-name-col {
+  background:var(--bg-card-hover) !important; }
+body .table-wrap.sticky-names-enabled table tbody tr:hover td.sticky-name-col {
+  background:var(--bg-card-hover) !important; }
+/* zebra/hover rows solid-ish: no translucent color-mix over sticky */
+body table.sup-table tbody tr:nth-child(even) td,
+body table.off-table tbody tr:nth-child(even) td { background:var(--bg-card-hover); }
+body table.sup-table tbody tr:hover td,
+body table.off-table tbody tr:hover td { background:var(--bg-card-hover) !important; }
+/* fixed chrome over scrolling tables: no backdrop blur on iOS */
+body .top-header, body .mobile-bottom-nav {
+  -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+/* name/date inputs: solid paint, iOS text fill forced visible */
+body table td.name-cell input, body table .off-date-input {
+  background:var(--bg-base) !important; color:var(--text-main) !important;
+  -webkit-text-fill-color:var(--text-main) !important; opacity:1 !important; }
+@media print {
+  body .table-wrap table thead th { position:static !important; transform:none !important; } }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
