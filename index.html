@@ -17133,7 +17133,7 @@ ${cmaOwnOnly ? othersHtml : `
             <span style="font-weight:900;">فرقة ${div}</span>
             <span style="font-weight:800;color:var(--text-muted);">${officers.length} ضابط</span>
             ${meetingSelect}
-            <span class="off-search-wrap"><input id="officerSearchInput" type="text" class="input" placeholder="بحث عن ضابط بالاسم أو الرتبة..." value="${escapeAttr(officerSearchQuery)}" autocomplete="off" /></span>
+            <span class="off-search-wrap"><input id="officerSearchInput" type="text" class="input" placeholder="بحث ضمن فرقة ${div} فقط..." value="${escapeAttr(officerSearchQuery)}" autocomplete="off" /></span>
             <button type="button" class="btn btn-sm btn-primary" id="toggleOfficerStickyNameColBtn" title="تثبيت / إلغاء تثبيت عمود الأسماء أثناء التمرير الأفقي">الأسماء: مثبّت</button>
             ${editable ? `<button type="button" class="btn btn-success btn-sm" id="addOfficerBtn">+ إضافة ضابط</button>` : ""}
             <button type="button" class="btn btn-sm btn-cyan" data-export-table="officers">تصدير Excel</button>
@@ -18179,9 +18179,17 @@ ${cmaOwnOnly ? othersHtml : `
       // work-record panel. Scope: COL/CMA all divisions, a division
       // leader ONLY his own division, viewer none.
       function officerSearchScopeDivs() {
+        // Record-panel scope (stage 16, unchanged).
         if (isColRole(currentRole) || isCmaRole(currentRole)) return [...OFFICER_DIVISIONS];
         if (isLeaderRole(currentRole)) return [getLeaderDivision(currentRole)];
         return [];
+      }
+      function officerTabSearchDivs() {
+        // Stage 20 (owner): officers-tab box searches ONLY the active
+        // division's members -- COL/CMA included. General search over
+        // all officers + supervision ranks is the hero box.
+        if (!officerSearchScopeDivs().length) return [];
+        return canViewOfficers(activeOfficerDiv) ? [activeOfficerDiv] : [];
       }
       function renderOfficerSearchResults() {
         // Box lives on <body> (fixed, anchored to the input) so toolbar
@@ -18200,7 +18208,7 @@ ${cmaOwnOnly ? othersHtml : `
         box.style.top = (r.bottom + 6) + "px";
         box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 338)) + "px";
         const q = normalizeSearchText(officerSearchQuery);
-        const divs = officerSearchScopeDivs();
+        const divs = officerTabSearchDivs();
         if (!divs.length || q.length < 2) { box.classList.add("hidden"); box.innerHTML = ""; return; }
         const hits = [];
         divs.forEach((div) => {
@@ -18210,13 +18218,11 @@ ${cmaOwnOnly ? othersHtml : `
             }
           });
         });
-        const scopeNote = isLeaderRole(currentRole)
-          ? "نتائج ضمن فرقتك " + divs[0] + " فقط — اضغط ضابطاً لعرض سجل عمله"
-          : "اضغط ضابطاً لعرض سجل عمله الكامل";
+        const scopeNote = "نتائج ضمن فرقة " + divs[0] + " فقط — اضغط ضابطاً لعرض سجل عمله";
         box.innerHTML = `<div class="osr-head">${escapeHtml(scopeNote)}</div>` + (hits.length
           ? hits.slice(0, 12).map((h) =>
               `<button type="button" class="hsr-item" data-off-rec="${escapeAttr(h.name)}" data-off-div="${escapeAttr(h.div)}"><span class="hsr-label">${escapeHtml(h.name)}</span><span class="hsr-sub">فرقة ${escapeHtml(h.div)} • Rank ${escapeHtml(h.rank)}</span></button>`).join("")
-          : '<div class="hsr-empty">لا ضابط مطابق ضمن نطاقك</div>');
+          : '<div class="hsr-empty">لا ضابط مطابق ضمن فرقة ' + escapeHtml(divs[0]) + '</div>');
         box.classList.remove("hidden");
         // flip above the input when it sits near the bottom nav
         const ir = inp.getBoundingClientRect();
@@ -18343,23 +18349,27 @@ ${cmaOwnOnly ? othersHtml : `
           // division leaders never get supervision hits (a page they
           // cannot open), and officers appear only for the divisions
           // the role may view.
-          const canSeeSupSearch = !isLeaderRole(currentRole);
-          if (canSeeSupSearch) (appState.supervisors || []).forEach((x) => {
-            if (normalizeSearchText(x.name).includes(q) || normalizeSearchText(x.team).includes(q)) items.push({ kind: "sup", label: x.name, sub: (x.rank || "") + " • " + (x.team || ""), id: x.id });
+          // Stage 20 (owner): hero box is the GENERAL search -- all
+          // officers of every division + supervision ranks (COL/CMA
+          // only, stage 19 guard above). Both groups always surface:
+          // up to 6 officers then up to 6 supervisors.
+          const supHits = [], offHits = [];
+          (appState.supervisors || []).forEach((x) => {
+            if (normalizeSearchText(x.name).includes(q) || normalizeSearchText(x.team).includes(q) || normalizeSearchText(x.rank).includes(q)) supHits.push({ kind: "sup", label: x.name, sub: "مشرف • " + (x.rank || "") + " • " + (x.team || ""), id: x.id });
           });
-          Object.keys(appState.officers || {}).forEach((div) => {
-            if (!canViewOfficers(div)) return;
+          OFFICER_DIVISIONS.forEach((div) => {
             (appState.officers[div] || []).forEach((o) => {
-              if (normalizeSearchText(o.name).includes(q)) items.push({ kind: "off", label: o.name, sub: "ضابط • " + div, id: o.id, div });
+              if (normalizeSearchText(o.name).includes(q) || normalizeSearchText(o.rank).includes(q)) offHits.push({ kind: "off", label: o.name, sub: "ضابط • فرقة " + div + " • Rank " + (o.rank || OFFICER_DIVISION_RANKS[div] || ""), id: o.id, div });
             });
           });
-          if (!isLeaderRole(currentRole)) (typeof ALL_TEAMS_IN_SHEET !== "undefined" ? ALL_TEAMS_IN_SHEET : []).forEach((t) => {
+          items.push(...offHits.slice(0, 6), ...supHits.slice(0, 6));
+          (typeof ALL_TEAMS_IN_SHEET !== "undefined" ? ALL_TEAMS_IN_SHEET : []).forEach((t) => {
             if (normalizeSearchText(t).includes(q)) items.push({ kind: "team", label: t, sub: "فريق" });
           });
           if (!items.length) {
             box.innerHTML = '<div class="hsr-empty">لا نتائج مطابقة</div>';
           } else {
-            box.innerHTML = items.slice(0, 8).map((it) =>
+            box.innerHTML = items.slice(0, 13).map((it) =>
               `<button type="button" class="hsr-item" data-hs="${it.kind}" data-id="${escapeAttr(it.id ?? "")}" data-div="${escapeAttr(it.div || "")}" data-label="${escapeAttr(it.label || "")}"><span class="hsr-label">${escapeHtml(it.label || "")}</span><span class="hsr-sub">${escapeHtml(it.sub || "")}</span></button>`
             ).join("");
           }
