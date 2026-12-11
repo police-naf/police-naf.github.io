@@ -5182,6 +5182,61 @@ html.naf-ios body .table-wrap.sticky-names-enabled table thead th.sticky-name-co
 html.naf-ios body .table-wrap.sticky-names-enabled table tbody tr:nth-child(even) td.sticky-name-col {
   background:var(--bg-card-hover) !important; }
 </style>
+<style id="exciting-empty-v25">
+/* ===== Exciting empty state: unpublished evaluations ===== */
+body.theme-light .teams-announcement-box,
+body.viewer-mode:not(.theme-dark) .teams-announcement-box {
+  background: linear-gradient(180deg,#ffffff,#f3efff) !important;
+  border-color: rgba(109,74,255,.28) !important; }
+body.theme-light .teams-announcement-box .panel-title,
+body.viewer-mode:not(.theme-dark) .teams-announcement-box .panel-title { color:#241b4d !important; }
+.naf-exciting { grid-column:1/-1; position:relative; overflow:hidden; text-align:center;
+  padding:34px 20px 30px; border-radius:var(--radius-xl,20px);
+  border:1px solid rgba(109,74,255,.35);
+  background:
+    radial-gradient(circle at 50% -10%, rgba(109,74,255,.28), transparent 60%),
+    radial-gradient(circle at 85% 110%, rgba(255,60,140,.16), transparent 55%),
+    linear-gradient(165deg, rgba(28,27,36,.97), rgba(38,28,74,.97));
+  color:#f4f1ff; }
+body.theme-light .naf-exciting, body.viewer-mode:not(.theme-dark) .naf-exciting {
+  background:
+    radial-gradient(circle at 50% -10%, rgba(109,74,255,.20), transparent 60%),
+    radial-gradient(circle at 85% 110%, rgba(255,60,140,.12), transparent 55%),
+    linear-gradient(165deg,#ffffff,#efeaff);
+  color:#241b4d; border-color:rgba(109,74,255,.32); }
+.naf-exciting .naf-trophy-wrap { position:relative; width:92px; height:92px; margin:0 auto 14px; }
+.naf-exciting .naf-ring { position:absolute; inset:0; border-radius:50%;
+  border:2px solid rgba(139,108,255,.55); animation:nafPulse 2.4s ease-out infinite; }
+.naf-exciting .naf-ring.r2 { animation-delay:1.2s; }
+@keyframes nafPulse { 0%{transform:scale(.72);opacity:.9} 100%{transform:scale(1.18);opacity:0} }
+.naf-exciting .naf-trophy { position:absolute; inset:14px; border-radius:50%; display:flex;
+  align-items:center; justify-content:center; color:#fff;
+  background:linear-gradient(140deg,#6d4aff,#b04aff 55%,#ff3c8c);
+  box-shadow:0 10px 28px rgba(109,74,255,.45);
+  animation:nafFloat 3s ease-in-out infinite; }
+@keyframes nafFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+.naf-exciting .naf-trophy svg { width:36px; height:36px; }
+.naf-exciting .naf-spark { position:absolute; width:6px; height:6px; border-radius:50%;
+  background:#ffb020; opacity:.85; animation:nafSpark 2.8s ease-in-out infinite; }
+.naf-exciting .naf-spark.s1{top:16%;right:14%} .naf-exciting .naf-spark.s2{top:26%;left:12%;animation-delay:.7s;background:#ff3c8c}
+.naf-exciting .naf-spark.s3{bottom:20%;right:20%;animation-delay:1.3s;background:#22c8e5}
+.naf-exciting .naf-spark.s4{bottom:28%;left:18%;animation-delay:1.9s}
+@keyframes nafSpark { 0%,100%{transform:translateY(0) scale(1);opacity:.35} 50%{transform:translateY(-10px) scale(1.5);opacity:1} }
+.naf-exciting h3 { margin:0 0 8px; font-size:1.28rem; font-weight:900; letter-spacing:-.01em; }
+.naf-exciting p { margin:0 auto; max-width:520px; font-size:.92rem; line-height:1.75; opacity:.85; }
+.naf-exciting .naf-shimmer { margin:18px auto 0; width:min(300px,80%); height:8px; border-radius:99px;
+  background:rgba(139,108,255,.22); overflow:hidden; }
+.naf-exciting .naf-shimmer span { display:block; height:100%; width:45%; border-radius:99px;
+  background:linear-gradient(90deg,#6d4aff,#ff3c8c,#ffb020);
+  animation:nafSlide 1.8s ease-in-out infinite alternate; }
+@keyframes nafSlide { from{transform:translateX(120%)} to{transform:translateX(-140%)} }
+.naf-exciting .naf-soon { display:inline-block; margin-top:14px; padding:5px 16px; border-radius:99px;
+  font-size:.8rem; font-weight:800; color:#fff;
+  background:linear-gradient(90deg,#6d4aff,#ff3c8c); }
+@media (prefers-reduced-motion: reduce) {
+  .naf-exciting .naf-ring,.naf-exciting .naf-trophy,.naf-exciting .naf-spark,
+  .naf-exciting .naf-shimmer span { animation:none !important; } }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -22379,6 +22434,58 @@ document.addEventListener('click',(e)=>{
   try{ if(inp.showPicker){inp.showPicker();return;} }catch(_){}
   inp.style.pointerEvents='auto'; inp.focus(); inp.click();
 },true);
+</script>
+<script id="exciting-empty-v25-js">
+(function(){
+  var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg>';
+  var VARIANTS = {
+    top3TeamsContainer: ['النتائج تُطبخ الآن…', 'ترقّبوا إعلان أفضل الفرق! المراكز الثلاثة الأولى تُكشف فور اعتماد نتائج الأسبوع ونشرها رسمياً في نهاية الأسبوع.'],
+    viewerRemainingTeamsList: ['باقي الفرق على نار الانتظار', 'الترتيب الكامل لبقية الفرق يُفتح لحظة إعلان النتائج الرسمية — المنافسة لم تُحسم بعد!'],
+    top3Container: ['من يتصدّر رتب الإشراف؟', 'أبطال الأسبوع يُتوَّجون فور نشر النتائج رسمياً — ترقّبوا لحظة إعلان أعلى 3 تقييمات!'],
+    viewerAllSupervisionList: ['التقييمات قيد الإعداد', 'أسماء وترتيب رتب الإشراف يظهران كاملين فور اعتماد النتائج ونشرها في نهاية الأسبوع.'],
+    top3Last3WeeksSupList: ['سباق الأسابيع مستمر', 'أعلى رتب الإشراف عبر الأسابيع تظهر هنا فور توفر نتائج منشورة.']
+  };
+  function excitingHtml(id){
+    var v = VARIANTS[id] || ['النتائج تُطبخ الآن…','ترقّبوا الإعلان الرسمي فور نشر النتائج.'];
+    return '<div class="naf-exciting" role="status">'
+      + '<span class="naf-spark s1"></span><span class="naf-spark s2"></span>'
+      + '<span class="naf-spark s3"></span><span class="naf-spark s4"></span>'
+      + '<div class="naf-trophy-wrap"><span class="naf-ring"></span><span class="naf-ring r2"></span>'
+      + '<span class="naf-trophy">' + TROPHY + '</span></div>'
+      + '<h3>' + v[0] + '</h3><p>' + v[1] + '</p>'
+      + '<div class="naf-shimmer"><span></span></div>'
+      + '<span class="naf-soon">قريباً — إعلان النتائج</span></div>';
+  }
+  function isEmptyEval(el){
+    if (!el || el.querySelector('.naf-exciting')) return false;
+    if (el.querySelector('.leader-card,.viewer-row-card,.team-card,.top3-l3w-row')) return false;
+    var t = (el.textContent || '').trim();
+    if (!t) return true;
+    // only the old hidden-results banner inside -> upgrade it
+    return !!el.querySelector('.draft-banner') && el.children.length === 1;
+  }
+  var busy = false;
+  function sweep(){
+    if (busy) return; busy = true;
+    try {
+      Object.keys(VARIANTS).forEach(function(id){
+        var el = document.getElementById(id);
+        if (el && isEmptyEval(el)) el.innerHTML = excitingHtml(id);
+      });
+    } finally { busy = false; }
+  }
+  var mo = new MutationObserver(function(){ sweep(); });
+  function start(){
+    Object.keys(VARIANTS).forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) mo.observe(el, {childList:true});
+    });
+    sweep();
+    setInterval(sweep, 2500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
 </script>
 </body>
 </html>
