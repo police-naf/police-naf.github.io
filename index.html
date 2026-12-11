@@ -4945,6 +4945,26 @@ body.theme-dark td.naf-hl-cell { background:rgba(247,164,29,.28) !important; }
     -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
 </style>
+<style id="sup-date-header-v13">
+/* single clean rank date under supervisor name: no label, no frame */
+body .sup-rankdate{display:block;width:100%;box-sizing:border-box;background:none;border:none;
+  padding:1px 2px;margin:0;font:inherit;font-size:.72rem;font-weight:700;color:var(--text-muted);
+  text-align:start;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
+body button.sup-rankdate{cursor:pointer;border-radius:6px}
+body button.sup-rankdate:hover,body button.sup-rankdate:focus-visible{color:var(--accent);background:var(--accent-soft);outline:none}
+body .sup-addedat{font-size:.64rem;color:var(--text-muted);font-weight:600;padding:0 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+body .sup-rankdate-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:none;padding:0;margin:0}
+body table.sup-table td.sticky-name-col{position:relative;overflow:hidden}
+/* header strip: fully opaque, one solid band, strong bottom edge */
+body .table-wrap table.sup-table thead th,body .table-wrap table.off-table thead th{
+  background:var(--bg-elevated) !important;opacity:1;
+  border-bottom:2px solid var(--border-strong) !important;
+  box-shadow:0 10px 16px -12px rgba(20,12,60,.55)}
+body .table-wrap table.sup-table thead tr:first-child th,
+body .table-wrap table.off-table thead tr:first-child th{border-bottom:none !important;box-shadow:none}
+body .table-wrap table.sup-table thead th.sticky-name-col,
+body .table-wrap table.off-table thead th.sticky-name-col{z-index:9 !important}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -15377,9 +15397,10 @@ body.theme-dark td.naf-hl-cell { background:rgba(247,164,29,.28) !important; }
                     style="width:104px;min-width:96px;max-width:116px;padding:4px 6px;min-height:30px;font-size:0.76rem;font-weight:800;"
                   />
                 ` : escapeHtml(row.name)}
-                ${row.rankDate ? `<div style="font-size:0.66rem;color:var(--text-muted);font-weight:600;">تاريخ الرتبة: ${escapeHtml(row.rankDate)}</div>` : ""}
-                ${row.addedAt ? `<div style="font-size:0.66rem;color:var(--text-muted);font-weight:600;">تاريخ الإضافة: ${escapeHtml(row.addedAt)}</div>` : ""}
-                ${editable ? `<input type="date" class="input" data-rankdate-idx="${row.origIdx}" data-sup-id="${escapeAttr(row.id)}" value="${/^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? escapeAttr(row.rankDate) : ""}" title="تاريخ الرتبة" aria-label="تاريخ الرتبة" style="width:118px;padding:2px 4px;min-height:26px;font-size:0.68rem;" />` : ""}
+                ${(() => { const _rd = /^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? row.rankDate : "2001-01-01"; const _disp = _rd.slice(8,10) + "-" + _rd.slice(5,7) + "-" + _rd.slice(0,4); const _ad = /^\d{4}-\d{2}-\d{2}$/.test(row.addedAt || "") ? row.addedAt.slice(8,10) + "-" + row.addedAt.slice(5,7) + "-" + row.addedAt.slice(0,4) : ""; return (editable
+                  ? `<button type="button" class="sup-rankdate" data-rankdate-btn="${row.origIdx}" title="اضغط لتعديل تاريخ الرتبة" aria-label="تاريخ الرتبة ${escapeAttr(_disp)} — اضغط للتعديل">${escapeHtml(_disp)}</button><input type="date" class="sup-rankdate-input" data-rankdate-idx="${row.origIdx}" data-sup-id="${escapeAttr(row.id)}" value="${escapeAttr(_rd)}" title="تاريخ الرتبة" aria-label="تاريخ الرتبة" tabindex="-1" aria-hidden="true" />`
+                  : `<div class="sup-rankdate sup-rankdate-ro">${escapeHtml(_disp)}</div>`)
+                  + (_ad ? `<div class="sup-addedat">الإضافة: ${escapeHtml(_ad)}</div>` : ""); })()}
               </td>
               <td>${teamTransferSelect}</td>
               ${periodCells}
@@ -18298,7 +18319,7 @@ ${cmaOwnOnly ? othersHtml : `
             addedAt: getSyncedDateISO()
           };
           const _rankDateVal = document.getElementById("newSupRankDateInput")?.value || "";
-          if (_rankDateVal) newSup.rankDate = _rankDateVal;
+          newSup.rankDate = _rankDateVal || "2001-01-01";
           const m = calcSupervisorMetrics(newSup);
           newSup.note = getAutoEvaluationAndNote(m.pct, m.totalAbs, newSup).noteText;
           appState.supervisors.push(newSup);
@@ -21604,7 +21625,7 @@ ${cmaOwnOnly ? othersHtml : `
     ticking = false;
     const hdr = document.querySelector('.top-header');
     let off = 8;
-    if (hdr) { const hb = hdr.getBoundingClientRect().bottom; if (hb > 0) off = hb + 4; }
+    if (hdr) { const hb = hdr.getBoundingClientRect().bottom; if (hb > 0) off = hb; }
     document.querySelectorAll(SEL).forEach((table) => {
       const thead = table.tHead; if (!thead) return;
       const tr = table.getBoundingClientRect();
@@ -21624,7 +21645,7 @@ ${cmaOwnOnly ? othersHtml : `
     });
   }
   function queue() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
-  addEventListener('scroll', queue, { passive: true });
+  addEventListener('scroll', update, { passive: true });
   addEventListener('resize', queue);
   addEventListener('load', queue);
   document.addEventListener('DOMContentLoaded', queue);
@@ -21979,6 +22000,17 @@ ${cmaOwnOnly ? othersHtml : `
   });
   window.__nafEnh = { hl, placeShare };
 })();
+</script>
+<script id="sup-date-tap-js">
+/* Tap the clean rank date -> native date picker (editable roles only;
+   button is only rendered for them). Change handling stays with the
+   existing data-rankdate-idx branch (autosave). */
+document.addEventListener('click',(e)=>{
+  const b=e.target.closest&&e.target.closest('[data-rankdate-btn]'); if(!b)return;
+  const inp=b.parentElement&&b.parentElement.querySelector('input[data-rankdate-idx]'); if(!inp)return;
+  try{ if(inp.showPicker){inp.showPicker();return;} }catch(_){}
+  inp.style.pointerEvents='auto'; inp.focus(); inp.click();
+},true);
 </script>
 </body>
 </html>
