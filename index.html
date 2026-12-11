@@ -4604,6 +4604,113 @@ body .skeleton-line { background:linear-gradient(90deg, rgba(109,74,255,.10) 25%
     text-wrap:balance; overflow-wrap:normal; }
 }
 </style>
+<style id="table-polish-v2">
+/* ===== table polish 2026-12-11 — visual only, density preserved ===== */
+body .table-wrap, body .summary-table-wrap {
+  overflow-x:auto; overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch; scrollbar-width:thin;
+  scrollbar-color:var(--border-strong) transparent; }
+body .table-wrap::-webkit-scrollbar, body .summary-table-wrap::-webkit-scrollbar { height:6px; width:6px; }
+body .table-wrap::-webkit-scrollbar-thumb, body .summary-table-wrap::-webkit-scrollbar-thumb {
+  background:var(--border-strong); border-radius:99px; }
+/* bounded scroll area so sticky header row + sticky name column behave
+   cleanly on phone scroll instead of fighting the page scroll */
+@media (max-width:820px) {
+  body .table-wrap { max-height:74dvh; }
+  body .summary-table-wrap { max-height:60dvh; }
+}
+@media (min-width:821px) {
+  body .table-wrap { max-height:min(82vh, 980px); }
+}
+/* sticky header row: opaque, hairline + soft shadow, no Arabic-breaking
+   letter-spacing, consistent size/weight */
+body table.sup-table thead th, body table.off-table thead th,
+body table.team-summary-table thead th, body .off-rec-table thead th {
+  position:sticky; top:0; z-index:6;
+  background:var(--bg-elevated) !important; color:var(--text-sub) !important;
+  font-size:11px; font-weight:800; letter-spacing:0; line-height:1.45;
+  text-align:center; vertical-align:middle;
+  border-bottom:1px solid var(--border-strong) !important;
+  box-shadow:0 1px 0 var(--border-strong), 0 6px 14px -10px rgba(20,12,60,.35); }
+/* sticky name column (RTL: pinned right), opaque over zebra/hover */
+body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col {
+  position:sticky; right:0; z-index:4;
+  background:var(--bg-card) !important;
+  box-shadow:-7px 0 10px -7px rgba(20,12,60,.45); }
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col {
+  z-index:8; background:var(--bg-elevated) !important; }
+/* consistent alignment + tabular numbers; padding unchanged (density) */
+body table.sup-table td, body table.off-table td,
+body table.team-summary-table td, body .off-rec-table td {
+  vertical-align:middle; font-variant-numeric:tabular-nums; }
+body table.sup-table td.name-cell, body table.off-table td.name-cell {
+  text-align:start; font-weight:700; line-height:1.5; }
+body table td.name-cell .input { width:100% !important; min-width:0 !important; max-width:none !important;
+  box-sizing:border-box; padding-inline:6px; font-size:.76rem; letter-spacing:0; }
+body table td.name-cell > div { white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:820px) {
+  body table.sup-table th.sticky-name-col, body table.sup-table td.sticky-name-col,
+  body table.off-table th.sticky-name-col, body table.off-table td.sticky-name-col {
+    width:152px; min-width:144px; max-width:162px; }
+}
+body table.sup-table td .input, body table.off-table td .input { text-align:center; }
+body table.sup-table td.name-cell .input, body table.off-table td.name-cell .input { text-align:start; }
+/* subtle zebra + hover (sticky column stays opaque above) */
+body table.sup-table tbody tr:nth-child(even) td,
+body table.off-table tbody tr:nth-child(even) td,
+body table.team-summary-table tbody tr:nth-child(even) td {
+  background:color-mix(in srgb, var(--text-main) 2.6%, transparent); }
+body table.sup-table tbody tr:hover td, body table.off-table tbody tr:hover td,
+body table.team-summary-table tbody tr:hover td { background:var(--accent-soft) !important; }
+body .table-wrap.sticky-names-enabled table.sup-table tbody tr:nth-child(even) td.sticky-name-col {
+  background:color-mix(in srgb, var(--text-main) 3%, var(--bg-card)) !important; }
+body .table-wrap.sticky-names-enabled table.sup-table tbody tr:hover td.sticky-name-col {
+  background:color-mix(in srgb, var(--accent) 10%, var(--bg-card)) !important; }
+/* attendance symbol chips: one semantic system, readable both modes.
+   ✓ green · × red · late amber · غ blue (excused) · - slate (leave) */
+body .period-btn { border-radius:9px; font-weight:800; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center;
+  transition:transform .12s ease, background .15s ease, border-color .15s ease; }
+body .period-btn:active:not(:disabled) { transform:scale(.92); }
+body.theme-dark .period-btn.sym-check { background:rgba(47,191,113,.16) !important; border-color:rgba(47,191,113,.55) !important; color:#4ade80 !important; }
+body.theme-dark .period-btn.sym-cross { background:rgba(229,57,53,.16) !important; border-color:rgba(229,57,53,.55) !important; color:#fca5a5 !important; }
+body.theme-dark .period-btn.sym-late  { background:rgba(247,164,29,.16) !important; border-color:rgba(247,164,29,.55) !important; color:#fbbf24 !important; }
+body.theme-dark .period-btn.sym-exc   { background:rgba(96,165,250,.16) !important; border-color:rgba(96,165,250,.55) !important; color:#93c5fd !important; }
+body.theme-dark .period-btn.sym-dash  { background:transparent !important; border-color:var(--border-strong) !important; color:#94a3b8 !important; }
+body.theme-light .period-btn.sym-check, body.viewer-mode:not(.theme-dark) .period-btn.sym-check { background:rgba(4,120,87,.10) !important; border-color:rgba(4,120,87,.45) !important; color:#047857 !important; }
+body.theme-light .period-btn.sym-cross, body.viewer-mode:not(.theme-dark) .period-btn.sym-cross { background:rgba(185,28,28,.08) !important; border-color:rgba(185,28,28,.42) !important; color:#b91c1c !important; }
+body.theme-light .period-btn.sym-late, body.viewer-mode:not(.theme-dark) .period-btn.sym-late { background:rgba(180,83,9,.10) !important; border-color:rgba(180,83,9,.45) !important; color:#b45309 !important; }
+body.theme-light .period-btn.sym-exc, body.viewer-mode:not(.theme-dark) .period-btn.sym-exc { background:rgba(37,99,235,.10) !important; border-color:rgba(37,99,235,.45) !important; color:#1d4ed8 !important; }
+body.theme-light .period-btn.sym-dash, body.viewer-mode:not(.theme-dark) .period-btn.sym-dash { background:transparent !important; border-color:var(--border-strong) !important; color:#64748b !important; }
+/* rank / star / nominated / team badges: one rhythm */
+body .team-badge, body .rank-pill, body .off-badge-nom {
+  display:inline-flex; align-items:center; gap:4px; border-radius:999px;
+  padding:2px 9px; font-size:.7rem; font-weight:800; line-height:1.5;
+  vertical-align:middle; white-space:nowrap; }
+body .off-badge-star { display:inline-flex; align-items:center; vertical-align:middle;
+  font-size:.82rem; line-height:1; margin-inline-start:5px; }
+body .off-badge-nom { margin-inline-start:5px; }
+/* horizontal-scroll affordance: soft edge fade only when scrollable */
+body .table-wrap.can-scroll {
+  -webkit-mask-image:linear-gradient(to left, transparent 0, #000 34px);
+  mask-image:linear-gradient(to left, transparent 0, #000 34px); }
+/* keyboard focus inside tables */
+body table .period-btn:focus-visible, body table button:focus-visible,
+body table input:focus-visible, body table select:focus-visible {
+  outline:2px solid var(--accent); outline-offset:1px; }
+@media (prefers-reduced-motion: reduce) {
+  body .period-btn { transition:none; }
+  body .period-btn:active:not(:disabled) { transform:none; }
+}
+@media print {
+  body .table-wrap, body .summary-table-wrap { max-height:none !important;
+    overflow:visible !important; -webkit-mask-image:none; mask-image:none; }
+  body table thead { display:table-header-group; }
+  body table tr { break-inside:avoid; }
+  body table.sup-table thead th, body table.off-table thead th { position:static; box-shadow:none; }
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
