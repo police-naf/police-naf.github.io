@@ -5023,6 +5023,39 @@ body.viewer-mode:not(.theme-dark) .team-summary-table td[style*="color:#6ee7b7"]
 .off-rec-day .d-name { font-size:.78rem; font-weight:900; color:var(--text-main); }
 .off-rec-day .d-cells { margin-top:3px; font-size:.78rem; font-weight:800; color:var(--text-sub); }
 </style>
+<style id="day-sep-only-v17">
+/* ===== day separators ONLY 2026-12-11 — all tables, both modes ===== */
+/* 1) kill every vertical cell border in the data tables */
+body table.sup-table th, body table.sup-table td,
+body table.off-table th, body table.off-table td,
+body table.team-summary-table th, body table.team-summary-table td,
+body .off-rec-table th, body .off-rec-table td {
+  border-inline-start:none !important;
+  border-inline-end:none !important; }
+/* 2) officers + archive: strong line at each day-group start only */
+body #officerTableWrap th.day-start, body #officerTableWrap td.day-start,
+body table.off-table th.day-start, body table.off-table td.day-start {
+  border-inline-start:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
+/* 3) supervision: same day-boundary lines (stage 14 columns, restated
+   after the kill rule so they survive in both modes) */
+body table.sup-table thead th.day-head,
+body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(odd),
+body table.sup-table tbody td:nth-child(5),
+body table.sup-table tbody td:nth-child(7),
+body table.sup-table tbody td:nth-child(9),
+body table.sup-table tbody td:nth-child(11),
+body table.sup-table tbody td:nth-child(13),
+body table.sup-table tbody td:nth-child(15) {
+  border-inline-start:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
+body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(12),
+body table.sup-table tbody td:nth-child(16),
+body table.sup-table thead th.day-head:last-of-type {
+  border-inline-end:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
+/* 4) اجتماع الفرقة: distinct separator, unchanged language */
+body table th.meeting-col, body table td.meeting-col {
+  border-inline-start:3px solid var(--accent) !important;
+  border-inline-end:3px solid var(--accent) !important; }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -15954,8 +15987,20 @@ body.viewer-mode:not(.theme-dark) .team-summary-table td[style*="color:#6ee7b7"]
             if (advOpt) filterSel.insertBefore(o, advOpt); else filterSel.appendChild(o);
           }
           document.querySelectorAll('[data-export-table="teams"]').forEach((b) => { b.style.display = isCmaRole ? "none" : ""; });
+          // Stage 18 (owner): no duplicate advisors option for CMA —
+          // الكل already means both advisors; م1/م2 stay individual.
+          const advOpt18 = filterSel.querySelector('option[value="ADVISORS"]');
+          if (isCmaRole) {
+            if (filterSel.value === "ADVISORS") filterSel.value = "ALL";
+            if (advOpt18) advOpt18.remove();
+          } else if (!advOpt18) {
+            const o = document.createElement("option");
+            o.value = "ADVISORS"; o.textContent = "المستشارون (CMA 1 - 2)";
+            const cma1Opt = filterSel.querySelector('option[value="CMA1"]');
+            if (cma1Opt) filterSel.insertBefore(o, cma1Opt); else filterSel.appendChild(o);
+          }
           const allOpt = filterSel.querySelector('option[value="ALL"]');
-          if (allOpt) allOpt.textContent = isCmaRole ? "الكل (المستشارون)" : "الكل (العقداء والمستشارون)";
+          if (allOpt) allOpt.textContent = isCmaRole ? "الكل" : "الكل (العقداء والمستشارون)";
           if (isCmaRole && filterSel.value === "COL") filterSel.value = "ALL";
         }
         const evalFilter = document.getElementById("teamEvaluatorFilter")?.value || "ALL";
@@ -15963,8 +16008,8 @@ body.viewer-mode:not(.theme-dark) .team-summary-table td[style*="color:#6ee7b7"]
         // box only, at the top of each team card. The Colonel and the other
         // advisors are covered briefly by the per-team summary table under
         // it — no wall of full-size boxes to scroll through.
-        const cmaOwnOnly = isCmaRole && evalFilter === "ALL";
-        const showColBox = (evalFilter === "ALL" || evalFilter === "COL") && !cmaOwnOnly;
+        const cmaOwnOnly = false; // stage 18: الكل = both advisors
+        const showColBox = (evalFilter === "ALL" || evalFilter === "COL") && !isCmaRole;
 
         container.innerHTML = EVALUATED_TEAMS.map((team) => {
           // v1.3.9 (Phase 3, A20): a team missing from the archived week
