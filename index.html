@@ -5237,6 +5237,35 @@ body.theme-light .naf-exciting, body.viewer-mode:not(.theme-dark) .naf-exciting 
   .naf-exciting .naf-ring,.naf-exciting .naf-trophy,.naf-exciting .naf-spark,
   .naf-exciting .naf-shimmer span { animation:none !important; } }
 </style>
+<style id="sched-filter-align-v26">
+/* ===== schedule filter alignment: no clipping, no overflow ===== */
+@media (max-width:820px) {
+  body .sched-toolbar { box-sizing:border-box; max-width:100%; }
+  body .sched-filter-pills { display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; }
+  body .sched-pill-btn { min-width:0; width:100%; box-sizing:border-box;
+    white-space:normal; overflow:visible; text-align:center;
+    line-height:1.35; padding:8px 6px; font-size:.84rem; }
+  body .sched-pill-btn:nth-child(4) { grid-column:auto; }
+  body .sched-pill-btn:nth-child(5) { grid-column:1 / -1; }
+  body .sched-sub-row { display:grid; width:100%; box-sizing:border-box;
+    grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:8px; }
+  body .sched-sub-row #schedSearchInput { grid-column:1 / -1; }
+  body .sched-sub-row #schedSearchInput,
+  body .sched-sub-row .select { min-width:0; width:100%; max-width:100%;
+    box-sizing:border-box; }
+  body .sched-sub-row .select { text-overflow:ellipsis; }
+  /* same pattern site-wide: other filter bars never overflow */
+  body .off-row { flex-wrap:wrap; max-width:100%; box-sizing:border-box; }
+  body .off-row > * { min-width:0; max-width:100%; }
+  body .input, body .select { max-width:100%; box-sizing:border-box; }
+}
+@media (max-width:400px) {
+  body .sched-pill-btn { font-size:.8rem; padding:8px 4px; }
+  body .sched-sub-row { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); }
+  body .sched-sub-row .select { font-size:.8rem; padding-inline:6px; }
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
