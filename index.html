@@ -4671,6 +4671,13 @@ body table td.name-cell > div { white-space:normal; overflow-wrap:anywhere; }
   body table.sup-table th.sticky-name-col, body table.sup-table td.sticky-name-col,
   body table.off-table th.sticky-name-col, body table.off-table td.sticky-name-col {
     width:152px; min-width:144px; max-width:162px; }
+  /* join-date column: exactly the date's size, no extra (owner
+     2026-12-11 «ليكون قيس تاريخ لا زيادة») — was 228px of empty box */
+  body table td:has(> .off-date-input) {
+    width:126px; min-width:126px; max-width:126px; padding-inline:4px; }
+  body table .off-date-input {
+    width:118px !important; min-width:0 !important; max-width:118px;
+    padding-inline:6px; font-size:.78rem; box-sizing:border-box; }
 }
 body table.sup-table td .input, body table.off-table td .input { text-align:center; }
 body table.sup-table td.name-cell .input, body table.off-table td.name-cell .input { text-align:start; }
