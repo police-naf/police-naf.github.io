@@ -4997,6 +4997,32 @@ body.theme-light .team-summary-table td[style*="color:#6ee7b7"],
 body.viewer-mode:not(.theme-dark) .team-summary-table td[style*="color:#6ee7b7"] {
   color:#047857 !important; }
 </style>
+<style id="officer-search-v16">
+.off-search-wrap { position:relative; display:inline-flex; flex:1 1 180px; min-width:180px; }
+.off-search-wrap > input { width:100%; }
+.off-search-results {
+  position:fixed; z-index:940;
+  min-width:min(330px,88vw); max-height:48vh; overflow:auto; padding:6px;
+  background:var(--bg-elevated); border:1px solid var(--border-strong);
+  border-radius:16px; box-shadow:0 18px 44px rgba(0,0,0,.30);
+}
+.off-search-results .osr-head { padding:6px 10px 4px; font-size:.76rem; font-weight:800; color:var(--text-muted); }
+.off-rec-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.off-rec-chip {
+  display:inline-flex; align-items:center; gap:5px; padding:4px 10px;
+  border:1px solid var(--border-strong); border-radius:999px;
+  background:var(--bg-card); color:var(--text-main);
+  font-size:.8rem; font-weight:800;
+}
+.off-rec-chip b { color:var(--text-muted); font-weight:700; }
+.off-rec-days { display:grid; grid-template-columns:repeat(auto-fit,minmax(86px,1fr)); gap:6px; margin-top:8px; }
+.off-rec-day {
+  border:1px solid var(--border-soft); border-radius:12px; padding:7px 8px;
+  background:var(--bg-card); text-align:center;
+}
+.off-rec-day .d-name { font-size:.78rem; font-weight:900; color:var(--text-main); }
+.off-rec-day .d-cells { margin-top:3px; font-size:.78rem; font-weight:800; color:var(--text-sub); }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -6785,6 +6811,7 @@ body.viewer-mode:not(.theme-dark) .team-summary-table td[style*="color:#6ee7b7"]
       let activeOfficerDiv = "FBI";
       let officerViewMode = "table"; // "table" | "audit" | "nominations" | "summary" | "history"
       let officerSearchQuery = "";
+      let officerSearchDismissedFor = null; // stage 16 dropdown dismissal
       // v2.1.2: pin/unpin the names column in the officers table (persisted).
       const OFFICER_NAMES_PINNED_KEY = "one_state_naf_officer_names_pinned_v1";
       let officerNamesPinned = true;
@@ -17044,7 +17071,7 @@ ${cmaOwnOnly ? othersHtml : `
             <span style="font-weight:900;">فرقة ${div}</span>
             <span style="font-weight:800;color:var(--text-muted);">${officers.length} ضابط</span>
             ${meetingSelect}
-            <input id="officerSearchInput" type="text" class="input" placeholder="بحث بالاسم أو الرتبة..." value="${escapeAttr(officerSearchQuery)}" style="min-width:180px;" />
+            <span class="off-search-wrap"><input id="officerSearchInput" type="text" class="input" placeholder="بحث عن ضابط بالاسم أو الرتبة..." value="${escapeAttr(officerSearchQuery)}" autocomplete="off" /></span>
             <button type="button" class="btn btn-sm btn-primary" id="toggleOfficerStickyNameColBtn" title="تثبيت / إلغاء تثبيت عمود الأسماء أثناء التمرير الأفقي">الأسماء: مثبّت</button>
             ${editable ? `<button type="button" class="btn btn-success btn-sm" id="addOfficerBtn">+ إضافة ضابط</button>` : ""}
             <button type="button" class="btn btn-sm btn-cyan" data-export-table="officers">تصدير Excel</button>
@@ -17096,6 +17123,11 @@ ${cmaOwnOnly ? othersHtml : `
 
         renderOfficerRows();
         applyOfficerNamesPinned();
+        if (normalizeSearchText(officerSearchQuery).length >= 2
+            && officerSearchDismissedFor !== officerSearchQuery
+            && document.getElementById("officerRecordModal")?.classList.contains("hidden") !== false) {
+          renderOfficerSearchResults();
+        }
       }
 
       function renderOfficerRows() {
@@ -18081,6 +18113,55 @@ ${cmaOwnOnly ? othersHtml : `
           setTimeout(() => row.classList.remove("row-flash"), 2400);
         }, 90);
       }
+      // Stage 16 (owner): officers-tab search -> scoped results ->
+      // work-record panel. Scope: COL/CMA all divisions, a division
+      // leader ONLY his own division, viewer none.
+      function officerSearchScopeDivs() {
+        if (isColRole(currentRole) || isCmaRole(currentRole)) return [...OFFICER_DIVISIONS];
+        if (isLeaderRole(currentRole)) return [getLeaderDivision(currentRole)];
+        return [];
+      }
+      function renderOfficerSearchResults() {
+        // Box lives on <body> (fixed, anchored to the input) so toolbar
+        // re-renders on sync ticks cannot wipe it mid-search.
+        let box = document.getElementById("officerSearchResults");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "officerSearchResults";
+          box.className = "off-search-results hidden";
+          box.setAttribute("role", "listbox");
+          document.body.appendChild(box);
+        }
+        const inp = document.getElementById("officerSearchInput");
+        if (!inp) { box.classList.add("hidden"); return; }
+        const r = inp.getBoundingClientRect();
+        box.style.top = (r.bottom + 6) + "px";
+        box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 338)) + "px";
+        const q = normalizeSearchText(officerSearchQuery);
+        const divs = officerSearchScopeDivs();
+        if (!divs.length || q.length < 2) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+        const hits = [];
+        divs.forEach((div) => {
+          (appState.officers[div] || []).forEach((o) => {
+            if (normalizeSearchText(o.name).includes(q) || normalizeSearchText(o.rank).includes(q)) {
+              hits.push({ name: o.name, div, rank: o.rank || OFFICER_DIVISION_RANKS[div] || "" });
+            }
+          });
+        });
+        const scopeNote = isLeaderRole(currentRole)
+          ? "نتائج ضمن فرقتك " + divs[0] + " فقط — اضغط ضابطاً لعرض سجل عمله"
+          : "اضغط ضابطاً لعرض سجل عمله الكامل";
+        box.innerHTML = `<div class="osr-head">${escapeHtml(scopeNote)}</div>` + (hits.length
+          ? hits.slice(0, 12).map((h) =>
+              `<button type="button" class="hsr-item" data-off-rec="${escapeAttr(h.name)}" data-off-div="${escapeAttr(h.div)}"><span class="hsr-label">${escapeHtml(h.name)}</span><span class="hsr-sub">فرقة ${escapeHtml(h.div)} • Rank ${escapeHtml(h.rank)}</span></button>`).join("")
+          : '<div class="hsr-empty">لا ضابط مطابق ضمن نطاقك</div>');
+        box.classList.remove("hidden");
+        // flip above the input when it sits near the bottom nav
+        const ir = inp.getBoundingClientRect();
+        if (ir.bottom + box.offsetHeight + 12 > window.innerHeight && ir.top > box.offsetHeight + 12) {
+          box.style.top = (ir.top - box.offsetHeight - 6) + "px";
+        }
+      }
       // v2.1.0: the officer's full record — current week, joining date,
       // attendance across the archived weeks (in whichever division he
       // served that week) and his movement timeline from the officer
@@ -18097,6 +18178,9 @@ ${cmaOwnOnly ? othersHtml : `
         return { recorded, checks, pct: ev.pct };
       }
       function openOfficerRecord(name, divHint) {
+        // Stage 16 scope guard (also covers the hero quick-find):
+        // viewer has no record panel; a leader only his own division.
+        if (!officerSearchScopeDivs().length) { showToast("سجل الضابط متاح للأدوار المسجلة فقط."); return; }
         const norm = (x) => String(x || "").trim().toLowerCase();
         let curDiv = divHint || "";
         let cur = null;
@@ -18106,6 +18190,7 @@ ${cmaOwnOnly ? othersHtml : `
           });
         });
         if (!cur) { showToast("لم يعد هذا الضابط في الجداول الحالية."); return; }
+        if (!officerSearchScopeDivs().includes(curDiv)) { showToast("هذا الضابط خارج نطاق فرقتك."); return; }
         const wNum = Number(appState.currentWeek) || 6;
         const curStats = officerRecordStats(cur, curDiv, appState.officerMeetingDays || {});
         let joinedHtml = "";
@@ -18114,6 +18199,7 @@ ${cmaOwnOnly ? othersHtml : `
         }
         // attendance history from the weekly archive (older weeks)
         const histRows = [];
+        const prevDivs = new Set();
         let earliestWeek = null;
         (loadWeeklyArchive() || []).slice().sort((a, b) => Number(b.weekNumber) - Number(a.weekNumber)).forEach((e) => {
           if (!e || !e.officers || typeof e.officers !== "object") return;
@@ -18123,6 +18209,7 @@ ${cmaOwnOnly ? othersHtml : `
             if (earliestWeek === null || Number(e.weekNumber) < earliestWeek) earliestWeek = Number(e.weekNumber);
             if (Number(e.weekNumber) >= wNum) return;
             const st = officerRecordStats(o, div, e.officerMeetingDays || {});
+            if (div !== curDiv) prevDivs.add(div);
             histRows.push(`<tr><td>الأسبوع ${Number(e.weekNumber)}</td><td>${div}</td><td>${st.recorded} خلية — ✓ ${st.checks}</td><td>${st.pct === null ? "—" : st.pct + "%"}</td></tr>`);
           });
         });
@@ -18143,13 +18230,26 @@ ${cmaOwnOnly ? othersHtml : `
         document.getElementById("officerRecordBody").innerHTML = `
           <div class="off-rec-head"><span class="off-rec-name">${escapeHtml(cur.name)}</span><span class="off-rec-meta">فرقة ${escapeHtml(curDiv)} — Rank ${escapeHtml(cur.rank || "")}</span></div>
           ${joinedHtml}
+          <div class="off-rec-chips">
+            <span class="off-rec-chip"><b>الفرقة الحالية</b> ${escapeHtml(curDiv)}</span>
+            <span class="off-rec-chip"><b>فرق سابقة</b> ${prevDivs.size ? escapeHtml([...prevDivs].join("، ")) : "لا فرقة سابقة مسجلة"}</span>
+            <span class="off-rec-chip"><b>اجتماع الفرقة</b> ${escapeHtml(cur.meeting || "غير مسجل")}</span>
+            <span class="off-rec-chip"><b>الترشيح</b> ${cur.nominatedTo ? "مرشح إلى " + escapeHtml(cur.nominatedTo) : "لا ترشيح حالي"}</span>
+          </div>
           <div class="off-rec-sec"><h4>الأسبوع الحالي (${wNum})</h4>
-            <div class="off-rec-meta">التقييم: ${curStats.pct === null ? "—" : curStats.pct + "%"} — حضور مسجل: ${curStats.recorded} خلية (✓ ${curStats.checks})</div></div>
+            <div class="off-rec-meta">التقييم النهائي: ${curStats.pct === null ? "—" : curStats.pct + "%"} — حضور مسجل: ${curStats.recorded} خلية (✓ ${curStats.checks})</div>
+            <div class="off-rec-days">${OFFICER_DAYS.map((d) => {
+              const cells = (OFFICER_DAY_ELEMENTS[curDiv] || []).map((el) => {
+                const v = cur.attendance && cur.attendance[d.key] ? cur.attendance[d.key][el] : "";
+                return OFFICER_ELEMENT_LABELS[el] + " " + (v || "·");
+              }).join("  ");
+              return `<div class="off-rec-day"><div class="d-name">${escapeHtml(d.label)}</div><div class="d-cells">${escapeHtml(cells)}</div></div>`;
+            }).join("")}</div></div>
           <div class="off-rec-sec"><h4>الحضور عبر الأسابيع</h4>
             ${histRows.length ? `<table class="off-rec-table"><thead><tr><th>الأسبوع</th><th>الفرقة</th><th>الحضور</th><th>التقييم</th></tr></thead><tbody>${histRows.join("")}</tbody></table>` : `<div class="off-rec-meta">لا أسابيع مؤرشفة سابقة لهذا الضابط بعد — سيتراكم سجله هنا أسبوعاً بعد أسبوع.</div>`}
           </div>
           <div class="off-rec-sec"><h4>حركته بين الفرق</h4>
-            ${moves || `<div class="off-rec-meta">لا حركات مسجلة (ترشيحات/ترقيات/تخفيضات/نقل) لهذا الضابط بعد.</div>`}
+            ${moves || `<div class="off-rec-meta">${isCmaRole(currentRole) ? "سجل الحركات التفصيلي غير متاح لدور المستشار — فرقه السابقة وحضوره عبر الأسابيع أعلاه من الأرشيف." : "لا حركات مسجلة (ترشيحات/ترقيات/تخفيضات/نقل) لهذا الضابط بعد."}</div>`}
           </div>`;
         const gotoBtn = document.getElementById("officerRecordGotoBtn");
         if (gotoBtn) gotoBtn.onclick = () => {
@@ -18228,6 +18328,29 @@ ${cmaOwnOnly ? othersHtml : `
       }
 
       function bindEvents() {
+        // Stage 16: officer search result -> work-record panel.
+        window.addEventListener("scroll", () => {
+          const box = document.getElementById("officerSearchResults");
+          if (box && !box.classList.contains("hidden")) {
+            officerSearchDismissedFor = officerSearchQuery;
+            box.classList.add("hidden");
+          }
+        }, { passive: true });
+        document.addEventListener("click", (e) => {
+          const b = e.target && e.target.closest ? e.target.closest("[data-off-rec]") : null;
+          if (b) {
+            officerSearchDismissedFor = officerSearchQuery;
+            const box = document.getElementById("officerSearchResults");
+            if (box) box.classList.add("hidden");
+            openOfficerRecord(b.getAttribute("data-off-rec") || "", b.getAttribute("data-off-div") || "");
+            return;
+          }
+          if (!e.target.closest || !e.target.closest(".off-search-wrap")) {
+            officerSearchDismissedFor = officerSearchQuery;
+            const box = document.getElementById("officerSearchResults");
+            if (box) box.classList.add("hidden");
+          }
+        });
         // v1.3.6: Excel export — one delegated handler for every "تحميل الدليل" button.
         document.addEventListener("click", (e) => {
           const btn = e.target && e.target.closest ? e.target.closest("[data-export-table]") : null;
@@ -19060,7 +19183,9 @@ ${cmaOwnOnly ? othersHtml : `
           officersView.addEventListener("input", (e) => {
             if (e.target && e.target.id === "officerSearchInput") {
               officerSearchQuery = e.target.value || "";
+              officerSearchDismissedFor = null;
               debouncedRenderOfficerRows();
+              renderOfficerSearchResults();
               return;
             }
             if (e.target && e.target.id === "officerAuditSearchInput") {
