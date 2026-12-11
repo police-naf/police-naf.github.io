@@ -5032,27 +5032,40 @@ body table.team-summary-table th, body table.team-summary-table td,
 body .off-rec-table th, body .off-rec-table td {
   border-inline-start:none !important;
   border-inline-end:none !important; }
+/* 1b) stage-14 nth-child day lines were scoped to .sup-table, which
+   the officers table also uses — they drew mid-day lines there.
+   Neutralize them everywhere; supervision re-adds its own below. */
+body table.sup-table thead th.day-head,
+body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(n),
+body table.sup-table tbody td:nth-child(n) {
+  border-inline-start:none !important;
+  border-inline-end:none !important; }
 /* 2) officers + archive: strong line at each day-group start only */
 body #officerTableWrap th.day-start, body #officerTableWrap td.day-start,
-body table.off-table th.day-start, body table.off-table td.day-start {
+body table.off-table th.day-start, body table.off-table td.day-start,
+body table.sup-table thead th.day-head.day-start,
+body table.sup-table tbody td.day-start,
+body table.sup-table thead tr:nth-child(2) th.sub-head.day-start {
   border-inline-start:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
-/* 3) supervision: same day-boundary lines (stage 14 columns, restated
-   after the kill rule so they survive in both modes) */
-body table.sup-table thead th.day-head,
-body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(odd),
-body table.sup-table tbody td:nth-child(5),
-body table.sup-table tbody td:nth-child(7),
-body table.sup-table tbody td:nth-child(9),
-body table.sup-table tbody td:nth-child(11),
-body table.sup-table tbody td:nth-child(13),
-body table.sup-table tbody td:nth-child(15) {
+/* 3) supervision only: same day-boundary lines (stage 14 columns) */
+body #viewSupervision table.sup-table thead th.day-head,
+body #viewSupervision table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(odd),
+body #viewSupervision table.sup-table tbody td:nth-child(5),
+body #viewSupervision table.sup-table tbody td:nth-child(7),
+body #viewSupervision table.sup-table tbody td:nth-child(9),
+body #viewSupervision table.sup-table tbody td:nth-child(11),
+body #viewSupervision table.sup-table tbody td:nth-child(13),
+body #viewSupervision table.sup-table tbody td:nth-child(15) {
   border-inline-start:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
-body table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(12),
-body table.sup-table tbody td:nth-child(16),
-body table.sup-table thead th.day-head:last-of-type {
+body #viewSupervision table.sup-table thead tr:nth-child(2) th.sub-head:nth-child(12),
+body #viewSupervision table.sup-table tbody td:nth-child(16),
+body #viewSupervision table.sup-table thead th.day-head:last-of-type {
   border-inline-end:2px solid color-mix(in srgb, var(--accent) 65%, transparent) !important; }
 /* 4) اجتماع الفرقة: distinct separator, unchanged language */
-body table th.meeting-col, body table td.meeting-col {
+body table th.meeting-col, body table td.meeting-col,
+body table.sup-table thead th.meeting-col,
+body table.sup-table tbody td.meeting-col:nth-child(n),
+body table.off-table tbody td.meeting-col:nth-child(n) {
   border-inline-start:3px solid var(--accent) !important;
   border-inline-end:3px solid var(--accent) !important; }
 </style>
