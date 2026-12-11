@@ -5165,7 +5165,7 @@ body table.off-table tbody td.meeting-col:nth-child(n) {
         <h1 class="hero-h1">نتائج الأسبوع <span class="wk" id="heroWeekNum">—</span> — Police Glendale NAF</h1>
         <p class="hero-sub">المواعيد والتدريبات، رتب الإشراف، تقييم الفرق ومتابعة الضباط — منشورة ومحفوظة في مكان واحد، وتُحدَّث مباشرة. الساعة أعلاه متزامنة دائماً مع خادم Firebase.</p>
         <div class="hero-pubrow"><span id="heroPublishChip" class="pill pub-chip"><span class="dot pulse"></span><span id="heroPublishTxt">—</span></span></div>
-        <div class="hero-search hero-search-live">
+        <div class="hero-search hero-search-live hidden" id="heroSearchWrap">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <input id="heroSearchInput" type="text" placeholder="ابحث عن مشرف، ضابط، أو فريق…" autocomplete="off" aria-label="بحث سريع" />
           <div id="heroSearchResults" class="hero-search-results hidden" role="listbox"></div>
@@ -14196,6 +14196,10 @@ body table.off-table tbody td.meeting-col:nth-child(n) {
 
         const isViewer = currentRole === "VIEWER";
         const isCol = isColRole(currentRole);
+        // Stage 19 (owner): hero quick-find only for COL + CMA --
+        // hidden for division leaders and the viewer.
+        const _heroSearchWrap = document.getElementById("heroSearchWrap");
+        if (_heroSearchWrap) _heroSearchWrap.classList.toggle("hidden", !(isCol || isCmaRole(currentRole)));
         const isCol1 = isCol1Role(currentRole);
         const published = hasPublishedResults();
         const wNum = Number(appState.currentWeek) || 6;
@@ -18329,6 +18333,9 @@ ${cmaOwnOnly ? othersHtml : `
         if (!inp || !box || inp.dataset.bound) return;
         inp.dataset.bound = "1";
         const render = () => {
+          // Stage 19 guard: leaders/viewer cannot invoke hero search
+          // even if the box is forced visible in the DOM.
+          if (!isColRole(currentRole) && !isCmaRole(currentRole)) { box.classList.add("hidden"); box.innerHTML = ""; return; }
           const q = normalizeSearchText(inp.value);
           if (q.length < 2) { box.classList.add("hidden"); box.innerHTML = ""; return; }
           const items = [];
