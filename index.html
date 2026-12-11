@@ -4728,6 +4728,28 @@ body table input:focus-visible, body table select:focus-visible {
   body .period-btn { transition:none; }
   body .period-btn:active:not(:disabled) { transform:none; }
 }
+/* two-row thead (day groups + sub-columns): BOTH rows sticky, second
+   row offset by the first row's fixed height — previously every th
+   stuck at top:0 so sub-heads overlapped day heads/dates on scroll
+   (owner screenshots 2026-12-11). Row heights fixed so the offset is
+   exact at every width; measured day-head 38.9px / sub-head 24.9px. */
+body table.sup-table thead, body table.off-table thead { --thead-r1:39px; }
+body table.sup-table thead tr:first-child th, body table.off-table thead tr:first-child th {
+  top:0; z-index:7; padding-block:4px; white-space:normal; }
+body table.sup-table thead tr:first-child th.day-head,
+body table.off-table thead tr:first-child th.day-head { height:var(--thead-r1); box-sizing:border-box; }
+body table.sup-table thead tr:nth-child(2) th, body table.off-table thead tr:nth-child(2) th {
+  top:var(--thead-r1); z-index:6; height:25px; box-sizing:border-box; padding-block:3px; }
+body table.sup-table thead th.sticky-name-col, body table.off-table thead th.sticky-name-col { z-index:8; }
+/* اجتماع الفرقة separator: clear accent divider both sides + faint
+   tint, in header and body, light+dark, sticky-safe */
+body table th.meeting-col, body table td.meeting-col {
+  border-inline-start:3px solid var(--accent) !important;
+  border-inline-end:3px solid var(--accent) !important; }
+body table td.meeting-col { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+body table thead th.meeting-col {
+  background:color-mix(in srgb, var(--accent) 16%, var(--bg-elevated)) !important;
+  color:var(--text-main) !important; }
 @media print {
   body .table-wrap, body .summary-table-wrap { max-height:none !important;
     overflow:visible !important; -webkit-mask-image:none; mask-image:none; }
@@ -16672,7 +16694,7 @@ ${cmaOwnOnly ? othersHtml : `
           const tbody0 = document.getElementById("officerTbody");
           const _hasOfficers = !!(viewData.officers && Object.keys(viewData.officers).length && visibleDivs0.some((div) => Array.isArray(viewData.officers[div]) && viewData.officers[div].length));
           if (head0) {
-            head0.innerHTML = _hasOfficers ? `<tr><th>#</th><th class="sticky-name-col">الضابط</th><th>الرتبة</th>${OFFICER_DAYS.map((d, di) => `<th>${d.label}<span class="day-date">${getWeekDayDateText(viewData.weekNumber, di)}</span></th>`).join("")}<th>اجتماع الفرقة</th><th>التقييم النهائي</th></tr>` : "";
+            head0.innerHTML = _hasOfficers ? `<tr><th>#</th><th class="sticky-name-col">الضابط</th><th>الرتبة</th>${OFFICER_DAYS.map((d, di) => `<th>${d.label}<span class="day-date">${getWeekDayDateText(viewData.weekNumber, di)}</span></th>`).join("")}<th class="meeting-col">اجتماع الفرقة</th><th>التقييم النهائي</th></tr>` : "";
           }
           if (tbody0) {
             if (!visibleDivs0.length) {
@@ -16689,7 +16711,7 @@ ${cmaOwnOnly ? othersHtml : `
                   const _syms = OFFICER_DAY_ELEMENTS[_div].map((el) => (o.attendance && o.attendance[d.key] ? o.attendance[d.key][el] : "") || "·").join(" ");
                   return `<td style="white-space:nowrap;">${escapeHtml(_syms)}</td>`;
                 }).join("");
-                return `<tr><td style="font-weight:800;color:var(--text-muted);">${idx + 1}</td><td class="name-cell sticky-name-col">${escapeHtml(o.name)}</td><td><span class="off-rank-badge">Rank ${escapeHtml(o.rank || OFFICER_DIVISION_RANKS[_div] || "")}</span></td>${_cells}<td>${escapeHtml(o.meeting || "·")}</td><td>${_ev.pct === null ? "—" : _ev.pct + "%"}</td></tr>`;
+                return `<tr><td style="font-weight:800;color:var(--text-muted);">${idx + 1}</td><td class="name-cell sticky-name-col">${escapeHtml(o.name)}</td><td><span class="off-rank-badge">Rank ${escapeHtml(o.rank || OFFICER_DIVISION_RANKS[_div] || "")}</span></td>${_cells}<td class="meeting-col">${escapeHtml(o.meeting || "·")}</td><td>${_ev.pct === null ? "—" : _ev.pct + "%"}</td></tr>`;
               }).join("") : `<tr><td colspan="10" style="padding:24px;color:var(--text-muted);font-weight:700;">لا يوجد ضباط في فرقة ${_div} لهذا الأسبوع.</td></tr>`;
             }
           }
@@ -16776,7 +16798,7 @@ ${cmaOwnOnly ? othersHtml : `
               <th rowspan="2">الرتبة</th>
               <th rowspan="2">تاريخ الانضمام</th>
               ${dayHeads}
-              <th rowspan="2">اجتماع الفرقة${meetingDayLabel ? `<br/>(${meetingDayLabel})` : ""}</th>
+              <th rowspan="2" class="meeting-col">اجتماع الفرقة${meetingDayLabel ? `<br/>(${meetingDayLabel})` : ""}</th>
               <th rowspan="2">التقييم النهائي</th>
               <th rowspan="2">ترشيح / تخفيض</th>
               ${editable ? `<th rowspan="2">إجراء</th>` : ""}
@@ -16874,7 +16896,7 @@ ${cmaOwnOnly ? othersHtml : `
             : `<span class="off-joined">${formatJoinedAt(o.joinedAt)}</span>`;
           const meetingDay = (appState.officerMeetingDays && appState.officerMeetingDays[div]) || "";
           const meetingActive = !meetingDay || activeDays.has(meetingDay);
-          const meetingCell = `<td><button type="button" class="period-btn ${getPeriodClass(meetingActive ? o.meeting : "")}" data-off-att="${idx}" data-off-id="${escapeAttr(o.id)}" data-off-day="meeting" data-off-el="meeting" ${(editable && meetingActive) ? "" : "disabled"} title="${meetingActive ? `اجتماع الفرقة: ${o.meeting || "فارغ"}` : "قبل الانضمام — مقفل، لا يُحتسب"}">${escapeHtml(meetingActive ? (o.meeting || "·") : "—")}</button></td>`;
+          const meetingCell = `<td class="meeting-col"><button type="button" class="period-btn ${getPeriodClass(meetingActive ? o.meeting : "")}" data-off-att="${idx}" data-off-id="${escapeAttr(o.id)}" data-off-day="meeting" data-off-el="meeting" ${(editable && meetingActive) ? "" : "disabled"} title="${meetingActive ? `اجتماع الفرقة: ${o.meeting || "فارغ"}` : "قبل الانضمام — مقفل، لا يُحتسب"}">${escapeHtml(meetingActive ? (o.meeting || "·") : "—")}</button></td>`;
           return `<tr>
             <td style="font-weight:800;color:var(--text-muted);">${displayIdx + 1}</td>
             <td class="name-cell sticky-name-col">${nameCell}</td>
@@ -20102,12 +20124,13 @@ ${cmaOwnOnly ? othersHtml : `
     //  - identity is a real Firebase Auth session per role; the Firestore
     //    security rules enforce each role's write scope on the server.
     const firebaseConfig = {
-      apiKey: "AIzaSyCfHQA8ZVNKp3d2goXDAD6hprCE8HfDPUA",
-      authDomain: "glendale-naf-staging.firebaseapp.com",
-      projectId: "glendale-naf-staging",
-      storageBucket: "glendale-naf-staging.firebasestorage.app",
-      messagingSenderId: "438903677344",
-      appId: "1:438903677344:web:3415b7d18c4bd5cfe9c4c5"
+      apiKey: "AIzaSyDQk1Ktrz-2BeUIMKhOZadQ6RKP3JL00uw",
+      authDomain: "glendale-naf.firebaseapp.com",
+      projectId: "glendale-naf",
+      storageBucket: "glendale-naf.firebasestorage.app",
+      messagingSenderId: "257498597709",
+      appId: "1:257498597709:web:d0a34847ec14ee35a9cf04",
+      measurementId: "G-S4ERVYBZVF"
     };
 
     const app = initializeApp(firebaseConfig);
