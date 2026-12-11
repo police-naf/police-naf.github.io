@@ -10,7 +10,7 @@
   var ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   if(!ios&&window.CSS&&CSS.supports&&CSS.supports("-webkit-touch-callout","none")&&navigator.maxTouchPoints>0)ios=true;
   if(ios)document.documentElement.classList.add("naf-ios");
-  window.__NAF_BUILD__="v2.0.0-ios22";
+  window.__NAF_BUILD__="v2.0.0-ios23";
 }catch(_){}})();
 </script>
 <!--
@@ -5167,6 +5167,21 @@ html.naf-ios body table input[type="date"]::-webkit-date-and-time-value {
   color:var(--text-main) !important; -webkit-text-fill-color:var(--text-main) !important;
   text-align:center !important; min-height:1.2em !important; }
 </style>
+<style id="ios-pin-v23">
+/* ===== iOS: pin button works — sticky name column ONLY when pinned ===== */
+html.naf-ios body .table-wrap.sticky-names-enabled table th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table td.sticky-name-col {
+  position:sticky !important; right:0 !important; top:auto !important;
+  z-index:5 !important; background:var(--bg-card) !important;
+  box-shadow:none !important; -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important; transform:none !important;
+  will-change:auto !important; contain:none !important;
+  border-inline-end:1px solid var(--border, rgba(128,128,160,.35)) !important; }
+html.naf-ios body .table-wrap.sticky-names-enabled table thead th.sticky-name-col {
+  z-index:6 !important; background:var(--bg-elevated) !important; }
+html.naf-ios body .table-wrap.sticky-names-enabled table tbody tr:nth-child(even) td.sticky-name-col {
+  background:var(--bg-card-hover) !important; }
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -5827,7 +5842,7 @@ html.naf-ios body table input[type="date"]::-webkit-date-and-time-value {
     <!-- V17 footer -->
     <footer class="site-footer">
       <div class="site-footer-title">Police Glendale NAF <span class="site-footer-sep">•</span> فصيل الشرطة - شمال افريقيا</div>
-      <div class="site-footer-sub">One State - By: Nirmo Dz - <span class="site-footer-ver">v2.0.0 • iOS-22</span></div>
+      <div class="site-footer-sub">One State - By: Nirmo Dz - <span class="site-footer-ver">v2.0.0 • iOS-23</span></div>
       <div class="site-footer-copy" dir="ltr">Copyright © <span id="copyYears">2026</span> Police Glendale NAF. All rights reserved.</div>
       <div class="site-footer-trademark" dir="ltr">OneState® is a registered trademark of Chillbase LTD. This is an unofficial fan-made community site.</div>
     </footer>
