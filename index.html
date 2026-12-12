@@ -7580,6 +7580,65 @@ body #officerTableWrap table thead th.sticky-name-col{z-index:9 !important;}
   body #officerTableWrap{max-height:none !important;overflow:visible !important;}
 }
 </style>
+
+<style id="stage82-complaint-rebuild">
+/* Stage 82 (owner order 2026-12-12, OFFICIAL ONLY): delete the old
+   complaint button and recreate it from scratch. The old element was
+   fought over by the base module (refreshBadge hides COL1+COL2 every
+   4s), stage34 (:has modal hide), stage72 and stage80/81 (role gate),
+   and still vanished for the viewer. The new button has a fresh id no
+   earlier layer knows, its own CSS/JS, and one role source: the real
+   Firebase Auth state. COL1 never gets a submit button; receiving
+   complaints lives organised in the side drawer (badge + inbox with
+   status counts/filters). Complaint data, collection, permissions,
+   modal forms and saving are untouched. */
+/* old button + old floating inbox: retired for good. The old drawer
+   entry stays in the DOM as a hidden placeholder so stage72/80 do not
+   keep recreating it; the visible entry is drawerComplaintsBtnV2. */
+#nafComplaintFab,#nafInboxFab,#drawerComplaintsBtn,#s82RetiredWrap{display:none !important;}
+/* new messenger-style button: round, bottom, chat bubble, 3 dots */
+#nafComplaintFabV2{
+  position:fixed;inset-inline-end:16px;z-index:295;
+  bottom:calc(104px + env(safe-area-inset-bottom));
+  width:58px;height:58px;padding:0;border-radius:50%;
+  border:1px solid rgba(255,255,255,.35);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  color:#fff;background:linear-gradient(135deg,#7c3aed 0%,#2563eb 55%,#06b6d4 100%);
+  box-shadow:0 12px 30px rgba(37,60,180,.38),inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .18s ease,opacity .22s ease,visibility .22s;
+  -webkit-tap-highlight-color:transparent;
+}
+#nafComplaintFabV2:hover{transform:translateY(-2px) scale(1.03);}
+#nafComplaintFabV2:active{transform:scale(.94);}
+#nafComplaintFabV2:focus-visible{outline:3px solid rgba(124,58,237,.45);outline-offset:3px;}
+#nafComplaintFabV2 svg{width:32px;height:32px;display:block;pointer-events:none;}
+body:not(.viewer-mode) #nafComplaintFabV2{
+  background:linear-gradient(135deg,#ff6363 0%,#e11d48 100%);
+  box-shadow:0 12px 30px rgba(225,29,72,.32),inset 0 1px 0 rgba(255,255,255,.35);
+}
+@media(min-width:821px){#nafComplaintFabV2{bottom:28px;inset-inline-end:24px;}}
+html.s82-overlay-open #nafComplaintFabV2{
+  opacity:0 !important;visibility:hidden !important;pointer-events:none !important;}
+/* COL1 drawer inbox entry */
+#drawerComplaintsBtnV2{align-items:center;gap:8px;}
+#drawerComplaintsBadgeV2{margin-inline-start:auto;min-width:20px;height:20px;padding:0 6px;
+  border-radius:999px;background:#d63a3a;color:#fff;font-size:.72rem;font-weight:800;
+  display:none;align-items:center;justify-content:center;}
+#drawerComplaintsBadgeV2.show{display:inline-flex;}
+/* organised inbox: summary counts + status filters + tidy cards */
+#nafInboxTools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
+#nafInboxTools button{flex:1 1 auto;min-height:38px;padding:6px 10px;border-radius:999px;
+  border:1px solid var(--border-strong);background:var(--bg-surface);color:var(--text-main);
+  font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;}
+#nafInboxTools button.active{background:var(--accent);border-color:transparent;color:#fff;}
+#nafInboxTools button .cnt{opacity:.85;font-variant-numeric:tabular-nums;}
+body:not(.viewer-mode) #nafInboxTools button.active{background:#ff6363;}
+#nafInboxList .naf-complaint{border-radius:14px;padding:14px;margin-bottom:12px;}
+#nafInboxList .naf-meta{gap:6px;margin-bottom:8px;}
+#nafInboxList .naf-text{line-height:1.75;}
+@media print{#nafComplaintFabV2{display:none !important;}}
+@media (prefers-reduced-motion:reduce){#nafComplaintFabV2{transition:none;}}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26326,6 +26385,208 @@ window.__stage80FixedBarComplaints=true;
   }
   sync();setInterval(sync,400);
   addEventListener('resize',sync,{passive:true});
+})();
+</script>
+
+<script>
+/* Stage 82: recreated complaint button + organised COL1 inbox. */
+window.__stage82ComplaintRebuild=true;
+(function(){
+  var ALLOWED={COL1:1,COL2:1,CMA1:1,CMA2:1,FBI1:1,FBI2:1,SOF1:1,SOF2:1,SWAT1:1,SWAT2:1,FTO1:1,FTO2:1};
+  var started=Date.now(), authFired=false, authRole=null, settled=false;
+  var inboxFilter='all';
+
+  /* one authoritative role signal: Firebase Auth state (wrapped,
+     every earlier handler preserved and still called). */
+  try{
+    var prevAuthCb=window.__nafAuthStateChanged;
+    window.__nafAuthStateChanged=function(r){
+      authFired=true; authRole=(r&&ALLOWED[r])?r:null;
+      var out;
+      if(typeof prevAuthCb==='function')out=prevAuthCb(r);
+      setTimeout(sync,0);
+      return out;
+    };
+  }catch(e){}
+
+  function visible(el){
+    return !!el&&!el.classList.contains('hidden')&&el.offsetParent!==null;
+  }
+  function chipRole(){
+    var chip=document.getElementById('roleChip');
+    if(!visible(chip))return null;
+    var t=(chip.textContent||'').trim().replace('-','');
+    return ALLOWED[t]?t:null;
+  }
+  function sessionRole(){
+    try{var r=sessionStorage.getItem('glendale_active_role');
+      return ALLOWED[r]?r:null;}catch(e){return null;}
+  }
+  function role(){
+    if(authFired)return authRole||'VIEWER';
+    var c=chipRole(); if(c)return c;
+    if(!document.body.classList.contains('viewer-mode')){
+      var s=sessionRole(); if(s)return s;
+    }
+    return 'VIEWER';
+  }
+  function roleSettled(){
+    if(settled)return true;
+    var ok=authFired||!!chipRole()||visible(document.getElementById('headerLogoutBtn'));
+    /* hard cap: slow/blocked auth must never keep the button away */
+    if(ok||Date.now()-started>6000)settled=true;
+    return settled;
+  }
+  function overlayOpen(){
+    var els=document.querySelectorAll('.drawer.open,.naf-modal-back.open,.modal-backdrop.open');
+    for(var i=0;i<els.length;i++){
+      var cs=getComputedStyle(els[i]);
+      if(cs.display!=='none'&&cs.visibility!=='hidden')return true;
+    }
+    return false;
+  }
+
+  function ensureFab(){
+    var fab=document.getElementById('nafComplaintFabV2');
+    if(fab&&document.body.contains(fab))return fab;
+    fab=document.createElement('button');
+    fab.type='button';fab.id='nafComplaintFabV2';
+    fab.setAttribute('aria-label','إرسال شكوى أو رسالة إلى القيادة');
+    fab.title='شكوى / رسالة إلى القيادة';
+    fab.innerHTML='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+      +'<path fill="#fff" d="M12 2.5c5.25 0 9.5 3.9 9.5 8.72 0 4.81-4.25 8.72-9.5 8.72-1.02 0-2-.15-2.92-.42L4.6 21.1c-.55.23-1.13-.28-.98-.86l.72-2.75C3.02 15.9 2.5 13.66 2.5 11.22 2.5 6.4 6.75 2.5 12 2.5z"/>'
+      +'<circle cx="7.6" cy="11.2" r="1.45" fill="#5b3df0"/>'
+      +'<circle cx="12" cy="11.2" r="1.45" fill="#2563eb"/>'
+      +'<circle cx="16.4" cy="11.2" r="1.45" fill="#06b6d4"/></svg>';
+    fab.addEventListener('click',function(){
+      if(role()==='COL1')return; /* COL1 receives, never submits */
+      var back=document.getElementById('nafComplaintBack');
+      if(!back)return;
+      var err=document.getElementById('nafComplaintErr');
+      if(err)err.classList.remove('show');
+      var nameEl=document.getElementById('nafComplaintName');
+      var r=role();
+      if(nameEl&&!nameEl.value&&r!=='VIEWER')nameEl.value=r;
+      back.classList.add('open');
+      sync();
+    });
+    document.body.appendChild(fab);
+    return fab;
+  }
+
+  function ensureInboxBtn(){
+    var btn=document.getElementById('drawerComplaintsBtnV2');
+    if(btn&&document.body.contains(btn))return btn;
+    var nav=null;
+    document.querySelectorAll('#drawer .drawer-group-label').forEach(function(l){
+      if(!nav&&l.textContent.indexOf('النشر والإجراءات')>-1)nav=l.nextElementSibling;
+    });
+    if(!nav)nav=document.getElementById('drawerAdvNav');
+    if(!nav)return null;
+    btn=document.createElement('button');
+    btn.type='button';btn.className='drawer-item';btn.id='drawerComplaintsBtnV2';
+    btn.setAttribute('data-col-only','1');
+    btn.innerHTML='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg> الشكاوى الواردة <span id="drawerComplaintsBadgeV2"></span>';
+    btn.addEventListener('click',function(){
+      if(role()!=='COL1')return;
+      var d=document.getElementById('drawer');if(d)d.classList.remove('open');
+      var bd=document.getElementById('drawerBackdrop');if(bd)bd.classList.add('hidden');
+      var back=document.getElementById('nafInboxBack');
+      if(back)back.classList.add('open');
+      if(window.__nafComplaints&&typeof window.__nafComplaints.renderInbox==='function')
+        window.__nafComplaints.renderInbox();
+      setTimeout(organiseInbox,350);
+      sync();
+    });
+    nav.insertBefore(btn,nav.firstChild);
+    return btn;
+  }
+
+  /* organised inbox: counts + filters over the existing cards only */
+  function organiseInbox(){
+    var list=document.getElementById('nafInboxList');
+    if(!list)return;
+    var tools=document.getElementById('nafInboxTools');
+    if(!tools){
+      tools=document.createElement('div');tools.id='nafInboxTools';
+      tools.setAttribute('role','group');tools.setAttribute('aria-label','تصفية الشكاوى حسب الحالة');
+      [['all','الكل'],['new','جديدة'],['read','مقروءة'],['resolved','تم الحل']].forEach(function(pair){
+        var b=document.createElement('button');b.type='button';
+        b.dataset.filter=pair[0];
+        b.innerHTML=pair[1]+' <span class="cnt" data-cnt="'+pair[0]+'"></span>';
+        b.addEventListener('click',function(){inboxFilter=pair[0];organiseInbox();});
+        tools.appendChild(b);
+      });
+      list.parentElement.insertBefore(tools,list);
+    }
+    var cards=list.querySelectorAll('.naf-complaint');
+    var counts={all:cards.length,new:0,read:0,resolved:0};
+    cards.forEach(function(card){
+      var st='new';
+      if(card.querySelector('.st-resolved'))st='resolved';
+      else if(card.querySelector('.st-read'))st='read';
+      card.dataset.s82Status=st;counts[st]++;
+      card.style.display=(inboxFilter==='all'||inboxFilter===st)?'':'none';
+    });
+    tools.querySelectorAll('button').forEach(function(b){
+      b.classList.toggle('active',b.dataset.filter===inboxFilter);
+      var c=b.querySelector('[data-cnt]');
+      if(c)c.textContent='('+counts[b.dataset.filter]+')';
+    });
+    var empty=list.querySelector('.naf-empty');
+    if(empty&&cards.length)empty.style.display='none';
+  }
+
+  function sync(){
+    /* delete the old button/inbox whenever the base module creates them */
+    ['nafComplaintFab','nafInboxFab'].forEach(function(id){
+      var old=document.getElementById(id);
+      if(old)old.remove();
+    });
+    /* park the old drawer entry in a hidden wrapper: stage72/80 keep
+       finding it (so they never recreate it) but it can never render,
+       even when stage80 forces its inline display for COL1. */
+    var oldDrawerBtn=document.getElementById('drawerComplaintsBtn');
+    if(oldDrawerBtn&&(!oldDrawerBtn.parentElement||oldDrawerBtn.parentElement.id!=='s82RetiredWrap')){
+      var wrap=document.getElementById('s82RetiredWrap');
+      if(!wrap){wrap=document.createElement('div');wrap.id='s82RetiredWrap';
+        wrap.setAttribute('aria-hidden','true');document.body.appendChild(wrap);}
+      wrap.appendChild(oldDrawerBtn);
+    }
+    var r=role(), col1=(r==='COL1'), ready=roleSettled();
+    document.documentElement.classList.toggle('s82-overlay-open',overlayOpen());
+    var fab=ensureFab();
+    var showFab=ready&&!col1;
+    fab.style.setProperty('display',showFab?'inline-flex':'none','important');
+    fab.setAttribute('aria-hidden',showFab?'false':'true');
+    fab.tabIndex=showFab?0:-1;
+    var btn=ensureInboxBtn();
+    if(btn){
+      btn.classList.toggle('hidden',!col1);
+      btn.style.setProperty('display',col1?'flex':'none','important');
+      if(col1){
+        var nav=btn.parentElement;
+        if(nav)nav.classList.remove('hidden');
+        var label=nav&&nav.previousElementSibling;
+        if(label&&label.classList.contains('drawer-group-label')){
+          label.classList.remove('hidden');
+          var sep=label.previousElementSibling;
+          if(sep&&sep.classList.contains('drawer-sep'))sep.classList.remove('hidden');
+        }
+      }
+    }
+    var src=document.getElementById('nafInboxBadge');
+    var dst=document.getElementById('drawerComplaintsBadgeV2');
+    if(src&&dst){
+      dst.textContent=src.textContent;
+      dst.classList.toggle('show',col1&&src.classList.contains('show')&&!!src.textContent.trim());
+    }
+    var inboxBack=document.getElementById('nafInboxBack');
+    if(inboxBack&&inboxBack.classList.contains('open'))organiseInbox();
+  }
+  sync();setInterval(sync,400);
+  addEventListener('resize',sync,{passive:true});
+  document.addEventListener('click',function(){setTimeout(sync,0);},{passive:true});
 })();
 </script>
 </body>
