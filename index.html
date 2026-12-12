@@ -7684,6 +7684,113 @@ body.viewer-mode .top-header,body.viewer-mode.naf-scrolled .top-header{
 }
 @media print{body .top-header{transform:none;}}
 </style>
+
+<style id="stage84-professional-compact-tables">
+/* Stage 84 (owner order 2026-12-12, OFFICIAL ONLY): review ALL tables
+   and make one professional compact table system. Errors were in the
+   frames (layered borders/radii/shadows from many stages), not the
+   content. Smaller names and smaller squares for more room.
+   Display only: no data/save/permission logic touched. */
+html body .table-wrap,html body .summary-table-wrap{
+  border:1px solid var(--border,rgba(128,128,128,.25)) !important;
+  border-radius:12px !important;overflow-x:auto !important;
+  box-shadow:none !important;background:var(--bg-card) !important;
+  scrollbar-width:thin;
+}
+html body table.sup-table,html body table.off-table,html body table.team-summary-table,
+html body table.off-rec-table,html body table.archive-print-table{
+  border-collapse:separate !important;border-spacing:0 !important;
+  font-size:11px !important;line-height:1.35 !important;
+  min-width:0 !important;width:max-content !important;max-width:none !important;
+}
+html body table.sup-table th,html body table.off-table th,
+html body table.team-summary-table th,html body table.off-rec-table th,
+html body table.archive-print-table th,
+html body table.sup-table td,html body table.off-table td,
+html body table.team-summary-table td,html body table.off-rec-table td,
+html body table.archive-print-table td{
+  border:0 !important;
+  border-inline-end:1px solid var(--border,rgba(128,128,128,.22)) !important;
+  border-bottom:1px solid var(--border,rgba(128,128,128,.22)) !important;
+  border-radius:0 !important;box-shadow:none !important;
+  padding:3px 2px !important;font-size:11px !important;
+  min-width:30px;vertical-align:middle !important;
+}
+html body table.sup-table th,html body table.off-table th,
+html body table.team-summary-table th,html body table.off-rec-table th,
+html body table.archive-print-table th{
+  font-size:10.5px !important;font-weight:700 !important;
+  padding:4px 2px !important;white-space:nowrap;
+}
+/* smaller names, more room for the squares */
+html body table td.sticky-name-col,html body table th.sticky-name-col,
+html body table td.name-cell{
+  min-width:96px !important;width:104px !important;max-width:112px !important;
+  font-size:11px !important;font-weight:600 !important;
+  padding-inline:6px !important;text-align:right !important;
+  white-space:normal !important;overflow-wrap:anywhere;
+}
+html body table td.name-cell .input,html body table td.name-cell input,
+html body table td.sticky-name-col .input,html body table td.sticky-name-col input{
+  font-size:11px !important;padding:2px 3px !important;min-height:24px !important;
+}
+/* smaller squares: attendance cells and their controls */
+html body table.sup-table td .input,html body table.off-table td .input,
+html body table.sup-table td input,html body table.off-table td input,
+html body table.sup-table td select,html body table.off-table td select,
+html body table.sup-table td button,html body table.off-table td button{
+  min-width:24px !important;min-height:24px !important;height:24px !important;
+  padding:0 2px !important;font-size:11px !important;
+  border-radius:6px !important;box-shadow:none !important;
+}
+html body table.sup-table tbody tr,html body table.off-table tbody tr{height:32px;}
+/* clean zebra, no frame noise */
+html body table.sup-table tbody tr:nth-child(even) td,
+html body table.off-table tbody tr:nth-child(even) td,
+html body table.team-summary-table tbody tr:nth-child(even) td{
+  background:rgba(128,128,128,.05);
+}
+html body table td.sticky-name-col{background:var(--bg-card) !important;}
+/* header rows keep exact sticky offsets with the compact height */
+html body table.sup-table thead,html body table.off-table thead{--thead-r1:30px !important;}
+html body table.off-table thead tr:first-child th.day-head{
+  height:30px !important;box-sizing:border-box !important;}
+@media(min-width:821px){
+  html body table.sup-table,html body table.off-table{font-size:11.5px !important;}
+  html body table td.sticky-name-col,html body table th.sticky-name-col,
+  html body table td.name-cell{width:124px !important;max-width:132px !important;
+    font-size:11.5px !important;}
+}
+
+/* beat cockpit layers (body:not(.viewer-mode) ...) on size only */
+html body:not(.viewer-mode) table.sup-table th,html body:not(.viewer-mode) table.off-table th,
+html body.viewer-mode table.sup-table th,html body.viewer-mode table.off-table th{
+  font-size:10.5px !important;padding:4px 2px !important;}
+html body:not(.viewer-mode) table.sup-table td,html body:not(.viewer-mode) table.off-table td,
+html body.viewer-mode table.sup-table td,html body.viewer-mode table.off-table td{
+  padding:2px !important;font-size:11px !important;}
+html body:not(.viewer-mode) table td.sticky-name-col,
+html body:not(.viewer-mode) table td.name-cell,
+html body.viewer-mode table td.sticky-name-col,
+html body.viewer-mode table td.name-cell{
+  font-size:11px !important;line-height:1.25 !important;padding:2px 6px !important;}
+html body:not(.viewer-mode) .table-wrap,html body.viewer-mode .table-wrap{
+  border-radius:12px !important;}
+@media(min-width:821px){
+ html body:not(.viewer-mode) table td.sticky-name-col,
+ html body:not(.viewer-mode) table td.name-cell{font-size:11.5px !important;}
+}
+
+html body:not(.viewer-mode) .table-wrap table th,html body.viewer-mode .table-wrap table th{
+  font-size:10.5px !important;padding:3px 2px !important;}
+
+html body table.team-summary-table,html body table.off-rec-table{
+  width:100% !important;}
+@media print{
+  html body .table-wrap,html body .summary-table-wrap{border:0 !important;
+    border-radius:0 !important;overflow:visible !important;}
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26653,6 +26760,11 @@ window.__stage83FixedBarNoJump=true;
   }catch(e){}
   addEventListener('scroll',strip,{passive:true});
 })();
+</script>
+
+<script>
+/* Stage 84: display only, no logic. */
+window.__stage84CompactTables=true;
 </script>
 </body>
 </html>
