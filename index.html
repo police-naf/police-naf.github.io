@@ -7490,6 +7490,43 @@ body:not(.viewer-mode) .honor-board{display:none !important;}
    container, so the deletion cannot error.
    Display only: no data/save/permission logic touched. */
 </style>
+
+<style id="stage79-officer-table-header">
+/* Stage 79 (owner approved 2026-12-12, OFFICIAL ONLY): officer-table
+   navigation fix. Stage 74 made the wrap a single axis-locked scroller
+   but pinned EVERY thead cell at top:0 !important, so the second
+   header row (م1/م2/د) stuck on top of the day row when scrolling
+   (measured: sub-head top == day-head top). Restore the two-row
+   offset: day row at 0, sub row below it. Sticky officer-name column
+   (sup-table, when pinning is enabled) reinforced; iOS keeps names
+   static (known ghost-row issue, stage 22/23 — pin toggle unchanged).
+   Display only: no data/save/permission logic touched. */
+body .table-wrap table.sup-table thead tr:first-child th,
+body .table-wrap table.off-table thead tr:first-child th{
+  position:sticky !important;top:0 !important;z-index:7;
+}
+body .table-wrap table.sup-table thead tr:nth-child(2) th,
+body .table-wrap table.off-table thead tr:nth-child(2) th{
+  position:sticky !important;top:var(--thead-r1,39px) !important;z-index:6;
+  background:var(--bg-elevated,var(--bg-card)) !important;
+}
+body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col{
+  position:sticky !important;right:0 !important;z-index:4;
+  background:var(--bg-card) !important;
+  box-shadow:-7px 0 10px -7px rgba(0,0,0,.45);
+}
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col{
+  z-index:9 !important;top:0 !important;
+  background:var(--bg-elevated,var(--bg-card)) !important;
+}
+html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col{
+  position:static !important;box-shadow:none;
+}
+@media print{
+  body .table-wrap table thead th{position:static !important}
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26102,6 +26139,11 @@ window.__stage77CockpitTransfer=true;
 <script>
 /* Stage 78: nothing to run — the section is deleted from the markup
    at build time, so it cannot reappear on re-render. */
+</script>
+
+<script>
+/* Stage 79: display only, no logic. */
+window.__stage79OfficerTableHeader=true;
 </script>
 </body>
 </html>
