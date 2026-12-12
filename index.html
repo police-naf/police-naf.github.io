@@ -26235,12 +26235,18 @@ window.__stage80FixedBarComplaints=true;
     var hdr=document.querySelector('.top-header');
     if(hdr){
       var h=hdr.offsetHeight;
-      var pad=(h+20)+'px';
+      /* spacer never shrinks while scrolling (bar shrink would jump
+         the page); reset only on resize via __s80PadW */
+      if(window.__s80PadW!==innerWidth){window.__s80PadW=innerWidth;window.__s80Pad=0;}
+      window.__s80Pad=Math.max(window.__s80Pad||0,h+20);
+      var pad=window.__s80Pad+'px';
       if(document.body.style.paddingTop!==pad)
         document.body.style.setProperty('padding-top',pad,'important');
-      /* thead sticky offset: measured +72px constant in this layout
-         (incl. the fixed-bar spacer), so CSS top = bar bottom + 4 - 72 */
-      var th1=(innerWidth<=820?12:8)+'px';
+      /* thead sticky offset measured live: day-row top ==
+         fixed-bar bottom + th1 (412px: 64+12=76; 1280px: 61+8~70),
+         so th1=0 sticks the header flush under the bar with no gap
+         for officer rows to peek through. */
+      var th1='0px';
       if(document.documentElement.style.getPropertyValue('--s80-th1')!==th1)
         document.documentElement.style.setProperty('--s80-th1',th1);
       document.documentElement.style.scrollPaddingTop=(h+16)+'px';
