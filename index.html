@@ -7556,6 +7556,10 @@ body.viewer-mode.naf-scrolled .top-header{min-height:64px !important;
 body.naf-scrolled .top-header .brand-logo-img{height:30px !important;}
 body.viewer-mode.naf-scrolled .top-header .brand-logo-img{height:40px !important;}
 #nafComplaintFab{z-index:295 !important;bottom:calc(104px + env(safe-area-inset-bottom)) !important;}
+/* complaint FAB stays hidden until the role is settled: it used to
+   appear for the first seconds (role defaulting to VIEWER before auth
+   resolved) then vanish once COL1 was restored (owner 2026-12-12) */
+html:not(.s80-role-settled) #nafComplaintFab{display:none !important;}
 @media(min-width:821px){#nafComplaintFab{bottom:28px !important;}}
 #drawerComplaintsBtn{align-items:center;gap:8px;}
 /* officer table: full length, no bottom limit */
@@ -26216,6 +26220,36 @@ window.__stage80FixedBarComplaints=true;
     }
     return 'VIEWER';
   }
+  var s80Started=Date.now(), s80Settled=false, s80AuthFired=false;
+  /* viewer-mode is only provisional until Firebase Auth reports: a
+     remembered COL1 session flips VIEWER -> COL1 seconds after load,
+     which is exactly the flash-then-vanish the owner saw. The real
+     settled signal is the auth-state callback (wrapped, original
+     handler preserved) or visible signed-in chrome. */
+  try{
+    var s80PrevAuthCb=window.__nafAuthStateChanged;
+    window.__nafAuthStateChanged=function(authRole){
+      s80AuthFired=true;
+      if(typeof s80PrevAuthCb==='function')return s80PrevAuthCb(authRole);
+    };
+  }catch(e){}
+  function s80Visible(el){return !!el&&!el.classList.contains('hidden')&&el.offsetParent!==null;}
+  function s80RoleSettled(){
+    if(s80Settled)return true;
+    var ok=s80AuthFired
+      ||s80Visible(document.getElementById('headerLogoutBtn'));
+    if(!ok){
+      var chip=document.getElementById('roleChip');
+      ok=s80Visible(chip)&&!!(chip.textContent||'').trim();
+    }
+    if(!ok){try{ok=!!sessionStorage.getItem('glendale_active_role');}catch(e){}}
+    /* hard cap: never keep the button hidden forever on slow auth */
+    if(ok||Date.now()-s80Started>10000){
+      s80Settled=true;
+      document.documentElement.classList.add('s80-role-settled');
+    }
+    return s80Settled;
+  }
   function ensureInboxBtn(){
     var btn=document.getElementById('drawerComplaintsBtn');
     if(btn)return btn;
@@ -26251,12 +26285,12 @@ window.__stage80FixedBarComplaints=true;
         document.documentElement.style.setProperty('--s80-th1',th1);
       document.documentElement.style.scrollPaddingTop=(h+16)+'px';
     }
-    var r=role(), col1=(r==='COL1');
+    var r=role(), col1=(r==='COL1'), settled=s80RoleSettled();
     var drawerOpen=!!document.querySelector('.drawer.open,.naf-modal-back.open,.modal-backdrop.open');
     var fab=document.getElementById('nafComplaintFab');
     if(fab){
-      var showFab=!col1&&!drawerOpen;
-      fab.classList.toggle('hide',col1);
+      var showFab=settled&&!col1&&!drawerOpen;
+      fab.classList.toggle('hide',col1||!settled);
       fab.style.setProperty('display',showFab?'inline-flex':'none','important');
       fab.style.setProperty('opacity','1','important');
       fab.style.setProperty('visibility','visible','important');
