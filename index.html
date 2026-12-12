@@ -7791,6 +7791,49 @@ html body table.team-summary-table,html body table.off-rec-table{
     border-radius:0 !important;overflow:visible !important;}
 }
 </style>
+
+<style id="stage85-namecol-only">
+/* Stage 85 (owner order 2026-12-13, OFFICIAL ONLY): pin ONLY the
+   name column; the table header must NOT travel with the scroll.
+   Earlier stages (74/79/80) pinned thead rows sticky-top, so the
+   header followed the owner down the table. Now: header rows are
+   static (scroll away naturally), the name column (header cell +
+   body cells) stays pinned to the right edge on horizontal scroll.
+   iOS keeps names unpinned (known ghost-row issue, stage 22/23).
+   Display only: no data/save/permission logic touched. */
+html body .table-wrap table thead tr th,
+html body .summary-table-wrap table thead tr th,
+html body #officerTableWrap table thead tr:nth-child(n) th,
+html body #supTableWrap table thead tr:nth-child(n) th{
+  position:static !important;top:auto !important;
+}
+/* name column only: pinned sideways, never vertically */
+html body .table-wrap table thead tr th.sticky-name-col,
+html body #officerTableWrap table thead tr:nth-child(n) th.sticky-name-col,
+html body #supTableWrap table thead tr:nth-child(n) th.sticky-name-col{
+  position:sticky !important;right:0 !important;top:auto !important;
+  z-index:5 !important;background:var(--bg-elevated,var(--bg-card)) !important;
+}
+html body .table-wrap table tbody td.sticky-name-col,
+html body #officerTableWrap table tbody td.sticky-name-col,
+html body #supTableWrap table tbody td.sticky-name-col{
+  position:sticky !important;right:0 !important;top:auto !important;
+  z-index:4 !important;background:var(--bg-card) !important;
+  box-shadow:-6px 0 8px -6px rgba(0,0,0,.35) !important;
+}
+/* iOS: sticky name column caused ghost rows historically; keep static */
+html.naf-ios body .table-wrap table thead tr th.sticky-name-col,
+html.naf-ios body .table-wrap table tbody td.sticky-name-col,
+html.naf-ios body #officerTableWrap table tbody td.sticky-name-col,
+html.naf-ios body #supTableWrap table tbody td.sticky-name-col{
+  position:static !important;box-shadow:none !important;
+}
+@media print{
+  html body .table-wrap table thead tr th.sticky-name-col,
+  html body .table-wrap table tbody td.sticky-name-col{
+    position:static !important;box-shadow:none !important;}
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26765,6 +26808,11 @@ window.__stage83FixedBarNoJump=true;
 <script>
 /* Stage 84: display only, no logic. */
 window.__stage84CompactTables=true;
+</script>
+
+<script>
+/* Stage 85: display only, no logic. */
+window.__stage85NameColOnly=true;
 </script>
 </body>
 </html>
