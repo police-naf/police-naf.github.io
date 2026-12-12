@@ -7480,6 +7480,16 @@ body:not(.viewer-mode) .honor-board{display:none !important;}
   body:not(.viewer-mode) *{transition:none !important;}
 }
 </style>
+
+<style id="stage78-remove-auto-ranking">
+/* Stage 78 (owner order 2026-12-12): OFFICIAL ONLY.
+   The auto-ranking visual-comparison card is removed at build time
+   in build_v2.py; the teams cockpit and everything below it
+   (detailed evaluation, filter, export, CMA announcement, top-3)
+   stay untouched. The render function already guards a missing
+   container, so the deletion cannot error.
+   Display only: no data/save/permission logic touched. */
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -7933,7 +7943,7 @@ body:not(.viewer-mode) .honor-board{display:none !important;}
         <div class="panel-header">
           <div>
             <h2 class="panel-title">تقييم الفرق والترتيب والمقارنة البصرية</h2>
-            <p class="panel-subtitle">ترتيب الفرق تلقائياً، شريط مقارنة بصري، وحالة احتساب/استبعاد المستشارين (CMA 1 - 3)</p>
+            <p class="panel-subtitle">حالة احتساب/استبعاد المستشارين (CMA 1 - 3)</p>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <select id="teamEvaluatorFilter" class="select" aria-label="تصفية حسب المستشار أو العقيد العام">
@@ -7961,12 +7971,7 @@ body:not(.viewer-mode) .honor-board{display:none !important;}
           <textarea id="cmaAnnouncementText" class="textarea hidden" style="min-height: 110px; margin-top: 10px;" placeholder="اضغط على (توليد نص الإعلان) لتجهيز نص إعلان نتائج الفرق للديسكورد، ثم انسخه."></textarea>
         </div>
 
-        <!-- Visual Comparison Bars & Auto Ranking -->
-        <div class="summary-notes-card" style="margin-bottom: 16px;">
-          <div class="notes-board-title">ترتيب الفرق تلقائياً وشريط المقارنة البصري</div>
-          <div id="teamVisualBarsContainer" class="team-bars-grid"></div>
-        </div>
-
+        <!-- stage78: auto-ranking visual card removed by owner order -->
         <div id="teamsContainer" class="teams-stack"></div>
 
         <!-- v2.3: Top 3 teams — last 3 weeks (compact, bottom) -->
@@ -26092,6 +26097,11 @@ window.__stage77CockpitTransfer=true;
   }
   fix();setInterval(fix,900);
 }catch(_){}})();
+</script>
+
+<script>
+/* Stage 78: nothing to run — the section is deleted from the markup
+   at build time, so it cannot reappear on re-render. */
 </script>
 </body>
 </html>
