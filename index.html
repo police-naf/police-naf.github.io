@@ -7639,6 +7639,51 @@ body:not(.viewer-mode) #nafInboxTools button.active{background:#ff6363;}
 @media print{#nafComplaintFabV2{display:none !important;}}
 @media (prefers-reduced-motion:reduce){#nafComplaintFabV2{transition:none;}}
 </style>
+
+<style id="stage83-fixed-bar-no-jump">
+/* Stage 83 (owner order 2026-12-12, OFFICIAL ONLY): the fixed top bar
+   jumped randomly while scrolling up/down in the tables. Cause
+   measured live: crossing scrollY 60 toggled body.naf-scrolled, which
+   shrank the signed-in bar 60px -> 56px (desktop 52 -> 53.3px) and
+   resized the viewer logo (38 -> 40px at 360px, 42 -> 40px desktop),
+   with a .25s logo transition — every pass over the threshold was a
+   visible jump. Fix: one constant bar geometry at every scroll
+   position (the unscrolled geometry, measured), no transitions on
+   the bar or its logo, and the JS below strips the shrink class so
+   no scrolled style (shadow included) can ever apply. The bar stays
+   fixed at top:8px and follows the owner smoothly. Display only:
+   no data/function/permission/save logic touched. */
+body .top-header,body.naf-scrolled .top-header{
+  transition:none !important;transform:translate3d(0,0,0);
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+}
+body .top-header .brand-logo-img{transition:none !important;}
+/* signed-in cockpit bar: constant 60px phone / 52px desktop */
+body:not(.viewer-mode) .top-header,body:not(.viewer-mode).naf-scrolled .top-header{
+  min-height:60px !important;padding-top:8px !important;padding-bottom:8px !important;
+}
+body:not(.viewer-mode) .top-header .brand-logo-img{height:30px !important;}
+@media(min-width:821px){
+  body:not(.viewer-mode) .top-header,body:not(.viewer-mode).naf-scrolled .top-header{
+    min-height:52px !important;padding-top:7px !important;padding-bottom:7px !important;
+  }
+}
+/* viewer bar: constant geometry, logo never resizes on scroll */
+body.viewer-mode .top-header,body.viewer-mode.naf-scrolled .top-header{
+  min-height:60px !important;padding-top:10px !important;padding-bottom:10px !important;
+}
+@media(max-width:820px){
+  body.viewer-mode .top-header .brand-logo-img{height:40px !important;}
+}
+@media(max-width:380px){
+  body.viewer-mode .top-header .brand-logo-img{height:38px !important;}
+}
+@media(min-width:821px){
+  body.viewer-mode .top-header,body.viewer-mode.naf-scrolled .top-header{min-height:52px !important;}
+  body.viewer-mode .top-header .brand-logo-img{height:42px !important;}
+}
+@media print{body .top-header{transform:none;}}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26587,6 +26632,26 @@ window.__stage82ComplaintRebuild=true;
   sync();setInterval(sync,400);
   addEventListener('resize',sync,{passive:true});
   document.addEventListener('click',function(){setTimeout(sync,0);},{passive:true});
+})();
+</script>
+
+<script>
+/* Stage 83: the shrink-on-scroll class can never apply. The scroll
+   handler still toggles it (back-to-top button shares that handler
+   and keeps working); this observer removes it the instant it lands,
+   so the fixed bar keeps one balanced geometry with zero jumps. */
+window.__stage83FixedBarNoJump=true;
+(function(){
+  function strip(){
+    if(document.body&&document.body.classList.contains('naf-scrolled'))
+      document.body.classList.remove('naf-scrolled');
+  }
+  strip();
+  try{
+    new MutationObserver(strip).observe(document.body,
+      {attributes:true,attributeFilter:['class']});
+  }catch(e){}
+  addEventListener('scroll',strip,{passive:true});
 })();
 </script>
 </body>
