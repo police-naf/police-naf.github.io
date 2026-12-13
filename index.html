@@ -16525,6 +16525,7 @@ body.theme-light .muted-text{
         const nextWeek = endingWeek + 1;
         window.__nafBulkIntentAt = Date.now();
         openConfirm("تصفير وبدء أسبوع جديد", `سيُؤرشف الأسبوع ${endingWeek} بكل بياناته أولاً، ثم تُصفّر جداول الإشراف والتقييمات وحضور الضباط ويبدأ الأسبوع ${nextWeek}. هل أنت متأكد؟`, () => {
+          window.__nafBulkIntentAt = Date.now();
           // savefix: a full safety backup (local + cloud) BEFORE archiving
           // and zeroing — the same guard every other destructive flow uses.
           const preBackup = autoBackup(`قبل تدوير الأسبوع ${endingWeek}`);
@@ -16574,9 +16575,26 @@ body.theme-light .muted-text{
           viewingWeek = null;
           logAudit("rollover", `الأسبوع ${endingWeek} ← ${nextWeek}`);
           saveState(false);
-          scheduleFirebasePush(true);
           renderAll();
-          showToast(`تم بدء الأسبوع ${nextWeek}؛ أُرشف الأسبوع ${endingWeek} وصُفّرت الفترات والتقارير وحضور الضباط.`);
+          // Stage 88: claim success only when the cloud push actually
+          // lands — zeroing + the new currentWeek must reach Firestore,
+          // otherwise the next assembly reverts this device silently.
+          (async () => {
+            let ok = false;
+            try {
+              if (window.__nafCloud && typeof window.__nafCloud.pushDiff === "function" && typeof window.getCurrentPortalPayload === "function") {
+                ok = (await window.__nafCloud.pushDiff(window.getCurrentPortalPayload())) !== false;
+              } else {
+                scheduleFirebasePush(true);
+              }
+            } catch (_) { ok = false; }
+            if (ok) {
+              showToast(`تم بدء الأسبوع ${nextWeek}؛ أُرشف الأسبوع ${endingWeek} وصُفّرت الفترات والتقارير وحضور الضباط وحُفظ الانتقال في السحابة.`);
+            } else {
+              try { logAudit("rollover_unconfirmed", `الأسبوع ${endingWeek} ← ${nextWeek} — لم يتأكد الحفظ في السحابة`); } catch (_) {}
+              showToast(`تنبيه: صُفّرت الجداول على هذا الجهاز لكن لم يتأكد انتقال الأسبوع ${nextWeek} في السحابة. لا تغلق الموقع؛ تحقق من الاتصال ثم اضغط حفظ/مزامنة، وإن رجعت الجداول أخبر المسؤول.`);
+            }
+          })();
         });
       }
 
@@ -24368,6 +24386,9 @@ ${cmaOwnOnly ? othersHtml : `
         if (frozenNow && ("state" in P || "archive" in P || "published" in P || "publishedSchedule" in P || "audit" in P)) {
           window.__pushRefusalReason = "frozen";
           window.__lastPushWroteChanges = false;
+          // Stage 88: a bulk payload (rollover) refused by the freeze
+          // guard must surface, never look like a successful save.
+          if (P.__bulkIntent) reportPushFailure("frozen: bulk payload refused while frozen");
           return false;
         }
         const ops = [];
@@ -24387,14 +24408,26 @@ ${cmaOwnOnly ? othersHtml : `
         // append-only audit entries); an advisor only his own eval doc.
         // Out-of-scope diff noise from a stale payload is dropped here,
         // never sent to Firestore at all.
+        const droppedOps = ops.filter((op) => droppable(op));
         const scopedOps = ops.filter((op) => !droppable(op));
-        if (scopedOps.length !== ops.length) {
-          try { console.warn("[naf-cloud] dropped " + (ops.length - scopedOps.length) + " out-of-scope op(s) for role " + authRole); } catch (_) {}
+        if (droppedOps.length) {
+          try { console.warn("[naf-cloud] dropped " + droppedOps.length + " out-of-scope op(s) for role " + authRole); } catch (_) {}
         }
         if (!scopedOps.length) {
           lastPushRefusedCount = 0;
           window.__lastPushWroteChanges = false;
-          if (!ops.length) lastLocal = mergePayloadSections(prev, P);
+          if (!ops.length) { lastLocal = mergePayloadSections(prev, P); return true; }
+          // Stage 88 (rollover fix): dropped ops were NEVER written, so
+          // the diff base must not advance over them — advancing made a
+          // whole rollover (zeroing + currentWeek) vanish from every
+          // later diff while the push reported success, and the next
+          // server assembly silently reverted the local tables/week.
+          // A bulk-intent payload (rollover/import/restore by COL1) must
+          // never drop anything silently: surface it as a failure.
+          if (P.__bulkIntent) {
+            reportPushFailure("scope: dropped " + droppedOps.length + " op(s) from a bulk payload for role " + (authRole || "signed-out"));
+            return false;
+          }
           return true;
         }
         ops.length = 0; scopedOps.forEach((op) => ops.push(op));
@@ -24445,10 +24478,15 @@ ${cmaOwnOnly ? othersHtml : `
         window.__lastPushWroteChanges = res.wrote;
         if (res.ok) {
           lastPushRefusedCount = refusedOps.length;
-          // Never advance the base over refused ops: they stay in the
-          // next diff (retry / explicit action) instead of vanishing.
-          lastLocal = mergePayloadSections(prev, adjustForRefused(prev, P, refusedOps));
+          // Never advance the base over refused OR scope-dropped ops:
+          // they stay in the next diff (retry / explicit action)
+          // instead of vanishing (stage 88 rollover fix).
+          lastLocal = mergePayloadSections(prev, adjustForRefused(prev, P, refusedOps.concat(droppedOps)));
           if (refusedOps.length) showSyncAlert("push"); else clearSyncAlert("push");
+          if (P.__bulkIntent && droppedOps.length) {
+            reportPushFailure("scope: dropped " + droppedOps.length + " op(s) from a bulk payload for role " + (authRole || "signed-out"));
+            return false;
+          }
         }
         else reportPushFailure(res.detail || "commit-failed");
         return res.ok;
@@ -24460,6 +24498,7 @@ ${cmaOwnOnly ? othersHtml : `
       if (!refused || !refused.length) return P;
       const out = clone(P) || {};
       if (!out.state) return out;
+      const prevState = prev.state || {};
       const prevOff = officersMapOf(prev.state);
       const prevSup = supervisorsMapOf(prev.state && prev.state.supervisors);
       refused.forEach((op) => {
@@ -24470,16 +24509,61 @@ ${cmaOwnOnly ? othersHtml : `
           if (!Array.isArray(out.state.officers[div])) out.state.officers[div] = [];
           const dataId = id.slice(div.length + 1);
           out.state.officers[div] = out.state.officers[div].filter((o) => o.id !== dataId);
-          if (op.kind === "delete" && prevOff.has(id)) out.state.officers[div].push(clone(prevOff.get(id).doc));
+          // Restore the server doc for delete AND update/merge refusals:
+          // removing it would turn the retry into a burst-guarded create.
+          if (prevOff.has(id)) out.state.officers[div].push(clone(prevOff.get(id).doc));
         } else if (parts[0] === "supervisors") {
           const sid = parts[1].replace(/^sup_/, "");
           if (!Array.isArray(out.state.supervisors)) out.state.supervisors = [];
           out.state.supervisors = out.state.supervisors.filter((x) => String(x.id) !== sid);
-          if (op.kind === "delete" && prevSup.has(parts[1])) out.state.supervisors.push(clone(prevSup.get(parts[1])));
+          if (prevSup.has(parts[1])) out.state.supervisors.push(clone(prevSup.get(parts[1])));
         } else if (parts[0] === "archive" && Array.isArray(prev.archive)) {
           const weekId = parts[1];
           const prevWeek = prev.archive.find((e) => e.id === weekId);
-          if (prevWeek && Array.isArray(out.archive) && !out.archive.some((e) => e.id === weekId)) out.archive.push(clone(prevWeek));
+          if (Array.isArray(out.archive)) {
+            out.archive = out.archive.filter((e) => e.id !== weekId);
+            if (prevWeek) out.archive.push(clone(prevWeek));
+          }
+        } else if (op.path === "meta/config") {
+          // Stage 88: the week fields live in meta/config — if that op
+          // was not written, the base keeps the SERVER week, so the
+          // rollover stays in the next diff instead of vanishing.
+          ["currentWeek", "availableWeeks", "officerMeetingDays", "deletedArchiveIds", "lastRolloverWeek", "lastRolloverDayKey"].forEach((k) => {
+            if (k in prevState) out.state[k] = clone(prevState[k]);
+          });
+          out.frozen = prev.frozen ? clone(prev.frozen) : null;
+          if (prev.published && out.published) out.published.weekNumber = prev.published.weekNumber;
+        } else if (op.path === "meta/schedule") {
+          if ("schedule" in prevState) out.state.schedule = clone(prevState.schedule);
+          out.publishedSchedule = prev.publishedSchedule ? clone(prev.publishedSchedule) : null;
+        } else if (parts[0] === "teams") {
+          const bare = parts[1];
+          const tk = bracketTeam(bare);
+          const prevTeam = (prevState.teamEvaluations || {})[tk];
+          if (!out.state.teamEvaluations) out.state.teamEvaluations = {};
+          if (parts[2] === "evals") {
+            const ev = parts[3];
+            if (!out.state.teamEvaluations[tk]) out.state.teamEvaluations[tk] = {};
+            const slot = { col: "col", col2: "col2" }[ev];
+            if (slot) {
+              if (prevTeam && prevTeam[slot]) out.state.teamEvaluations[tk][slot] = clone(prevTeam[slot]);
+              else delete out.state.teamEvaluations[tk][slot];
+            } else {
+              const adv = { cma1: "CMA1", cma2: "CMA2" }[ev];
+              if (adv) {
+                if (!out.state.teamEvaluations[tk].advisors) out.state.teamEvaluations[tk].advisors = {};
+                if (prevTeam && prevTeam.advisors && prevTeam.advisors[adv]) out.state.teamEvaluations[tk].advisors[adv] = clone(prevTeam.advisors[adv]);
+                else delete out.state.teamEvaluations[tk].advisors[adv];
+              }
+            }
+          } else if (prevTeam) {
+            if (!out.state.teamEvaluations[tk]) out.state.teamEvaluations[tk] = {};
+            out.state.teamEvaluations[tk].generalNote = prevTeam.generalNote || "";
+          }
+        } else if (parts[0].indexOf("published_") === 0) {
+          out.published = prev.published ? clone(prev.published) : null;
+        } else if (parts[0] === "tombstones") {
+          out.state.deletedOfficerKeys = clone(prevState.deletedOfficerKeys || []);
         }
       });
       return out;
