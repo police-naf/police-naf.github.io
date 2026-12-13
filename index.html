@@ -7877,6 +7877,19 @@ body.theme-light .muted-text{
 #drawerVisitsToday{display:block;font-size:.72rem;opacity:.75;font-weight:600;}
 @media print{#drawerVisitsBtn{display:none !important;}}
 </style>
+
+<style id="stage89-archive-tables">
+/* Stage 89: archived-week tables inside the past-weeks modal.
+   Display only, read-only, theme-aware via inherited colors. */
+.s89-tables{margin-top:12px;display:grid;gap:14px}
+.s89-tables h4{margin:0 0 6px;font-size:.95rem}
+.s89-scroll{overflow-x:auto;overflow-y:auto;max-height:46vh;border:1px solid rgba(128,128,128,.35);border-radius:12px}
+.s89-scroll table{border-collapse:collapse;width:100%;font-size:.74rem;white-space:nowrap}
+.s89-scroll th,.s89-scroll td{padding:5px 7px;border-bottom:1px solid rgba(128,128,128,.22);text-align:center}
+.s89-scroll th{position:sticky;top:0;background:rgba(128,128,128,.14);font-weight:800}
+.s89-scroll td:first-child,.s89-scroll th:first-child{text-align:right;font-weight:700;position:sticky;right:0;background:inherit}
+.s89-empty{font-size:.8rem;opacity:.75;padding:8px 2px}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -10327,6 +10340,36 @@ body.theme-light .muted-text{
       // v1.3.9 (Phase 3, A13): the parsed archive is cached in memory
       // (loadWeeklyArchive runs on every render and every push) and
       // invalidated on any archive write/adopt.
+      // Stage 89: most complete archive entry per week wins.
+      function archiveEntryScore89(entry) {
+        if (!entry) return -1;
+        let score = 0;
+        (entry.supervisors || []).forEach((s) => {
+          score += (s.periods || []).filter(Boolean).length * 2;
+          score += Number(s.dailyReports) || 0;
+          score += Number(s.taskPerf) || 0;
+        });
+        const offs = entry.officers || {};
+        Object.keys(offs).forEach((div) => (offs[div] || []).forEach((o) => {
+          const att = o.attendance || {};
+          Object.keys(att).forEach((day) => {
+            const els = att[day] || {};
+            Object.keys(els).forEach((el) => { if (els[el]) score += 1; });
+          });
+          if (o.meeting) score += 1;
+        }));
+        const te = entry.teamEvaluations || {};
+        Object.keys(te).forEach((tk) => {
+          const tm = te[tk] || {};
+          [tm.col, tm.col2, (tm.advisors || {}).CMA1, (tm.advisors || {}).CMA2].forEach((b) => {
+            if (b && (Number(b.discipline) > 0 || Number(b.interaction) > 0 || Number(b.tasks) > 0)) score += 10;
+          });
+        });
+        if (entry.id === "week_" + Number(entry.weekNumber)) score += 500;
+        const ts = Date.parse(entry.savedAtIso || "");
+        if (Number.isFinite(ts)) score += ts / 1e13;
+        return score;
+      }
       let archiveCache = null;
       let archiveCacheRaw = "";
       let archiveVolatileRaw = "";
@@ -10344,15 +10387,23 @@ body.theme-light .muted-text{
           // entry per week survives (first wins — the list is newest-first).
           const tombWeeks = new Set();
           tombs.forEach((t) => { const w = tombstoneWeekNumber(t); if (w !== null) tombWeeks.add(w); });
-          const seenWeeks = new Set();
+          // Stage 89: one entry per week — the most COMPLETE one,
+          // not the first in list order (legacy default duplicates
+          // for week 6 used to win over the real archived week).
+          const bestByWeek = new Map();
+          list.forEach((x) => {
+            const w = Number(x && x.weekNumber);
+            if (!Number.isFinite(w)) return;
+            const cur = bestByWeek.get(w);
+            if (!cur || archiveEntryScore89(x) > archiveEntryScore89(cur)) bestByWeek.set(w, x);
+          });
           const out = list.filter((x) => {
             if (!x) return false;
             if (tombs.includes(x.id)) return false;
             const w = Number(x.weekNumber);
             if (Number.isFinite(w)) {
               if (tombWeeks.has(w)) return false;
-              if (seenWeeks.has(w)) return false;
-              seenWeeks.add(w);
+              if (bestByWeek.get(w) !== x) return false;
             }
             return true;
           });
@@ -10511,10 +10562,34 @@ body.theme-light .muted-text{
                   ? publishedSnapshot.schedule
                   : liveSchedule));
 
+        // Stage 89: refuse to archive an incomplete snapshot — a
+        // default/empty archive must fail loudly (rollover aborts)
+        // instead of replacing the week's real results.
+        const supCells = sourceSup.reduce((n, s) => n + (s.periods || []).filter(Boolean).length, 0);
+        const supReports = sourceSup.reduce((n, s) => n + (Number(s.dailyReports) || 0) + (Number(s.taskPerf) || 0), 0);
+        const liveOfficerCount = Object.values(appState.officers || {}).reduce((n, l) => n + (l || []).length, 0);
+        // Refuse only a wholly empty/default snapshot (the legacy-seed
+        // failure mode); one legitimately empty section must never
+        // block the rollover.
+        if (!sourceSup.length || liveOfficerCount === 0
+            || (supCells === 0 && supReports === 0 && !teamEvaluationsHaveData(sourceTeams))) {
+          try { logAudit("archive_refused_incomplete", `الأسبوع ${weekNum} — مشرفون ${sourceSup.length}/خلايا ${supCells}`); } catch (_) {}
+          return null;
+        }
         const entry = {
           // v1.3.8 (F16): deterministic id per week — two rollovers of the
           // same week collapse to one entry in the id-keyed merge.
           id: `week_${weekNum}`,
+          weekStartIso: (() => {
+            try {
+              const ap = algiersParts(new Date(getSyncedTimeMs()));
+              const todayUtc = Date.UTC(ap.year, ap.month - 1, ap.day);
+              const sinceSaturday = (ap.weekday - 6 + 7) % 7;
+              const sat = todayUtc - sinceSaturday * 86400000
+                + (weekNum - (Number(appState.currentWeek) || weekNum)) * 7 * 86400000;
+              return new Date(sat).toISOString().slice(0, 10);
+            } catch (_) { return null; }
+          })(),
           weekNumber: weekNum,
           weekLabel: `الأسبوع ${weekNum}`,
           savedAtIso: timeMeta.iso,
@@ -16311,8 +16386,14 @@ body.theme-light .muted-text{
           return `الأسبوع ${wNum}`;
         }
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Algiers";
-        const endDate = new Date(baseDate.getTime());
-        const startDate = new Date(baseDate.getTime() - 6 * 24 * 60 * 60 * 1000);
+        // Stage 89: the week's own Saturday-Thursday span when known.
+        const ws = entry?.weekStartIso ? new Date(entry.weekStartIso + "T12:00:00Z") : null;
+        const endDate = ws && !Number.isNaN(ws.getTime())
+          ? new Date(ws.getTime() + 5 * 24 * 60 * 60 * 1000)
+          : new Date(baseDate.getTime());
+        const startDate = ws && !Number.isNaN(ws.getTime())
+          ? ws
+          : new Date(baseDate.getTime() - 6 * 24 * 60 * 60 * 1000);
         const fmt = (d) => new Intl.DateTimeFormat("en-GB", {
           timeZone: tz,
           day: "2-digit",
@@ -23321,7 +23402,8 @@ ${cmaOwnOnly ? othersHtml : `
             const byWeek = new Map();
             Array.from(mergedMap.values()).forEach((item) => {
               const w = Number(item.weekNumber);
-              byWeek.set(w, item);
+              const cur = byWeek.get(w);
+              if (!cur || archiveEntryScore89(item) > archiveEntryScore89(cur)) byWeek.set(w, item);
             });
             const mergedList = Array.from(byWeek.values()).sort(
               (a, b) => new Date(b.savedAtIso || 0) - new Date(a.savedAtIso || 0)
@@ -23588,6 +23670,65 @@ ${cmaOwnOnly ? othersHtml : `
       });
       return out;
     }
+    // Stage 89: archived officers are grouped WITHOUT the tombstone
+    // filter — an officer deleted in a later week still belongs to the
+    // archived week's table.
+    function groupArchiveOfficers(map) {
+      const out = {};
+      DIVISIONS.forEach((d) => { out[d] = []; });
+      Array.from((map || new Map()).entries()).sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(([docId, data]) => {
+        const div = (data && data.division) || docId.slice(0, docId.indexOf("_"));
+        if (!out[div]) out[div] = [];
+        const o = { ...data };
+        delete o.division;
+        out[div].push(o);
+      });
+      return out;
+    }
+    // Stage 89: legacy duplicate archive entries exist for the same week
+    // (week_6 proper + week_6_<ts> default seeds from 02/12). The entry
+    // shown/archived must be the most COMPLETE one, never whichever id
+    // sorts last. Score = filled supervision cells + reports + officer
+    // cells + real team scores; deterministic week_N id wins ties.
+    function archiveEntryScore(entry) {
+      if (!entry) return -1;
+      let score = 0;
+      (entry.supervisors || []).forEach((s) => {
+        score += (s.periods || []).filter(Boolean).length * 2;
+        score += Number(s.dailyReports) || 0;
+        score += Number(s.taskPerf) || 0;
+      });
+      const offs = entry.officers || {};
+      Object.keys(offs).forEach((div) => (offs[div] || []).forEach((o) => {
+        const att = o.attendance || {};
+        Object.keys(att).forEach((day) => {
+          const els = att[day] || {};
+          Object.keys(els).forEach((el) => { if (els[el]) score += 1; });
+        });
+        if (o.meeting) score += 1;
+      }));
+      const te = entry.teamEvaluations || {};
+      Object.keys(te).forEach((tk) => {
+        const t = te[tk] || {};
+        [t.col, t.col2, (t.advisors || {}).CMA1, (t.advisors || {}).CMA2].forEach((b) => {
+          if (b && (Number(b.discipline) > 0 || Number(b.interaction) > 0 || Number(b.tasks) > 0)) score += 10;
+        });
+      });
+      if (entry.id === "week_" + Number(entry.weekNumber)) score += 500;
+      const ts = Date.parse(entry.savedAtIso || "");
+      if (Number.isFinite(ts)) score += ts / 1e13;
+      return score;
+    }
+    function bestArchivePerWeek(entries) {
+      const byWeek = new Map();
+      (entries || []).forEach((entry) => {
+        const w = Number(entry && entry.weekNumber);
+        if (!Number.isFinite(w)) return;
+        const cur = byWeek.get(w);
+        if (!cur || archiveEntryScore(entry) > archiveEntryScore(cur)) byWeek.set(w, entry);
+      });
+      return Array.from(byWeek.values());
+    }
     function liveTeamEvaluations() {
       const te = {};
       store.teams.forEach((t, bare) => {
@@ -23632,9 +23773,10 @@ ${cmaOwnOnly ? othersHtml : `
         if (store.pubMeta.publishedAtFormatted != null) published.publishedAtFormatted = store.pubMeta.publishedAtFormatted;
         if (store.pubMeta.timezone != null) published.timezone = store.pubMeta.timezone;
       }
-      const archive = Array.from(store.archive.entries()).map(([weekId, a]) => {
+      const archive = bestArchivePerWeek(Array.from(store.archive.entries()).map(([weekId, a]) => {
         const entry = { id: weekId, ...(a.meta || {}) };
         entry.supervisors = sortedSupervisors(a.supervisors);
+        entry.officers = groupArchiveOfficers(a.officers);
         const te = {};
         a.teams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
         entry.teamEvaluations = te;
@@ -23643,7 +23785,7 @@ ${cmaOwnOnly ? othersHtml : `
           entry.officerMeetingDays = a.schedDoc.officerMeetingDays;
         }
         return entry;
-      });
+      }));
       const frozen = (cfg.frozenState && cfg.frozenState.by) ? cfg.frozenState
         : (store.pubMeta && store.pubMeta.frozenState && store.pubMeta.frozenState.by) ? store.pubMeta.frozenState
         : (cfg.frozen === true ? { by: "COL1", at: "", note: "" } : null);
@@ -23832,13 +23974,14 @@ ${cmaOwnOnly ? othersHtml : `
       return m;
     }
     function archiveSlot(weekId) {
-      if (!store.archive.has(weekId)) store.archive.set(weekId, { meta: {}, supervisors: new Map(), teams: new Map(), schedDoc: null });
+      if (!store.archive.has(weekId)) store.archive.set(weekId, { meta: {}, supervisors: new Map(), teams: new Map(), officers: new Map(), schedDoc: null });
       return store.archive.get(weekId);
     }
     function attachArchiveSubs(weekId) {
       const slot = archiveSlot(weekId);
       attach("archSup:" + weekId, collection(db, "archive", weekId, "supervisors"), (s) => { slot.supervisors = mapFromSnap(s); });
       attach("archTeams:" + weekId, collection(db, "archive", weekId, "teams"), (s) => { slot.teams = mapFromSnap(s); });
+      attach("archOfficers:" + weekId, collection(db, "archive", weekId, "officers"), (s) => { slot.officers = mapFromSnap(s); });
       attach("archSched:" + weekId, collection(db, "archive", weekId, "meta_schedule"), (s) => {
         slot.schedDoc = null;
         s.forEach((d) => { if (d.id === "schedule") slot.schedDoc = d.data(); });
@@ -23855,7 +23998,7 @@ ${cmaOwnOnly ? othersHtml : `
         Array.from(store.archive.keys()).forEach((weekId) => {
           if (!seen.has(weekId)) {
             store.archive.delete(weekId);
-            detach("archSup:" + weekId); detach("archTeams:" + weekId); detach("archSched:" + weekId);
+            detach("archSup:" + weekId); detach("archTeams:" + weekId); detach("archSched:" + weekId); detach("archOfficers:" + weekId);
           }
         });
       });
@@ -23931,6 +24074,7 @@ ${cmaOwnOnly ? othersHtml : `
           for (const w of weeks) {
             await getDocs(collection(db, "archive", w, "supervisors")).then((x) => { archiveSlot(w).supervisors = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "teams")).then((x) => { archiveSlot(w).teams = mapFromSnap(x); });
+            await getDocs(collection(db, "archive", w, "officers")).then((x) => { archiveSlot(w).officers = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "meta_schedule")).then((x) => { x.forEach((d) => { if (d.id === "schedule") archiveSlot(w).schedDoc = d.data(); }); });
           }
         })
@@ -24310,9 +24454,9 @@ ${cmaOwnOnly ? othersHtml : `
       nextMap.forEach((entry, id) => {
         const before = prevMap.get(id);
         const metaT = {};
-        ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone"].forEach((k) => { metaT[k] = entry[k] != null ? entry[k] : null; });
+        ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaT[k] = entry[k] != null ? entry[k] : null; });
         const metaB = {};
-        if (before) ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone"].forEach((k) => { metaB[k] = before[k] != null ? before[k] : null; });
+        if (before) ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaB[k] = before[k] != null ? before[k] : null; });
         docDiffOps(ops, "archive/" + id, before ? metaB : null, metaT, !before);
         const prevSup = supervisorsMapOf(before && before.supervisors); const nextSup = supervisorsMapOf(entry.supervisors);
         nextSup.forEach((s, sid) => docDiffOps(ops, "archive/" + id + "/supervisors/" + sid, prevSup.get(sid) || null, s, !prevSup.has(sid)));
@@ -24320,6 +24464,16 @@ ${cmaOwnOnly ? othersHtml : `
         const prevT = (before && before.teamEvaluations) || {}; const nextT = entry.teamEvaluations || {};
         Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
         Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }); });
+        // Stage 89: officer attendance is archived too (it used to be
+        // dropped here, so archived weeks had no officers table).
+        const prevOff = officersMapOf(before ? { officers: before.officers } : null);
+        const nextOff = officersMapOf({ officers: entry.officers });
+        nextOff.forEach(({ doc: o, div }, oid) => {
+          const b = prevOff.get(oid);
+          docDiffOps(ops, "archive/" + id + "/officers/" + oid,
+            b ? { ...b.doc, division: b.div } : null, { ...o, division: div }, !b);
+        });
+        prevOff.forEach((_, oid) => { if (!nextOff.has(oid)) ops.push({ kind: "delete", path: "archive/" + id + "/officers/" + oid }); });
         const schedT = { schedule: Array.isArray(entry.schedule) ? entry.schedule : [], officerMeetingDays: entry.officerMeetingDays || {} };
         const schedB = before ? { schedule: Array.isArray(before.schedule) ? before.schedule : [], officerMeetingDays: before.officerMeetingDays || {} } : null;
         docDiffOps(ops, "archive/" + id + "/meta_schedule/schedule", schedB, schedT, !before);
@@ -24328,6 +24482,7 @@ ${cmaOwnOnly ? othersHtml : `
         if (nextMap.has(id)) return;
         supervisorsMapOf(entry.supervisors).forEach((_, sid) => ops.push({ kind: "delete", path: "archive/" + id + "/supervisors/" + sid }));
         Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }));
+        officersMapOf({ officers: entry.officers }).forEach((_, oid) => ops.push({ kind: "delete", path: "archive/" + id + "/officers/" + oid }));
         ops.push({ kind: "delete", path: "archive/" + id + "/meta_schedule/schedule" });
         ops.push({ kind: "delete", path: "archive/" + id });
       });
@@ -27071,6 +27226,99 @@ window.__stage87VisitCounter = true;
 
   countVisit();
   sync(); setInterval(sync, 800);
+})();
+</script>
+
+<script>
+/* Stage 89 (owner order 2026-12-13): opening a saved week shows its
+   real results AND its supervision + officers tables with the actual
+   recorded values, read-only, inside the past-weeks modal. Data comes
+   from the same local archive list the modal renders; the most
+   complete entry per week wins (legacy default duplicates never show). */
+(function(){
+"use strict";
+var DAYS=[["sat","السبت"],["sun","الأحد"],["mon","الاثنين"],["tue","الثلاثاء"],["wed","الأربعاء"],["thu","الخميس"]];
+var ELS=[["m1","م1"],["m2","م2"],["de","د"],["tr","ت"],["mt","إ"]];
+function esc(s){return String(s==null?"":s).replace(/[&<>\"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function score(e){
+  if(!e)return -1;var s=0;
+  (e.supervisors||[]).forEach(function(x){s+=(x.periods||[]).filter(Boolean).length*2+(Number(x.dailyReports)||0)+(Number(x.taskPerf)||0);});
+  var offs=e.officers||{};
+  Object.keys(offs).forEach(function(d){(offs[d]||[]).forEach(function(o){
+    var att=o.attendance||{};Object.keys(att).forEach(function(day){
+      var els=att[day]||{};Object.keys(els).forEach(function(el){if(els[el])s+=1;});});
+    if(o.meeting)s+=1;});});
+  if(e.id==="week_"+Number(e.weekNumber))s+=500;
+  var ts=Date.parse(e.savedAtIso||"");if(isFinite(ts))s+=ts/1e13;
+  return s;
+}
+function bestEntry(week){
+  var list=[];
+  try{list=JSON.parse(localStorage.getItem("one_state_naf_weekly_archive_v2")||"[]");}catch(_){list=[];}
+  var best=null;
+  (Array.isArray(list)?list:[]).forEach(function(e){
+    if(Number(e&&e.weekNumber)!==Number(week))return;
+    if(!best||score(e)>score(best))best=e;
+  });
+  return best;
+}
+function supTable(entry){
+  var sups=(entry.supervisors||[]).slice().sort(function(a,b){return (Number(a.id)||0)-(Number(b.id)||0);});
+  if(!sups.length)return '<div class="s89-empty">لا يوجد جدول إشراف محفوظ لهذا الأسبوع.</div>';
+  var head="<tr><th>المشرف</th><th>الفرقة</th>"+DAYS.map(function(d){return "<th>"+d[1]+" م1</th><th>"+d[1]+" م2</th>";}).join("")
+    +"<th>تقارير</th><th>مهام</th><th>أسبوعي</th></tr>";
+  var rows=sups.map(function(s){
+    var cells=(s.periods||[]).slice(0,12);
+    while(cells.length<12)cells.push("");
+    return "<tr><td>"+esc(s.name)+"</td><td>"+esc(s.team||"")+"</td>"
+      +cells.map(function(c){return "<td>"+esc(c||"·")+"</td>";}).join("")
+      +"<td>"+esc(s.dailyReports==null?0:s.dailyReports)+"</td><td>"+esc(s.taskPerf==null?0:s.taskPerf)
+      +"</td><td>"+esc(s.weeklyReport||"")+"</td></tr>";
+  }).join("");
+  return '<div class="s89-scroll"><table><thead>'+head+"</thead><tbody>"+rows+"</tbody></table></div>";
+}
+function officerTables(entry){
+  var offs=entry.officers||{};
+  var divs=Object.keys(offs).filter(function(d){return (offs[d]||[]).length;});
+  if(!divs.length)return '<div class="s89-empty">لا يوجد جدول ضباط محفوظ لهذا الأسبوع.</div>';
+  return divs.map(function(div){
+    var list=offs[div]||[];
+    var head="<tr><th>الضابط</th><th>الرتبة</th>"+DAYS.map(function(d){return "<th>"+d[1]+"</th>";}).join("")+"<th>اجتماع</th></tr>";
+    var rows=list.map(function(o){
+      var att=o.attendance||{};
+      var dayCells=DAYS.map(function(d){
+        var els=att[d[0]]||{};
+        var parts=ELS.filter(function(el){return els[el[0]];})
+          .map(function(el){return el[1]+" "+els[el[0]];});
+        return "<td>"+esc(parts.length?parts.join(" · "):"·")+"</td>";
+      }).join("");
+      return "<tr><td>"+esc(o.name)+"</td><td>"+esc(o.rank||"")+"</td>"+dayCells
+        +"<td>"+esc(o.meeting||"·")+"</td></tr>";
+    }).join("");
+    return "<h4>جدول ضباط "+esc(div)+" — "+list.length+" ضابطاً</h4>"
+      +'<div class="s89-scroll"><table><thead>'+head+"</thead><tbody>"+rows+"</tbody></table></div>";
+  }).join("");
+}
+function render(){
+  var detail=document.getElementById("viewerWeekDetailContainer");
+  if(!detail||detail.classList.contains("hidden"))return;
+  if(detail.querySelector(".s89-tables"))return;
+  var title=detail.querySelector(".panel-title");
+  var m=title?/الأسبوع\s*(\d+)/.exec(title.textContent||""):null;
+  if(!m)return;
+  var entry=bestEntry(Number(m[1]));
+  if(!entry)return;
+  var wrap=document.createElement("div");
+  wrap.className="s89-tables";
+  wrap.innerHTML="<div><h4>جدول رتب الإشراف — الأسبوع "+esc(entry.weekNumber)+"</h4>"+supTable(entry)+"</div>"
+    +"<div>"+officerTables(entry)+"</div>";
+  detail.appendChild(wrap);
+}
+var detail=document.getElementById("viewerWeekDetailContainer");
+if(detail&&window.MutationObserver){
+  new MutationObserver(function(){render();}).observe(detail,{childList:true,attributes:true,attributeFilter:["class"]});
+}
+document.addEventListener("click",function(){setTimeout(render,60);},true);
 })();
 </script>
 </body>
