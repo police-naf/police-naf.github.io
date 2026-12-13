@@ -7878,7 +7878,7 @@ body.theme-light .muted-text{
 @media print{#drawerVisitsBtn{display:none !important;}}
 </style>
 
-<style id="stage89-archive-tables">
+<style id="stage92-j1-aggregate-r1">
 /* Stage 89: archived-week tables inside the past-weeks modal.
    Display only, read-only, theme-aware via inherited colors. */
 .s89-tables{margin-top:12px;display:grid;gap:14px}
@@ -10997,7 +10997,7 @@ body.theme-light .muted-text{
         }).join("");
       }
 
-      function savePublishedSnapshot() {
+      async function savePublishedSnapshot() {
         try {
           // v1.3.7: defence in depth — the function itself checks the role
           // (not just its button handler) and refuses while frozen.
@@ -11028,23 +11028,24 @@ body.theme-light .muted-text{
           // rollover path keeps calling archiveCurrentResults(true)
           // without asking — it is automatic.)
           if (alreadyArchivedForWeek) {
-            if (typeof window.__nafCloud?.pushDiff === "function") {
-              window.__nafCloud.pushDiff(buildPortalPayload());
-            }
+            const pubOk = typeof window.__nafCloud?.pushDiff === "function"
+              ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
             logAudit("publish", `الأسبوع ${weekNum}`);
             updatePublishBadge();
-            showToast(`تم نشر نتائج الأسبوع ${weekNum} بنجاح.`);
+            showToast(pubOk
+              ? `تم نشر نتائج الأسبوع ${weekNum} بنجاح.`
+              : `لم يُنشر الأسبوع ${weekNum}: لم يؤكد الخادم الحفظ. أعد تحميل الصفحة ثم حاول النشر مجدداً.`);
             openConfirm(
               "استبدال أرشيف الأسبوع",
               `يوجد أرشيف محفوظ للأسبوع ${weekNum} (${alreadyArchivedForWeek.savedAtFormatted || ""}). هل تريد استبداله بأرشيف النتائج المنشورة الآن؟`,
-              () => {
+              async () => {
                 let archiveOk = true;
                 try { if (!archiveCurrentResults(true)) archiveOk = false; } catch (_) { archiveOk = false; }
-                if (typeof window.__nafCloud?.pushDiff === "function") {
-                  window.__nafCloud.pushDiff(buildPortalPayload());
-                }
-                showToast(
-                  archiveOk
+                const archOk = typeof window.__nafCloud?.pushDiff === "function"
+                  ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
+                showToast(!archOk
+                  ? `لم يُحفظ أرشيف الأسبوع ${weekNum} على الخادم. أعد تحميل الصفحة ثم حاول مجدداً.`
+                  : archiveOk
                     ? `تم استبدال أرشيف الأسبوع ${weekNum} وحفظه (${timeMeta.formatted}).`
                     : `تعذّر حفظ الأرشيف المحلي.`
                 );
@@ -11057,13 +11058,13 @@ body.theme-light .muted-text{
             } catch (_) {
               archiveOk = false;
             }
-            if (typeof window.__nafCloud?.pushDiff === "function") {
-              window.__nafCloud.pushDiff(buildPortalPayload());
-            }
+            const pubOk2 = typeof window.__nafCloud?.pushDiff === "function"
+              ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
             logAudit("publish", `الأسبوع ${weekNum}`);
             updatePublishBadge();
-            showToast(
-              archiveOk
+            showToast(!pubOk2
+              ? `لم يُنشر الأسبوع ${weekNum}: لم يؤكد الخادم الحفظ. أعد تحميل الصفحة ثم حاول النشر مجدداً.`
+              : archiveOk
                 ? `تم نشر نتائج الأسبوع ${weekNum} وحفظ الأرشيف (${timeMeta.formatted}) بنجاح.`
                 : `تم نشر نتائج الأسبوع ${weekNum} بنجاح، لكن تعذّر حفظ الأرشيف المحلي.`
             );
@@ -16814,6 +16815,12 @@ body.theme-light .muted-text{
       }
 
       function calcTeamOverallScore(teamData, advisorsOnly) {
+        // Item 4 J1: viewer aggregate documents carry the precomputed
+        // overall % (same evaluators/rounding as below). Advisors-only
+        // never reads it — that path stays on raw advisor boxes.
+        if (!advisorsOnly && teamData && teamData.__publicAgg && Number.isFinite(Number(teamData.__publicAgg.overallScore))) {
+          return Math.max(0, Math.min(100, Math.round(Number(teamData.__publicAgg.overallScore))));
+        }
         // v16.3.8: a missing/partial team must score 0, not throw.
         // Stage 15 (owner): advisorsOnly = CMA view — the Colonel's
         // evaluation never enters a mean/count an advisor can see.
@@ -17998,7 +18005,8 @@ body.theme-light .muted-text{
             if (!tData) return null;
             const score = calcTeamOverallScore(tData, advisorsOnly);
             const auto = getAutoEvaluationAndNote(score);
-            const includedCount = (advisorsOnly ? 0 : 1 + (tData.col2 && tData.col2.included === true ? 1 : 0)) + ["CMA1", "CMA2"].filter((k) => tData.advisors[k]?.included !== false).length;
+            const includedCount = (!advisorsOnly && tData.__publicAgg) ? (Number(tData.__publicAgg.includedCount) || 0)
+              : (advisorsOnly ? 0 : 1 + (tData.col2 && tData.col2.included === true ? 1 : 0)) + ["CMA1", "CMA2"].filter((k) => tData.advisors[k]?.included !== false).length;
             const totalCount = advisorsOnly ? 2 : 4;
             const excludedAdvisors = ["CMA1", "CMA2"].filter((k) => tData.advisors[k]?.included === false);
             return {
@@ -18952,7 +18960,8 @@ body.theme-light .muted-text{
           const autoOverall = getAutoEvaluationAndNote(overallScore);
           // v1.3.9 (Phase 3, B25): no recorded score anywhere means the
           // team was never evaluated — show that, not a fabricated 0%.
-          const teamEvaluated = (!isCmaRole && !!(tData.col && (tData.col.discipline || tData.col.interaction || tData.col.tasks)))
+          const teamEvaluated = !!(tData.__publicAgg && tData.__publicAgg.evaluated)
+            || (!isCmaRole && !!(tData.col && (tData.col.discipline || tData.col.interaction || tData.col.tasks)))
             || (!isCmaRole && !!(tData.col2 && (tData.col2.discipline || tData.col2.interaction || tData.col2.tasks)))
             || ["CMA1", "CMA2"].some((k) => {
                 const a = tData.advisors && tData.advisors[k];
@@ -23644,7 +23653,7 @@ ${cmaOwnOnly ? othersHtml : `
       officers: new Map(), supervisors: new Map(),
       teams: new Map(), tombstones: new Set(),
       officerAudit: [], audit: [],
-      pubMeta: null, pubSupervisors: new Map(), pubTeams: new Map(), pubOfficers: new Map(),
+      pubMeta: null, pubSupervisors: new Map(), pubTeams: new Map(), pubTeamsPublic: new Map(), pubOfficers: new Map(),
       archive: new Map()
     };
     let signedIn = false;
@@ -23713,6 +23722,7 @@ ${cmaOwnOnly ? othersHtml : `
         [t.col, t.col2, (t.advisors || {}).CMA1, (t.advisors || {}).CMA2].forEach((b) => {
           if (b && (Number(b.discipline) > 0 || Number(b.interaction) > 0 || Number(b.tasks) > 0)) score += 10;
         });
+        if (t.__publicAgg && t.__publicAgg.evaluated) score += 10;
       });
       if (entry.id === "week_" + Number(entry.weekNumber)) score += 500;
       const ts = Date.parse(entry.savedAtIso || "");
@@ -23740,8 +23750,65 @@ ${cmaOwnOnly ? othersHtml : `
       });
       return te;
     }
+    // ---- Item 4 phase J1 (public aggregate, additive only) -------------
+    // Firestore rules grant/deny whole DOCUMENTS, never fields, so the
+    // public aggregate must live in its own documents
+    // (published_teams_public/{team}, archive/{week}/teams_public/{team});
+    // hiding fields inside the raw published_teams/archive teams docs
+    // could never be enforced server-side. The aggregate carries ONLY
+    // what the viewer renders: overall %, discipline/interaction/tasks
+    // averages over exactly the evaluators calcTeamOverallScore counts
+    // (COL + COL2 if included + CMA1/CMA2 unless excluded), how many
+    // evaluators were counted, whether anyone evaluated, and the
+    // organisers' general note. No col/col2/advisors, no opinions.
+    function aggNum(v) { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; }
+    function aggFinal(e) { return Math.round((aggNum(e && e.discipline) + aggNum(e && e.interaction) + aggNum(e && e.tasks)) / 3); }
+    function publicAggOf(tData) {
+      const t = tData || {};
+      const entries = [t.col || {}];
+      if (t.col2 && t.col2.included === true) entries.push(t.col2);
+      ["CMA1", "CMA2"].forEach((k) => {
+        const adv = t.advisors && t.advisors[k];
+        if (adv && adv.included !== false) entries.push(adv);
+      });
+      const avg = (key) => Math.round(entries.reduce((a, e) => a + aggNum(e && e[key]), 0) / entries.length);
+      return {
+        overallScore: Math.round(entries.reduce((a, e) => a + aggFinal(e), 0) / entries.length),
+        discipline: avg("discipline"), interaction: avg("interaction"), tasks: avg("tasks"),
+        includedCount: entries.length,
+        evaluated: entries.some((e) => aggNum(e.discipline) > 0 || aggNum(e.interaction) > 0 || aggNum(e.tasks) > 0),
+        generalNote: t.generalNote || ""
+      };
+    }
+    // Expand an aggregate doc into the teamEvaluations shape the viewer
+    // renders from, WITHOUT inventing evaluator boxes: col/col2/advisors
+    // stay empty/excluded and the numbers ride in __publicAgg, which
+    // calcTeamOverallScore / getRankedTeams / stage-45 read first.
+    function expandPublicAgg(agg) {
+      const a = agg || {};
+      const empty = { discipline: 0, interaction: 0, tasks: 0, opinion: "", included: false };
+      return {
+        col: { discipline: 0, interaction: 0, tasks: 0, opinion1: "", opinion2: "" },
+        col2: { discipline: 0, interaction: 0, tasks: 0, opinion1: "", opinion2: "", included: false },
+        advisors: { CMA1: { ...empty }, CMA2: { ...empty } },
+        generalNote: a.generalNote || "",
+        __publicAgg: {
+          overallScore: aggNum(a.overallScore), discipline: aggNum(a.discipline),
+          interaction: aggNum(a.interaction), tasks: aggNum(a.tasks),
+          includedCount: Number(a.includedCount) || 0, evaluated: a.evaluated === true
+        }
+      };
+    }
     function publishedTeamEvaluations() {
       const te = {};
+      // Signed-in roles keep the raw snapshot exactly as today (publish
+      // diff base, archive detail, exports). The signed-out viewer reads
+      // the aggregate; raw is only a pre-migration fallback while no
+      // aggregate document exists yet.
+      if (!signedIn && store.pubTeamsPublic.size) {
+        store.pubTeamsPublic.forEach((obj, bare) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
+        return te;
+      }
       store.pubTeams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
       return te;
     }
@@ -23778,7 +23845,11 @@ ${cmaOwnOnly ? othersHtml : `
         entry.supervisors = sortedSupervisors(a.supervisors);
         entry.officers = groupArchiveOfficers(a.officers);
         const te = {};
-        a.teams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
+        if (!signedIn && a.teamsPublic && a.teamsPublic.size) {
+          a.teamsPublic.forEach((obj, bare) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
+        } else {
+          a.teams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
+        }
         entry.teamEvaluations = te;
         entry.schedule = (a.schedDoc && Array.isArray(a.schedDoc.schedule)) ? a.schedDoc.schedule : [];
         if (a.schedDoc && a.schedDoc.officerMeetingDays && Object.keys(a.schedDoc.officerMeetingDays).length) {
@@ -23843,6 +23914,10 @@ ${cmaOwnOnly ? othersHtml : `
       if (!signedIn) return true;
       const priv = ["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams"];
       for (const n of priv) if (!readyOnce.has(n)) return false;
+      // J1: a signed-in diff base must be built from the RAW published /
+      // archive team docs, never from the viewer aggregate.
+      if (!readyOnce.has("pubTeamsRaw")) return false;
+      for (const weekId of store.archive.keys()) if (!readyOnce.has("archTeamsRaw:" + weekId)) return false;
       for (const bare of store.teams.keys()) if (!readyOnce.has("evals:" + bare)) return false;
       for (const weekId of store.archive.keys()) {
         if (!readyOnce.has("archSup:" + weekId) || !readyOnce.has("archTeams:" + weekId) || !readyOnce.has("archSched:" + weekId)) return false;
@@ -23925,6 +24000,7 @@ ${cmaOwnOnly ? othersHtml : `
           flushCompletenessWaiters();
         }
         maybeBackfillScheduleMirror();
+        maybeBackfillPublicAgg();
         if (!force && c === lastDeliveredCanon) return;
         lastDeliveredCanon = c;
         if (typeof window.onRemoteFirebaseUpdate === "function") window.onRemoteFirebaseUpdate(assembled);
@@ -23944,6 +24020,56 @@ ${cmaOwnOnly ? othersHtml : `
         if (!ps || !Array.isArray(ps.schedule) || !ps.schedule.length) return;
         mirrorBackfillTried = true;
         setDoc(doc(db, "published_meta", "current"), { publishedSchedule: clone(ps) }, { merge: true }).catch(() => { mirrorBackfillTried = false; });
+      } catch (_) {}
+    }
+    // J1 one-time migration: a COL session creates the missing public
+    // aggregate documents from the raw snapshot/archive it already holds
+    // (additive set only — no existing document or field is modified or
+    // deleted). Runs once per session; a failure retries on next load.
+    // Each section is attempted ONCE per session, independently: if the
+    // published_teams_public rule is not published yet those writes are
+    // denied, and retrying on every delivery would rewrite the archive
+    // aggregates in a loop (quota burn). A denied/failed section simply
+    // retries on the next COL load.
+    const aggBackfillTried = { pub: false, arch: false };
+    function maybeBackfillPublicAgg() {
+      try {
+        if (!signedIn) return;
+        if (authRole !== "COL1" && authRole !== "COL2") return;
+        if (!aggBackfillTried.pub && readyOnce.has("pubTeamsRaw") && readyOnce.has("pubTeamsPublic")) {
+          aggBackfillTried.pub = true;
+          if (store.pubTeams.size) {
+            // Create missing aggregates AND refresh stale ones (an old
+            // cached COL client may have published raw-only after J1).
+            const ops = [];
+            store.pubTeams.forEach((obj, bare) => {
+              const want = publicAggOf(obj);
+              if (canon(store.pubTeamsPublic.get(bare) || null) !== canon(want)) {
+                ops.push({ kind: "set", path: "published_teams_public/" + bare, data: want });
+              }
+            });
+            if (ops.length) commitOps(ops).catch(() => {});
+          }
+        }
+        if (!aggBackfillTried.arch) {
+          let archiveReady = store.archive.size > 0;
+          store.archive.forEach((slot, weekId) => {
+            if (!readyOnce.has("archTeamsRaw:" + weekId) || !readyOnce.has("archTeamsPublic:" + weekId)) archiveReady = false;
+          });
+          if (archiveReady) {
+            aggBackfillTried.arch = true;
+            const ops = [];
+            store.archive.forEach((slot, weekId) => {
+              slot.teams.forEach((obj, bare) => {
+                const want = publicAggOf(obj);
+                if (canon(slot.teamsPublic.get(bare) || null) !== canon(want)) {
+                  ops.push({ kind: "set", path: "archive/" + weekId + "/teams_public/" + bare, data: want });
+                }
+              });
+            });
+            if (ops.length) commitOps(ops).catch(() => {});
+          }
+        }
       } catch (_) {}
     }
     let deliverTimer = null;
@@ -23974,13 +24100,41 @@ ${cmaOwnOnly ? othersHtml : `
       return m;
     }
     function archiveSlot(weekId) {
-      if (!store.archive.has(weekId)) store.archive.set(weekId, { meta: {}, supervisors: new Map(), teams: new Map(), officers: new Map(), schedDoc: null });
+      if (!store.archive.has(weekId)) store.archive.set(weekId, { meta: {}, supervisors: new Map(), teams: new Map(), teamsPublic: new Map(), officers: new Map(), schedDoc: null });
       return store.archive.get(weekId);
+    }
+    // J1 soft attach: the aggregate listeners must never raise the sync
+    // banner or block completeness — before migration (or before the
+    // one-line published_teams_public rule exists) they simply report
+    // "absent" and the raw fallback attaches instead.
+    function attachSoft(name, ref, onNext, onAbsent) {
+      if (!db || unsubs.has(name)) return;
+      try {
+        const un = onSnapshot(ref, (snap) => { readyOnce.add(name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
+          () => { detach(name); readyOnce.add(name); try { onAbsent(); } catch (_) {} scheduleDeliver(false); });
+        unsubs.set(name, un);
+      } catch (_) { readyOnce.add(name); try { onAbsent(); } catch (_) {} }
+    }
+    function attachRawPubTeams() {
+      attach("pubTeamsRaw", colDocs("published_teams"), (s) => { store.pubTeams = mapFromSnap(s); readyOnce.add("pubTeams"); });
+    }
+    function attachRawArchiveTeams(weekId) {
+      const slot = archiveSlot(weekId);
+      attach("archTeamsRaw:" + weekId, collection(db, "archive", weekId, "teams"), (s) => { slot.teams = mapFromSnap(s); readyOnce.add("archTeams:" + weekId); });
     }
     function attachArchiveSubs(weekId) {
       const slot = archiveSlot(weekId);
       attach("archSup:" + weekId, collection(db, "archive", weekId, "supervisors"), (s) => { slot.supervisors = mapFromSnap(s); });
-      attach("archTeams:" + weekId, collection(db, "archive", weekId, "teams"), (s) => { slot.teams = mapFromSnap(s); });
+      attachSoft("archTeamsPublic:" + weekId, collection(db, "archive", weekId, "teams_public"), (s) => {
+        slot.teamsPublic = mapFromSnap(s);
+        readyOnce.add("archTeams:" + weekId);
+        // Banner-race fix: a cache-empty first snapshot must not trigger
+        // the raw fallback (denied under J2 -> false sync banner); only a
+        // server-confirmed empty aggregate may. A later non-empty
+        // aggregate clears any raw-fallback alert already raised.
+        if (s.size) clearSyncAlert("listener", "archTeamsRaw:" + weekId);
+        else if (!signedIn && !s.metadata.fromCache) attachRawArchiveTeams(weekId);
+      }, () => { if (!signedIn) attachRawArchiveTeams(weekId); else readyOnce.add("archTeams:" + weekId); });
       attach("archOfficers:" + weekId, collection(db, "archive", weekId, "officers"), (s) => { slot.officers = mapFromSnap(s); });
       attach("archSched:" + weekId, collection(db, "archive", weekId, "meta_schedule"), (s) => {
         slot.schedDoc = null;
@@ -23990,20 +24144,30 @@ ${cmaOwnOnly ? othersHtml : `
     function attachPublic() {
       attach("pubMeta", doc(db, "published_meta", "current"), (s) => { store.pubMeta = s.exists() ? s.data() : null; });
       attach("pubSupervisors", colDocs("published_supervisors"), (s) => { store.pubSupervisors = mapFromSnap(s); });
-      attach("pubTeams", colDocs("published_teams"), (s) => { store.pubTeams = mapFromSnap(s); });
+      attachSoft("pubTeamsPublic", colDocs("published_teams_public"), (s) => {
+        store.pubTeamsPublic = mapFromSnap(s);
+        readyOnce.add("pubTeams");
+        if (s.size) clearSyncAlert("listener", "pubTeamsRaw");
+        else if (!signedIn && !s.metadata.fromCache) attachRawPubTeams();
+      }, () => { if (!signedIn) attachRawPubTeams(); else readyOnce.add("pubTeams"); });
       attach("pubOfficers", colDocs("published_officers"), (s) => { store.pubOfficers = mapFromSnap(s); });
       attach("archive", colDocs("archive"), (s) => {
         const seen = new Set();
-        s.forEach((d) => { seen.add(d.id); archiveSlot(d.id).meta = d.data(); attachArchiveSubs(d.id); });
+        s.forEach((d) => { seen.add(d.id); archiveSlot(d.id).meta = d.data(); attachArchiveSubs(d.id); if (signedIn) attachRawArchiveTeams(d.id); });
         Array.from(store.archive.keys()).forEach((weekId) => {
           if (!seen.has(weekId)) {
             store.archive.delete(weekId);
-            detach("archSup:" + weekId); detach("archTeams:" + weekId); detach("archSched:" + weekId); detach("archOfficers:" + weekId);
+            detach("archSup:" + weekId); detach("archTeamsPublic:" + weekId); detach("archTeamsRaw:" + weekId); detach("archSched:" + weekId); detach("archOfficers:" + weekId);
           }
         });
       });
     }
     function attachSignedIn() {
+      // J1: signed-in roles read the raw published/archive team docs
+      // (unchanged visibility); the viewer aggregate stays attached for
+      // the sign-out transition and the COL backfill check.
+      attachRawPubTeams();
+      Array.from(store.archive.keys()).forEach((weekId) => attachRawArchiveTeams(weekId));
       attach("officers", colDocs("officers"), (s) => { store.officers = mapFromSnap(s); });
       attach("config", doc(db, "meta", "config"), (s) => { store.config = s.exists() ? s.data() : {}; });
       attach("scheduleDoc", doc(db, "meta", "schedule"), (s) => { store.scheduleDoc = s.exists() ? s.data() : {}; });
@@ -24051,6 +24215,15 @@ ${cmaOwnOnly ? othersHtml : `
       ["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams", "officerAudit", "audit"].forEach((n) => readyOnce.delete(n));
       Array.from(readyOnce).forEach((k) => { if (k.indexOf("evals:") === 0) readyOnce.delete(k); });
       Array.from(unsubs.keys()).forEach((k) => { if (k.indexOf("evals:") === 0) detach(k); });
+      // J1: raw team docs leave with the session; a signed-out viewer
+      // must fall back to the aggregate, never keep raw data in memory.
+      detach("pubTeamsRaw"); readyOnce.delete("pubTeamsRaw"); store.pubTeams = new Map();
+      Array.from(unsubs.keys()).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) detach(k); });
+      Array.from(readyOnce).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) readyOnce.delete(k); });
+      store.archive.forEach((slot) => { slot.teams = new Map(); });
+      // If no aggregate exists yet, re-arm the raw fallback for the viewer.
+      if (!store.pubTeamsPublic.size) attachRawPubTeams();
+      store.archive.forEach((slot, weekId) => { if (!slot.teamsPublic.size) attachRawArchiveTeams(weekId); });
       store.officers = new Map();
       store.config = null; store.scheduleDoc = null;
       store.supervisors = new Map(); store.teams = new Map();
@@ -24066,14 +24239,21 @@ ${cmaOwnOnly ? othersHtml : `
       const jobs = [
         () => getDoc(doc(db, "published_meta", "current")).then((s) => { store.pubMeta = s.exists() ? s.data() : null; }),
         () => getDocs(colDocs("published_supervisors")).then((s) => { store.pubSupervisors = mapFromSnap(s); }),
-        () => getDocs(colDocs("published_teams")).then((s) => { store.pubTeams = mapFromSnap(s); }),
+        () => getDocs(colDocs("published_teams_public")).then((s) => { store.pubTeamsPublic = mapFromSnap(s); })
+          .catch(() => { store.pubTeamsPublic = new Map(); })
+          .then(() => (signedIn || !store.pubTeamsPublic.size)
+            ? getDocs(colDocs("published_teams")).then((s) => { store.pubTeams = mapFromSnap(s); })
+            : null),
         () => getDocs(colDocs("published_officers")).then((s) => { store.pubOfficers = mapFromSnap(s); }),
         () => getDocs(colDocs("archive")).then(async (s) => {
           const weeks = [];
           s.forEach((d) => { archiveSlot(d.id).meta = d.data(); weeks.push(d.id); });
           for (const w of weeks) {
             await getDocs(collection(db, "archive", w, "supervisors")).then((x) => { archiveSlot(w).supervisors = mapFromSnap(x); });
-            await getDocs(collection(db, "archive", w, "teams")).then((x) => { archiveSlot(w).teams = mapFromSnap(x); });
+            await getDocs(collection(db, "archive", w, "teams_public")).then((x) => { archiveSlot(w).teamsPublic = mapFromSnap(x); }).catch(() => { archiveSlot(w).teamsPublic = new Map(); });
+            if (signedIn || !archiveSlot(w).teamsPublic.size) {
+              await getDocs(collection(db, "archive", w, "teams")).then((x) => { archiveSlot(w).teams = mapFromSnap(x); });
+            }
             await getDocs(collection(db, "archive", w, "officers")).then((x) => { archiveSlot(w).officers = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "meta_schedule")).then((x) => { x.forEach((d) => { if (d.id === "schedule") archiveSlot(w).schedDoc = d.data(); }); });
           }
@@ -24244,6 +24424,11 @@ ${cmaOwnOnly ? othersHtml : `
               await b.commit();
               wrote = true;
             } catch (e2) {
+              // J1: aggregate docs are derived data. If the one-line
+              // published_teams_public rule is not published yet, dropping
+              // the aggregate write must never fail the real publish —
+              // the COL backfill recreates it on a later load.
+              if (isPermissionError(e2) && (op.path.indexOf("published_teams_public/") === 0 || op.path.indexOf("/teams_public/") > 0)) continue;
               if (isPermissionError(e2) && droppable(op)) continue;
               // One automatic retry for network/conflict failures: success
               // is the database acknowledgement, not the UI click.
@@ -24400,6 +24585,7 @@ ${cmaOwnOnly ? othersHtml : `
         if (p == null) return;
         supervisorsMapOf(p.supervisors).forEach((_, id) => ops.push({ kind: "delete", path: "published_supervisors/" + id }));
         Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }));
+        Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }));
         store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
         ops.push({ kind: "delete", path: "published_meta/current" });
         return;
@@ -24427,6 +24613,11 @@ ${cmaOwnOnly ? othersHtml : `
       const prevT = (p && p.teamEvaluations) || {}; const nextT = n.teamEvaluations || {};
       Object.keys(nextT).forEach((tk) => docDiffOps(ops, "published_teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
       Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }); });
+      // J1 additive: the public aggregate is written alongside the raw
+      // snapshot on every publish; no existing doc/field is touched.
+      Object.keys(nextT).forEach((tk) => docDiffOps(ops, "published_teams_public/" + bareTeam(tk),
+        prevT[tk] ? publicAggOf(prevT[tk]) : null, publicAggOf(nextT[tk]), prevT[tk] == null));
+      Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }); });
       // published_officers mirrors the live officers AT PUBLISH TIME only:
       // it is rewritten when the published section itself changed (a
       // publish/hide just happened) — never on a routine save, where the
@@ -24464,6 +24655,10 @@ ${cmaOwnOnly ? othersHtml : `
         const prevT = (before && before.teamEvaluations) || {}; const nextT = entry.teamEvaluations || {};
         Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
         Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }); });
+        // J1 additive aggregate beside the raw archive teams (see above).
+        Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams_public/" + bareTeam(tk),
+          prevT[tk] ? publicAggOf(prevT[tk]) : null, publicAggOf(nextT[tk]), prevT[tk] == null));
+        Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + bareTeam(tk) }); });
         // Stage 89: officer attendance is archived too (it used to be
         // dropped here, so archived weeks had no officers table).
         const prevOff = officersMapOf(before ? { officers: before.officers } : null);
@@ -24482,6 +24677,7 @@ ${cmaOwnOnly ? othersHtml : `
         if (nextMap.has(id)) return;
         supervisorsMapOf(entry.supervisors).forEach((_, sid) => ops.push({ kind: "delete", path: "archive/" + id + "/supervisors/" + sid }));
         Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }));
+        Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + bareTeam(tk) }));
         officersMapOf({ officers: entry.officers }).forEach((_, oid) => ops.push({ kind: "delete", path: "archive/" + id + "/officers/" + oid }));
         ops.push({ kind: "delete", path: "archive/" + id + "/meta_schedule/schedule" });
         ops.push({ kind: "delete", path: "archive/" + id });
@@ -24806,6 +25002,7 @@ ${cmaOwnOnly ? othersHtml : `
       const ops = [];
       store.pubSupervisors.forEach((_, id) => ops.push({ kind: "delete", path: "published_supervisors/" + id }));
       store.pubTeams.forEach((_, id) => ops.push({ kind: "delete", path: "published_teams/" + id }));
+      store.pubTeamsPublic.forEach((_, id) => ops.push({ kind: "delete", path: "published_teams_public/" + id }));
       store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
       ops.push({ kind: "delete", path: "published_meta/current" });
       ops.push({ kind: "merge", path: "meta/config", data: { publishedWeek: null } });
@@ -25826,6 +26023,7 @@ document.addEventListener('click',(e)=>{
   }
   function components(tData){
     if(!tData)return null;
+    if(tData.__publicAgg)return {discipline:tData.__publicAgg.discipline,interaction:tData.__publicAgg.interaction,tasks:tData.__publicAgg.tasks};
     var entries=[tData.col||{}];
     if(tData.col2&&tData.col2.included===true)entries.push(tData.col2);
     ['CMA1','CMA2'].forEach(function(k){
