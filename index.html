@@ -7862,6 +7862,21 @@ body.theme-light .muted-text{
   color:#334155 !important;opacity:1 !important;font-weight:600 !important;
 }
 </style>
+
+<style id="stage87-visit-counter">
+/* Stage 87 (owner order 2026-12-13, OFFICIAL ONLY): Firebase visit
+   counter. Every opening of the official site increments
+   site_visits/counter (+ the Algiers-day doc) by exactly 1 via a
+   blind increment; the numbers are shown ONLY to COL1, in the side
+   drawer next to the complaints inbox. Firestore rules (additive
+   block in firestore.rules) allow anyone to increment by 1 and
+   nobody but COL1 to read. No existing data/feature/permission is
+   touched; a failed count write is silent and never blocks the site. */
+#drawerVisitsBtn{align-items:center;gap:8px;}
+#drawerVisitsCount{margin-inline-start:auto;font-weight:800;font-variant-numeric:tabular-nums;}
+#drawerVisitsToday{display:block;font-size:.72rem;opacity:.75;font-weight:600;}
+@media print{#drawerVisitsBtn{display:none !important;}}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26844,5 +26859,135 @@ window.__stage85NameColOnly=true;
 </script>
 
 <script>window.__stage86LightReadable=true;</script>
+
+<script type="module" id="stage87-visit-counter-js">
+/* Stage 87: visit counter (count every opening, COL1-only display). */
+window.__stage87VisitCounter = true;
+(function () {
+  var ALLOWED = { COL1: 1, COL2: 1, CMA1: 1, CMA2: 1, FBI1: 1, FBI2: 1, SOF1: 1, SOF2: 1, SWAT1: 1, SWAT2: 1, FTO1: 1, FTO2: 1 };
+  var authFired = false, authRole = null, counted = false, lastFetch = 0, drawerWasOpen = false;
+
+  function dayId(d) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d || new Date());
+    } catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+  window.__stage87DayId = dayId;
+
+  try {
+    var prevAuthCb = window.__nafAuthStateChanged;
+    window.__nafAuthStateChanged = function (r) {
+      authFired = true; authRole = (r && ALLOWED[r]) ? r : null;
+      var out;
+      if (typeof prevAuthCb === 'function') out = prevAuthCb(r);
+      setTimeout(sync, 0);
+      return out;
+    };
+  } catch (e) {}
+
+  function role() {
+    if (authFired) return authRole || 'VIEWER';
+    try {
+      var s = sessionStorage.getItem('glendale_active_role');
+      if (ALLOWED[s] && !document.body.classList.contains('viewer-mode')) return s;
+    } catch (e) {}
+    return 'VIEWER';
+  }
+
+  var cloudP = null;
+  function cloud() {
+    if (cloudP) return cloudP;
+    cloudP = (async function () {
+      var appM = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+      var fs = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+      var app = null;
+      for (var i = 0; i < 50 && !app; i++) {
+        try { app = appM.getApp(); } catch (e) { await new Promise(function (r) { setTimeout(r, 100); }); }
+      }
+      if (!app) throw new Error('firebase app not ready');
+      return { db: fs.getFirestore(app), fs: fs };
+    })();
+    cloudP.catch(function () { cloudP = null; });
+    return cloudP;
+  }
+
+  /* count this opening exactly once (official host only) */
+  async function countVisit() {
+    if (counted) return; counted = true;
+    if (location.hostname !== 'police-naf.github.io') return;
+    try {
+      var c = await cloud(), fs = c.fs, now = Date.now();
+      await Promise.all([
+        fs.setDoc(fs.doc(c.db, 'site_visits', 'counter'),
+          { count: fs.increment(1), updatedAt: now }, { merge: true }),
+        fs.setDoc(fs.doc(c.db, 'site_visits', dayId()),
+          { count: fs.increment(1), updatedAt: now }, { merge: true })
+      ]);
+      lastFetch = 0; /* COL1 sees his own opening included */
+    } catch (e) { /* silent: counting must never disturb the site */ }
+  }
+
+  function ensureBtn() {
+    var btn = document.getElementById('drawerVisitsBtn');
+    if (btn && document.body.contains(btn)) return btn;
+    var nav = null;
+    document.querySelectorAll('#drawer .drawer-group-label').forEach(function (l) {
+      if (!nav && l.textContent.indexOf('النشر والإجراءات') > -1) nav = l.nextElementSibling;
+    });
+    if (!nav) nav = document.getElementById('drawerAdvNav');
+    if (!nav) return null;
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'drawer-item'; btn.id = 'drawerVisitsBtn';
+    btn.setAttribute('data-col-only', '1');
+    btn.title = 'عدد مرات فتح الموقع — يظهر لك وحدك، اضغط للتحديث';
+    btn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+      + '<span>زيارات الموقع<span id="drawerVisitsToday"></span></span>'
+      + '<span id="drawerVisitsCount">…</span>';
+    btn.addEventListener('click', function () { if (role() === 'COL1') fetchCounts(true); });
+    var inbox = document.getElementById('drawerComplaintsBtnV2');
+    if (inbox && inbox.parentElement === nav) nav.insertBefore(btn, inbox.nextSibling);
+    else nav.insertBefore(btn, nav.firstChild);
+    return btn;
+  }
+
+  async function fetchCounts(force) {
+    if (role() !== 'COL1') return;
+    if (!force && Date.now() - lastFetch < 30000) return;
+    lastFetch = Date.now();
+    try {
+      var c = await cloud(), fs = c.fs;
+      var snaps = await Promise.all([
+        fs.getDoc(fs.doc(c.db, 'site_visits', 'counter')),
+        fs.getDoc(fs.doc(c.db, 'site_visits', dayId()))
+      ]);
+      var total = snaps[0].exists() ? (snaps[0].data().count || 0) : 0;
+      var today = snaps[1].exists() ? (snaps[1].data().count || 0) : 0;
+      var el = document.getElementById('drawerVisitsCount');
+      var td = document.getElementById('drawerVisitsToday');
+      if (el) el.textContent = String(total);
+      if (td) td.textContent = 'اليوم: ' + today;
+    } catch (e) {
+      var el2 = document.getElementById('drawerVisitsCount');
+      if (el2 && el2.textContent === '…') el2.textContent = '—';
+    }
+  }
+
+  function sync() {
+    var col1 = role() === 'COL1';
+    var btn = ensureBtn();
+    if (btn) {
+      btn.classList.toggle('hidden', !col1);
+      btn.style.setProperty('display', col1 ? 'flex' : 'none', 'important');
+    }
+    var drawer = document.getElementById('drawer');
+    var open = !!(drawer && drawer.classList.contains('open'));
+    if (col1 && open && !drawerWasOpen) fetchCounts(false);
+    drawerWasOpen = open;
+  }
+
+  countVisit();
+  sync(); setInterval(sync, 800);
+})();
+</script>
 </body>
 </html>
