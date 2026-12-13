@@ -7834,6 +7834,34 @@ html.naf-ios body #supTableWrap table tbody td.sticky-name-col{
     position:static !important;box-shadow:none !important;}
 }
 </style>
+
+<style id="stage86-light-readable">
+/* Stage 86 (owner order 2026-12-13, OFFICIAL ONLY): in light mode the
+   small texts and notes on the team-evaluation page were pale and hard
+   to read (owner screenshot). Raise contrast + weight + slight size for
+   notes and metric labels in light mode only. Display only. */
+body.theme-light .s45-note,
+body.theme-light .s47-note{
+  color:#1e293b !important;opacity:1 !important;font-weight:600 !important;
+}
+body.theme-light #top3TeamsContainer .s45-note{font-size:.8rem !important;line-height:1.6 !important;}
+body.theme-light .s47-note{font-size:.9rem !important;line-height:1.7 !important;}
+body.theme-light .s45-metric-label,
+body.theme-light .s47-metric-label{
+  color:#334155 !important;opacity:1 !important;font-weight:800 !important;
+}
+body.theme-light #top3TeamsContainer .s45-metric-label{font-size:.72rem !important;}
+body.theme-light .s45-metric-val,
+body.theme-light .s47-metric-val{color:#0f172a !important;opacity:1 !important;}
+body.theme-light .s47-note b{color:#92400e !important;font-size:.86rem !important;}
+body.theme-light .viewer-row-meta,
+body.theme-light .viewer-row-sub,
+body.theme-light .section-kicker,
+body.theme-light .card-note,
+body.theme-light .muted-text{
+  color:#334155 !important;opacity:1 !important;font-weight:600 !important;
+}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -26814,5 +26842,7 @@ window.__stage84CompactTables=true;
 /* Stage 85: display only, no logic. */
 window.__stage85NameColOnly=true;
 </script>
+
+<script>window.__stage86LightReadable=true;</script>
 </body>
 </html>
