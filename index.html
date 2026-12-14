@@ -7878,7 +7878,7 @@ body.theme-light .muted-text{
 @media print{#drawerVisitsBtn{display:none !important;}}
 </style>
 
-<style id="stage92-j1-aggregate-r1">
+<style id="stage93-publicagg-fix-r1">
 /* Stage 89: archived-week tables inside the past-weeks modal.
    Display only, read-only, theme-aware via inherited colors. */
 .s89-tables{margin-top:12px;display:grid;gap:14px}
@@ -10139,7 +10139,8 @@ body.theme-light .muted-text{
               included: saved.col2?.included === true
             },
             advisors: { CMA1: adv("CMA1"), CMA2: adv("CMA2") },
-            generalNote: cleanTextInput(saved.generalNote, MAX_NOTE_LEN)
+            generalNote: cleanTextInput(saved.generalNote, MAX_NOTE_LEN),
+            ...(saved.__publicAgg && Number.isFinite(Number(saved.__publicAgg.overallScore)) ? {__publicAgg:{overallScore:clampNum(saved.__publicAgg.overallScore,0,100,0),discipline:clampNum(saved.__publicAgg.discipline,0,100,0),interaction:clampNum(saved.__publicAgg.interaction,0,100,0),tasks:clampNum(saved.__publicAgg.tasks,0,100,0),includedCount:Number(saved.__publicAgg.includedCount)||0,evaluated:saved.__publicAgg.evaluated===true}}:{})
           };
         });
         return {
