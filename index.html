@@ -7878,7 +7878,7 @@ body.theme-light .muted-text{
 @media print{#drawerVisitsBtn{display:none !important;}}
 </style>
 
-<style id="stage93-publicagg-fix-r1">
+<style id="stage94-banner-fix-r1">
 /* Stage 89: archived-week tables inside the past-weeks modal.
    Display only, read-only, theme-aware via inherited colors. */
 .s89-tables{margin-top:12px;display:grid;gap:14px}
@@ -7889,6 +7889,36 @@ body.theme-light .muted-text{
 .s89-scroll th{position:sticky;top:0;background:rgba(128,128,128,.14);font-weight:800}
 .s89-scroll td:first-child,.s89-scroll th:first-child{text-align:right;font-weight:700;position:sticky;right:0;background:inherit}
 .s89-empty{font-size:.8rem;opacity:.75;padding:8px 2px}
+</style>
+<style id="tables-ux-v1">
+/* Tables UX only: no values, permissions, or logic. Smooth touch
+   scrolling, stable scrollbar gutter (no layout shift), visible
+   keyboard focus inside tables, tabular numerals for alignment. */
+body .table-wrap, body .summary-table-wrap {
+  -webkit-overflow-scrolling:touch; 
+  overscroll-behavior-x:contain; }
+body .table-wrap table, body .summary-table-wrap table {
+  font-variant-numeric:tabular-nums; }
+body .table-wrap :focus-visible, body .summary-table-wrap :focus-visible {
+  outline:2px solid var(--accent); outline-offset:-2px; }
+@media (prefers-reduced-motion: reduce) {
+  body .table-wrap, body .summary-table-wrap { scroll-behavior:auto; } }
+</style>
+<style id="trial-table-ui-css">
+/* Trial only: presentation layer. No data/logic/permission changes. */
+.table-wrap,.summary-table-wrap{overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding-inline:8px}
+table.sup-table,table.team-summary-table,table.off-rec-table{font-variant-numeric:tabular-nums lining-nums;border-collapse:separate;border-spacing:0}
+table.sup-table th,table.sup-table td,table.team-summary-table th,table.team-summary-table td,table.off-rec-table th,table.off-rec-table td{font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere}
+table.sup-table thead th,table.team-summary-table thead th,table.off-rec-table thead th{box-shadow:0 1px 0 rgba(125,211,252,.28)}
+.table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col{z-index:6}
+table.sup-table tbody tr:nth-child(even),table.team-summary-table tbody tr:nth-child(even),table.off-rec-table tbody tr:nth-child(even){background:rgba(148,163,184,.045)}
+table.sup-table tbody tr:hover,table.team-summary-table tbody tr:hover,table.off-rec-table tbody tr:hover{background:rgba(59,130,246,.10)}
+table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-within,table.off-rec-table tbody tr:focus-within{background:rgba(59,130,246,.14);outline:1px solid rgba(96,165,250,.55);outline-offset:-1px}
+.table-wrap :focus-visible,.summary-table-wrap :focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+.table-wrap input,.table-wrap select,.table-wrap button{touch-action:manipulation}
+@media (max-width:640px){.table-wrap,.summary-table-wrap{border-radius:12px}table.sup-table{font-size:.8rem}table.sup-table th,table.sup-table td{padding:6px 5px}table.team-summary-table{min-width:480px}}
+@media (prefers-reduced-motion:reduce){.table-wrap,.summary-table-wrap{scroll-behavior:auto}}
+@media print{.table-wrap,.summary-table-wrap{overflow:visible!important}table.sup-table thead th,table.team-summary-table thead th,table.off-rec-table thead th{position:static!important;box-shadow:none!important}table.sup-table,table.team-summary-table,table.off-rec-table{font-variant-numeric:tabular-nums lining-nums}thead{display:table-header-group}tr{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -8487,6 +8517,8 @@ body.theme-light .muted-text{
               <option value="FTO">FTO</option>
             </select>
             <span id="officerAuditCount" style="font-weight:800;color:var(--text-muted);"></span>
+            <button type="button" class="btn btn-sm" id="officerAuditMoreBtn">المزيد</button>
+            <span id="officerAuditPartial" style="font-weight:700;color:var(--text-muted);"></span>
             <input id="officerAuditSearchInput" type="text" class="input" placeholder="بحث عن شخص (ضابط أو مستخدم)..." style="min-width:180px;" />
           </div>
           <div class="table-wrap">
@@ -8786,6 +8818,7 @@ body.theme-light .muted-text{
       </div>
       <div class="modal-body">
         <p style="font-size: 0.9rem; color: var(--text-sub);">كل تعديل مسجّل — من عدّل، متى، وماذا تغيّر. الأحدث أولاً.</p>
+        <button type="button" class="btn btn-sm" id="auditMoreBtn">المزيد</button> <span id="auditPartial" style="font-weight:700;color:var(--text-muted);"></span>
         <div id="auditLogContent" style="max-height: 55vh; overflow-y: auto; font-size: 0.88rem; line-height: 1.8;"></div>
       </div>
       <div class="modal-footer">
@@ -17603,6 +17636,7 @@ body.theme-light .muted-text{
         document.getElementById("drawerAuditLogBtn")?.addEventListener("click", () => {
           closeDrawer();
           if (currentRole !== "COL1") return;
+          if (window.__nafAuditEnsure200) window.__nafAuditEnsure200("audit");
           renderAuditLogView();
           openModal("auditLogModal");
         });
@@ -19956,7 +19990,7 @@ ${cmaOwnOnly ? othersHtml : `
           }
           const toolbarEl0 = document.getElementById("officerToolbar");
           if (toolbarEl0) { toolbarEl0.classList.add("hidden"); toolbarEl0.innerHTML = ""; }
-          ["officerAuditWrap", "officerNominationsWrap", "officerIncomingWrap"].forEach((id) => {
+          ["officerNominationsWrap", "officerIncomingWrap"].forEach((id) => {
             const w = document.getElementById(id);
             if (w) { w.classList.add("hidden"); w.innerHTML = ""; }
           });
@@ -22112,7 +22146,7 @@ ${cmaOwnOnly ? othersHtml : `
               return;
             }
             if (e.target.closest("[data-officer-audit]")) {
-              if (canViewOfficerAudit()) { officerViewMode = "audit"; renderOfficers(); }
+              if (canViewOfficerAudit()) { officerViewMode = "audit"; if (window.__nafAuditEnsure200) window.__nafAuditEnsure200("officerAudit"); renderOfficers(); }
               return;
             }
             if (e.target.closest("[data-officer-nominations]")) {
@@ -23482,7 +23516,7 @@ ${cmaOwnOnly ? othersHtml : `
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // V2 platform module — Firestore + Firebase Auth adapter.
     // Replaces the RTDB whole-state sync of V1. The main script keeps its
@@ -23544,6 +23578,8 @@ ${cmaOwnOnly ? othersHtml : `
     // save must NEVER look successful or hang silently. The banner stays
     // until the failing path actually succeeds again (or the user reloads).
     const failedListeners = new Set();
+    let pubAggServerEmpty = false;
+    const archAggServerEmpty = new Set();
     let pushAlertActive = false;
     // Single sync-message source: every surface (this banner, the app
     // badge, the status bar, the save-health box) reads this state, so
@@ -23997,6 +24033,7 @@ ${cmaOwnOnly ? othersHtml : `
         if (!completeDelivered) {
           if (!baseComplete()) return; // hold partial assemblies back
           completeDelivered = true;
+          clearSyncAlert("listener", "__incomplete__");
           window.__nafCloudReady = true;
           flushCompletenessWaiters();
         }
@@ -24086,7 +24123,7 @@ ${cmaOwnOnly ? othersHtml : `
       if (!db || unsubs.has(name)) return;
       try {
         const un = onSnapshot(ref, (snap) => { readyOnce.add(name); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
-          (err) => { detach(name); showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
+          (err) => { detach(name); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
         unsubs.set(name, un);
       } catch (_) { showSyncAlert("listener", name); }
     }
@@ -24133,8 +24170,8 @@ ${cmaOwnOnly ? othersHtml : `
         // the raw fallback (denied under J2 -> false sync banner); only a
         // server-confirmed empty aggregate may. A later non-empty
         // aggregate clears any raw-fallback alert already raised.
-        if (s.size) clearSyncAlert("listener", "archTeamsRaw:" + weekId);
-        else if (!signedIn && !s.metadata.fromCache) attachRawArchiveTeams(weekId);
+        if (s.size) { archAggServerEmpty.delete(weekId); clearSyncAlert("listener", "archTeamsRaw:" + weekId); }
+        else if (!s.metadata.fromCache) { archAggServerEmpty.add(weekId); if (!signedIn) attachRawArchiveTeams(weekId); }
       }, () => { if (!signedIn) attachRawArchiveTeams(weekId); else readyOnce.add("archTeams:" + weekId); });
       attach("archOfficers:" + weekId, collection(db, "archive", weekId, "officers"), (s) => { slot.officers = mapFromSnap(s); });
       attach("archSched:" + weekId, collection(db, "archive", weekId, "meta_schedule"), (s) => {
@@ -24148,8 +24185,8 @@ ${cmaOwnOnly ? othersHtml : `
       attachSoft("pubTeamsPublic", colDocs("published_teams_public"), (s) => {
         store.pubTeamsPublic = mapFromSnap(s);
         readyOnce.add("pubTeams");
-        if (s.size) clearSyncAlert("listener", "pubTeamsRaw");
-        else if (!signedIn && !s.metadata.fromCache) attachRawPubTeams();
+        if (s.size) { pubAggServerEmpty = false; clearSyncAlert("listener", "pubTeamsRaw"); }
+        else if (!s.metadata.fromCache) { pubAggServerEmpty = true; if (!signedIn) attachRawPubTeams(); }
       }, () => { if (!signedIn) attachRawPubTeams(); else readyOnce.add("pubTeams"); });
       attach("pubOfficers", colDocs("published_officers"), (s) => { store.pubOfficers = mapFromSnap(s); });
       attach("archive", colDocs("archive"), (s) => {
@@ -24163,6 +24200,46 @@ ${cmaOwnOnly ? othersHtml : `
         });
       });
     }
+    // M26-B: records capped at 50 for every role at cold open; opening a
+    // log panel (or the weekly summary) raises to 200, which restores the
+    // exact pre-cap behaviour (assembly already slices officerAudit to
+    // 200 and audit to 100, so a higher fetch would be invisible waste).
+    // "المزيد" is disabled at the 200 cap. ts is an ISO string on every
+    // audit/officerAudit doc, so orderBy("ts") excludes nothing.
+    let __officerAuditLimit = 50, __auditLimit = 50;
+    function __auditUi(kind, shown, cap) {
+      const btn = document.getElementById(kind === "officerAudit" ? "officerAuditMoreBtn" : "auditMoreBtn");
+      const note = document.getElementById(kind === "officerAudit" ? "officerAuditPartial" : "auditPartial");
+      if (btn) btn.disabled = cap >= 200;
+      if (note) note.textContent = shown >= cap ? "عرض جزئي — الأحدث " + cap + " فقط" : "";
+    }
+    function attachOfficerAudit() {
+      attach("officerAudit", query(colDocs("officerAudit"), orderBy("ts", "desc"), limit(__officerAuditLimit)), (s) => {
+        const list = [];
+        s.forEach((d) => list.push(d.data()));
+        list.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
+        store.officerAudit = list;
+        __auditUi("officerAudit", list.length, __officerAuditLimit);
+      });
+    }
+    function attachAudit() {
+      attach("audit", query(colDocs("audit"), orderBy("ts", "desc"), limit(__auditLimit)), (s) => {
+        const list = [];
+        s.forEach((d) => list.push(d.data()));
+        list.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
+        store.audit = list;
+        __auditUi("audit", list.length, __auditLimit);
+      });
+    }
+    window.__nafAuditEnsure200 = (kind) => {
+      if (kind === "officerAudit" && __officerAuditLimit < 200) { __officerAuditLimit = 200; detach("officerAudit"); attachOfficerAudit(); }
+      if (kind === "audit" && __auditLimit < 200) { __auditLimit = 200; detach("audit"); attachAudit(); }
+    };
+    window.__nafAuditMore = window.__nafAuditEnsure200;
+    document.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "officerAuditMoreBtn") window.__nafAuditEnsure200("officerAudit");
+      if (e.target && e.target.id === "auditMoreBtn") window.__nafAuditEnsure200("audit");
+    });
     function attachSignedIn() {
       // J1: signed-in roles read the raw published/archive team docs
       // (unchanged visibility); the viewer aggregate stays attached for
@@ -24192,22 +24269,8 @@ ${cmaOwnOnly ? othersHtml : `
           });
         });
       });
-      if (authRole === "COL1" || authRole === "COL2" || DIVISIONS.some((d) => authRole.indexOf(d) === 0)) {
-        attach("officerAudit", colDocs("officerAudit"), (s) => {
-          const list = [];
-          s.forEach((d) => list.push(d.data()));
-          list.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
-          store.officerAudit = list;
-        });
-      }
-      if (authRole === "COL1") {
-        attach("audit", colDocs("audit"), (s) => {
-          const list = [];
-          s.forEach((d) => list.push(d.data()));
-          list.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
-          store.audit = list;
-        });
-      }
+      if (authRole === "COL1" || authRole === "COL2" || DIVISIONS.some((d) => authRole.indexOf(d) === 0)) attachOfficerAudit();
+      if (authRole === "COL1") attachAudit();
     }
     function detachSignedIn() {
       ["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams", "officerAudit", "audit"].forEach(detach);
@@ -24223,8 +24286,8 @@ ${cmaOwnOnly ? othersHtml : `
       Array.from(readyOnce).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) readyOnce.delete(k); });
       store.archive.forEach((slot) => { slot.teams = new Map(); });
       // If no aggregate exists yet, re-arm the raw fallback for the viewer.
-      if (!store.pubTeamsPublic.size) attachRawPubTeams();
-      store.archive.forEach((slot, weekId) => { if (!slot.teamsPublic.size) attachRawArchiveTeams(weekId); });
+      if (!store.pubTeamsPublic.size && pubAggServerEmpty) attachRawPubTeams();
+      store.archive.forEach((slot, weekId) => { if (!slot.teamsPublic.size && archAggServerEmpty.has(weekId)) attachRawArchiveTeams(weekId); });
       store.officers = new Map();
       store.config = null; store.scheduleDoc = null;
       store.supervisors = new Map(); store.teams = new Map();
@@ -25345,13 +25408,23 @@ ${cmaOwnOnly ? othersHtml : `
   }
   inboxFab.addEventListener("click", () => { openBack(inboxBack); renderInbox(); });
   refreshBadge();
-  /* role appears in sessionStorage only after login — poll fast (class
-     toggle only for non-COL; fetch only for COL) + refresh on tap */
-  setInterval(refreshBadge, 4000);
+  /* M26-A: class toggle stays fast (4s, no fetch for non-COL, so the
+     complaint FAB appears right after login); the COL fetch is throttled
+     to 60s and paused while the tab is hidden, refreshed on return.
+     Tap refresh: 30s for COL1/COL2, 3s for everyone else. */
+  let lastBadgeFetch = Date.now();
+  setInterval(() => {
+    if (document.hidden) return;
+    if (!isCOL()) { refreshBadge(); return; }
+    if (Date.now() - lastBadgeFetch >= 60000) { lastBadgeFetch = Date.now(); refreshBadge(); }
+  }, 4000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { lastBadgeFetch = Date.now(); refreshBadge(); }
+  });
   let lastTapRefresh = 0;
   document.addEventListener("click", () => {
     const now = Date.now();
-    if (now - lastTapRefresh > 3000) { lastTapRefresh = now; refreshBadge(); }
+    if (now - lastTapRefresh > (isCOL() ? 30000 : 3000)) { lastTapRefresh = now; lastBadgeFetch = now; refreshBadge(); }
   }, { passive: true });
   window.__nafComplaints = { refreshBadge, renderInbox };
 })();
