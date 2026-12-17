@@ -8237,6 +8237,122 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
   window.__NAF_BUILD__="audit92-stage1-prod-flagoff";
 })();
 </script>
+<style id="audit92-stages2-6-css">
+/* Audit92 stage 6, scoped safe subset of the tested overlay CSS.
+   Excluded on purpose: sticky table thead (owner decision: header
+   static, iOS scroll), global body font/background, global 44px on
+   every button (would break compact table cells). */
+:root{--naf-z-nav:60;--naf-z-complaint:70;--naf-z-toast:80;--naf-z-modal:90}
+.btn,.drawer-item{min-height:44px}
+@media (pointer:coarse){
+  input,select,textarea{font-size:16px}
+  .table-wrap input,.table-wrap select,.summary-table-wrap input,.summary-table-wrap select{font-size:inherit}
+}
+:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script id="naf-audit92-stages2-6">
+/* Audit92 stages 2-6 client overlay, merged into production client.
+   Pure helpers + guards. Wired below: csvSafe in escapeCsvCell,
+   rankDateLabel for the 2001 placeholder, badgeShouldPoll policy
+   (complaints fetch COL1-only). Deliberately NOT wired:
+   clearSensitiveLocal (broad key sweep could delete an unsaved
+   draft) and setDirty (existing isDirty/beforeunload owns it). */
+(function (g) {
+  'use strict';
+  var diag = [];
+  function reportError(ctx, err) {
+    diag.push({ t: Date.now(), ctx: String(ctx || ''), msg: String(err && err.message || err || '') });
+    if (diag.length > 200) diag.shift();
+    return false;
+  }
+  function ignore(reason) { return reason; } // 33: documented safe catch
+  if (g.addEventListener) {
+    g.addEventListener('error', function (e) { reportError('window.onerror', e.message); });
+    g.addEventListener('unhandledrejection', function (e) { reportError('unhandledrejection', e.reason); });
+  }
+  // 0.7/10/49/50/52/57: success only on server-confirmed, zero rejects
+  function commitWrite(ops, commitFn) {
+    var acked = [], rejected = [];
+    var chain = Promise.resolve();
+    (ops || []).forEach(function (op) {
+      chain = chain.then(function () {
+        return commitFn(op).then(function () { acked.push(op.id); },
+          function (e) { rejected.push({ id: op.id, reason: String(e && e.message || e) }); });
+      });
+    });
+    return chain.then(function () {
+      return { ok: rejected.length === 0, acked: acked, rejected: rejected, pending: [] };
+    });
+  }
+  function canPerform(role, op) { // 9/35 client pre-check (rules are truth)
+    if (!role || !op) return false;
+    if (op.kind === 'transfer') return role === 'COL1' || role === 'COL2';
+    if (op.team && op.roleTeam && op.team !== op.roleTeam &&
+        role !== 'COL1' && role !== 'COL2') return false;
+    return true;
+  }
+  var dirty = false;
+  function setDirty(v) { dirty = !!v; }
+  if (g.addEventListener) g.addEventListener('beforeunload', function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; } // 50
+  });
+  // 39/84: logout clears sensitive local keys (caller also signOut+IDB)
+  function clearSensitiveLocal(storage) {
+    var n = 0;
+    try {
+      Object.keys(storage).forEach(function (k) {
+        if (/naf|glendale|session|role|officer|supervisor/i.test(k)) { storage.removeItem(k); n++; }
+      });
+    } catch (e) { reportError('clearSensitiveLocal', e); }
+    return n;
+  }
+  // 83: CSV/Excel formula injection
+  function csvSafe(v) {
+    var s = String(v == null ? '' : v);
+    return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  }
+  // 81: empty numeric stays empty, counters stay integers
+  function parseCount(v) {
+    if (v === '' || v == null) return null;
+    var n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.round(n)) : null;
+  }
+  // 36: suppress reverse-inferable aggregate of <5 contributors
+  function publicAggSafe(includedCount) { return Number(includedCount) >= 5; }
+  // 24/57: reset idempotency key
+  function resetOpId(weekId) { return 'reset_' + String(weekId); }
+  // 22/79: completeness without id bias
+  function completeness(o) {
+    o = o || {};
+    return (o.officers || 0) + (o.cells || 0) + (o.supervisors || 0);
+  }
+  function archiveReplaceAllowed(cur, next, confirmed) {
+    return !!confirmed || completeness(next) >= completeness(cur);
+  }
+  // 25: prune by explicit millis, never newest N
+  function pruneCandidates(backups, keepNewest) {
+    var sorted = (backups || []).slice().sort(function (a, b) {
+      return (b.createdAtMillis || 0) - (a.createdAtMillis || 0);
+    });
+    return sorted.slice(Math.max(0, keepNewest || 0));
+  }
+  // 90: placeholder rank date is unknown, not a fact
+  function rankDateLabel(d) { return (!d || d === '01-01-2001') ? 'غير معروف' : d; }
+  // 42: rev conflict detection
+  function revConflict(baseRev, serverRev) { return baseRev !== serverRev; }
+  // 37: badge poll policy
+  function badgeShouldPoll(hidden, role) { return !hidden && role === 'COL1'; }
+  g.__audit92 = { reportError: reportError, ignore: ignore, commitWrite: commitWrite,
+    canPerform: canPerform, setDirty: setDirty, clearSensitiveLocal: clearSensitiveLocal,
+    csvSafe: csvSafe, parseCount: parseCount, publicAggSafe: publicAggSafe,
+    resetOpId: resetOpId, completeness: completeness,
+    archiveReplaceAllowed: archiveReplaceAllowed, pruneCandidates: pruneCandidates,
+    rankDateLabel: rankDateLabel, revConflict: revConflict,
+    badgeShouldPoll: badgeShouldPoll, diag: diag };
+})(typeof window !== 'undefined' ? window : globalThis);
+window.__NAF_BUILD__="audit92-stages2-6-client";
+</script>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -11047,7 +11163,10 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
       }
 
       function escapeCsvCell(val) {
-        const s = String(val ?? "").replace(/"/g, '""');
+        // Audit92-83: neutralise spreadsheet formula injection before quoting.
+        const raw = String(val ?? "");
+        const safe = (window.__audit92 && window.__audit92.csvSafe) ? window.__audit92.csvSafe(raw) : raw;
+        const s = safe.replace(/"/g, '""');
         return `"${s}"`;
       }
 
@@ -18897,7 +19016,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
                     style="width:104px;min-width:96px;max-width:116px;padding:4px 6px;min-height:30px;font-size:0.76rem;font-weight:800;"
                   />
                 ` : escapeHtml(row.name)}
-                ${(() => { const _rd = /^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? row.rankDate : "2001-01-01"; const _disp = _rd.slice(8,10) + "-" + _rd.slice(5,7) + "-" + _rd.slice(0,4); const _ad = /^\d{4}-\d{2}-\d{2}$/.test(row.addedAt || "") ? row.addedAt.slice(8,10) + "-" + row.addedAt.slice(5,7) + "-" + row.addedAt.slice(0,4) : ""; return (editable
+                ${(() => { const _rd = /^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? row.rankDate : "2001-01-01"; const _disp = (_rd === "2001-01-01" && window.__audit92) ? window.__audit92.rankDateLabel("01-01-2001") : (_rd.slice(8,10) + "-" + _rd.slice(5,7) + "-" + _rd.slice(0,4)); const _ad = /^\d{4}-\d{2}-\d{2}$/.test(row.addedAt || "") ? row.addedAt.slice(8,10) + "-" + row.addedAt.slice(5,7) + "-" + row.addedAt.slice(0,4) : ""; return (editable
                   ? `<button type="button" class="sup-rankdate" data-rankdate-btn="${row.origIdx}" title="اضغط لتعديل تاريخ الرتبة" aria-label="تاريخ الرتبة ${escapeAttr(_disp)} — اضغط للتعديل">${escapeHtml(_disp)}</button><input type="date" class="sup-rankdate-input" data-rankdate-idx="${row.origIdx}" data-sup-id="${escapeAttr(row.id)}" value="${escapeAttr(_rd)}" title="تاريخ الرتبة" aria-label="تاريخ الرتبة" tabindex="-1" aria-hidden="true" />`
                   : `<div class="sup-rankdate sup-rankdate-ro">${escapeHtml(_disp)}</div>`)
                   ; })()}
@@ -26035,6 +26154,9 @@ ${cmaOwnOnly ? othersHtml : `
     fab.classList.toggle("hide", col);
     if (col) closeBack(back);
     if (!col) return;
+    // Audit92-37: complaints are COL1-only server-side; COL2 polling
+    // only produced denied requests. UI visibility above is unchanged.
+    if (window.__audit92 && !window.__audit92.badgeShouldPoll(document.hidden, role())) return;
     try {
       const rows = await fetchComplaints();
       const unread = rows.filter((r) => r.status === "new").length;
