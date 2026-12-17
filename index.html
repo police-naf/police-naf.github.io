@@ -8322,6 +8322,20 @@ html.naf-ios body .s89-scroll table thead tr th:first-child{
     height:auto !important;max-height:none !important;overflow:visible !important}
   html body .table-wrap table thead tr th,html body .summary-table-wrap table thead tr th{
     position:static !important}}
+/* Shell gaps (owner video 2026-12-17): sticky header is in-flow, so
+   body needs no top spacer; bottom clearance lives once on the
+   container (nav height + 16), not stacked body+container+view. */
+html body{padding-top:0 !important}
+@media(max-width:820px){
+  html body{padding-bottom:0 !important}
+  html body .container{padding-top:10px !important;
+    padding-bottom:calc(var(--naf-bottombar-h,68px) + 16px) !important}
+  html body #viewTeams{padding-bottom:12px !important}
+}
+@media(min-width:821px){
+  html body{padding-bottom:24px !important}
+  html body .container{padding-bottom:28px !important}
+}
 </style>
 <script id="naf-audit92-stages2-6">
 /* Audit92 stages 2-6 client overlay, merged into production client.
@@ -28068,8 +28082,10 @@ window.__stage80FixedBarComplaints=true;
       /* spacer never shrinks while scrolling (bar shrink would jump
          the page); reset only on resize via __s80PadW */
       if(window.__s80PadW!==innerWidth){window.__s80PadW=innerWidth;window.__s80Pad=0;}
-      window.__s80Pad=Math.max(window.__s80Pad||0,h+20);
-      var pad=window.__s80Pad+'px';
+      /* header is sticky in-flow (item47), not fixed: no spacer,
+         else a header-height blank gap sits above it (owner video) */
+      window.__s80Pad=0;
+      var pad='0px';
       if(document.body.style.paddingTop!==pad)
         document.body.style.setProperty('padding-top',pad,'important');
       /* thead sticky offset measured live: day-row top ==
