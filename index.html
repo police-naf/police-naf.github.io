@@ -8697,7 +8697,7 @@ window.__NAF_BUILD__="audit92-stages2-6-client";
               <option value="EXCELLENT_ONLY">الممتازون (90% فأعلى)</option>
             </select>
             <select id="sortSelect" class="select">
-              <option value="ORDER">ترتيب الجدول الأصلي</option>
+              <option value="ORDER">تجميع حسب الفرقة والرتبة</option>
               <option value="SCORE_DESC">الأعلى تقييماً أولاً</option>
               <option value="SCORE_ASC">الأقل تقييماً أولاً</option>
               <option value="ABSENCE_DESC">الأكثر غياباً أولاً</option>
@@ -9416,6 +9416,30 @@ window.__NAF_BUILD__="audit92-stages2-6-client";
       const EXCLUDED_EVAL_TEAMS = new Set(["CMA", "الاعتقالات", "اختبارات الشارة", "الفعاليات"]);
 
       const EVALUATED_TEAMS = ALL_TEAMS_IN_SHEET.filter((t) => !EXCLUDED_EVAL_TEAMS.has(t));
+
+      // Display grouping for the supervision table: team (sheet order),
+      // then rank (قائد, then نائب, then مسؤول, then no rank), then the
+      // existing order. A newly added supervisor is appended with the
+      // largest id, so without this he stays at the very bottom of the
+      // table instead of rising into his team under its leader. Pure
+      // display order — stored data and values are never reordered.
+      const SUP_RANK_ORDER = { "قائد": 0, "نائب": 1, "مسؤول": 2 };
+      function compareSupervisorsGrouped(a, b) {
+        const ta = ALL_TEAMS_IN_SHEET.indexOf(a.team);
+        const tb = ALL_TEAMS_IN_SHEET.indexOf(b.team);
+        const ga = ta === -1 ? ALL_TEAMS_IN_SHEET.length : ta;
+        const gb = tb === -1 ? ALL_TEAMS_IN_SHEET.length : tb;
+        if (ga !== gb) return ga - gb;
+        if (ta === -1 && tb === -1 && a.team !== b.team) {
+          return String(a.team || "").localeCompare(String(b.team || ""), "ar");
+        }
+        const ra = SUP_RANK_ORDER[a.rank] ?? 3;
+        const rb = SUP_RANK_ORDER[b.rank] ?? 3;
+        if (ra !== rb) return ra - rb;
+        const oa = Number(a.origIdx ?? a.id) || 0;
+        const ob = Number(b.origIdx ?? b.id) || 0;
+        return oa - ob;
+      }
 
       // v6.18.0: team icons are designed SVG glyphs in colored chips —
       // no emoji anywhere in the site.
@@ -18943,7 +18967,7 @@ window.__NAF_BUILD__="audit92-stages2-6-client";
         } else if (sortVal === "DELTA_DESC") {
           rows.sort((a, b) => b.pctDelta - a.pctDelta || a.origIdx - b.origIdx);
         } else {
-          rows.sort((a, b) => a.origIdx - b.origIdx);
+          rows.sort(compareSupervisorsGrouped);
         }
 
         if (!rows.length) {
@@ -21338,7 +21362,7 @@ ${cmaOwnOnly ? othersHtml : `
         const rows = [];
         teamOrder.forEach((team, ti) => {
           if (ti > 0) rows.push({ section: "فرقة " + team });
-          byTeam.get(team).forEach((s) => {
+          byTeam.get(team).slice().sort(compareSupervisorsGrouped).forEach((s) => {
             const m = calcSupervisorMetrics(s);
             const cells = [];
             cells.push({ v: s.rank || "—", fill: EXPORT_COLORS.roleFills[s.rank] || null, bold: true });
@@ -28411,7 +28435,17 @@ function bestEntry(week){
   return best;
 }
 function supTable(entry){
-  var sups=(entry.supervisors||[]).slice().sort(function(a,b){return (Number(a.id)||0)-(Number(b.id)||0);});
+  var TEAMS=["CMA","[FBI]","[SOF]","[SWAT]","[FTO]","[PPU]","اختبارات الشارة","الاعتقالات","الفعاليات","الاعلام"];
+  var RANKS={"قائد":0,"نائب":1,"مسؤول":2};
+  var sups=(entry.supervisors||[]).slice().sort(function(a,b){
+    var ta=TEAMS.indexOf(a.team),tb=TEAMS.indexOf(b.team);
+    var ga=ta===-1?TEAMS.length:ta,gb=tb===-1?TEAMS.length:tb;
+    if(ga!==gb)return ga-gb;
+    if(ta===-1&&tb===-1&&a.team!==b.team)return String(a.team||"").localeCompare(String(b.team||""),"ar");
+    var ra=RANKS[a.rank]==null?3:RANKS[a.rank],rb=RANKS[b.rank]==null?3:RANKS[b.rank];
+    if(ra!==rb)return ra-rb;
+    return (Number(a.id)||0)-(Number(b.id)||0);
+  });
   if(!sups.length)return '<div class="s89-empty">لا يوجد جدول إشراف محفوظ لهذا الأسبوع.</div>';
   var head="<tr><th>المشرف</th><th>الفرقة</th>"+DAYS.map(function(d){return "<th>"+d[1]+" م1</th><th>"+d[1]+" م2</th>";}).join("")
     +"<th>تقارير</th><th>مهام</th><th>أسبوعي</th></tr>";
