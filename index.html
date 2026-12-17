@@ -8195,17 +8195,15 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
     return {action:"claim",opId:resetOpId(weekId),
       weekId:Number(weekId),nextWeek:Number(nextWeek)||null};
   }
-  // Feature flag: atomicReset is OFF by default everywhere. This staging
-  // candidate turns it on ONLY on a trial/staging location (hostname or
-  // path containing "trial"/"staging" — the trial site is path-hosted)
-  // or with an explicit ?atomicReset=1; ?atomicReset=0 forces it off
-  // even there. Production host/path matches neither, so a copy of this
-  // file served as production keeps the flag off.
+  // Feature flag: atomicReset is ON by default everywhere, production
+  // included, now that rules H allow COL1 create-only ops/reset_*.
+  // ?atomicReset=0 is the emergency kill switch (legacy path, no claim);
+  // ?atomicReset=1 forces it on. Hostname/path no longer gate the flag.
   function atomicResetEnabled(hostname,pathname,search){
     var q=String(search||"");
     if(/[?&]atomicReset=0(?:&|$)/.test(q))return false;
     if(/[?&]atomicReset=1(?:&|$)/.test(q))return true;
-    return /(trial|staging)/i.test(String(hostname||"")+" "+String(pathname||""));
+    return true;
   }
   window.__nafFlags={atomicReset:false};
   try{
