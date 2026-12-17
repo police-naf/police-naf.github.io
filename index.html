@@ -24126,7 +24126,7 @@ ${cmaOwnOnly ? othersHtml : `
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, orderBy, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, where, orderBy, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // V2 platform module — Firestore + Firebase Auth adapter.
     // Replaces the RTDB whole-state sync of V1. The main script keeps its
@@ -24304,6 +24304,15 @@ ${cmaOwnOnly ? othersHtml : `
     };
     let signedIn = false;
     let authRole = "";
+    // G-rules scope: raw team docs are COL1-only; COL2 reads col2 evals,
+    // CMA reads cma1/cma2 evals, leaders read no evals and only their
+    // division's officers/tombstones/officerAudit. Binding a denied
+    // listener only raises a false sync banner, so queries are narrowed
+    // per role instead of relaxing any rule.
+    const ALL_TEAMS = ["FBI", "SOF", "SWAT", "FTO", "PPU", "MEDIA"];
+    const roleDiv = () => DIVISIONS.find((d) => authRole.indexOf(d) === 0) || "";
+    const evalDocsForRole = () => authRole === "COL2" ? ["col2"]
+      : (authRole === "CMA1" || authRole === "CMA2") ? ["cma1", "cma2"] : [];
 
     function sortedSupervisors(map) {
       return Array.from(map.values()).map((s) => ({ ...s })).sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
@@ -24387,11 +24396,13 @@ ${cmaOwnOnly ? othersHtml : `
     }
     function liveTeamEvaluations() {
       const te = {};
-      store.teams.forEach((t, bare) => {
+      ALL_TEAMS.forEach((bare) => {
+        const t = store.teams.get(bare) || { generalNote: "", evals: {} };
+        const agg = store.pubTeamsPublic.get(bare);
         te[bracketTeam(bare)] = {
           col: t.evals.col || {}, col2: t.evals.col2 || {},
           advisors: { CMA1: t.evals.cma1 || {}, CMA2: t.evals.cma2 || {} },
-          generalNote: t.generalNote || ""
+          generalNote: t.generalNote || (agg && agg.generalNote) || ""
         };
       });
       return te;
@@ -24411,6 +24422,15 @@ ${cmaOwnOnly ? othersHtml : `
     function aggFinal(e) { return Math.round((aggNum(e && e.discipline) + aggNum(e && e.interaction) + aggNum(e && e.tasks)) / 3); }
     function publicAggOf(tData) {
       const t = tData || {};
+      // Aggregate-shaped input (non-COL1 roles never read raw): preserve
+      // the stored aggregate instead of recomputing zeros from empty
+      // evaluator boxes.
+      if (t.__publicAgg) return {
+        overallScore: aggNum(t.__publicAgg.overallScore), discipline: aggNum(t.__publicAgg.discipline),
+        interaction: aggNum(t.__publicAgg.interaction), tasks: aggNum(t.__publicAgg.tasks),
+        includedCount: Number(t.__publicAgg.includedCount) || 0,
+        evaluated: t.__publicAgg.evaluated === true, generalNote: t.generalNote || ""
+      };
       const entries = [t.col || {}];
       if (t.col2 && t.col2.included === true) entries.push(t.col2);
       ["CMA1", "CMA2"].forEach((k) => {
@@ -24451,7 +24471,7 @@ ${cmaOwnOnly ? othersHtml : `
       // diff base, archive detail, exports). The signed-out viewer reads
       // the aggregate; raw is only a pre-migration fallback while no
       // aggregate document exists yet.
-      if (!signedIn && store.pubTeamsPublic.size) {
+      if (authRole !== "COL1" && store.pubTeamsPublic.size) {
         store.pubTeamsPublic.forEach((obj, bare) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
         return te;
       }
@@ -24491,16 +24511,16 @@ ${cmaOwnOnly ? othersHtml : `
         entry.supervisors = sortedSupervisors(a.supervisors);
         entry.officers = groupArchiveOfficers(a.officers);
         const te = {};
-        if (!signedIn && a.teamsPublic && a.teamsPublic.size) {
+        if (authRole !== "COL1" && a.teamsPublic && a.teamsPublic.size) {
           a.teamsPublic.forEach((obj, bare) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
         } else {
           a.teams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
         }
         entry.teamEvaluations = te;
-        entry.schedule = (a.schedDoc && Array.isArray(a.schedDoc.schedule)) ? a.schedDoc.schedule : [];
-        if (a.schedDoc && a.schedDoc.officerMeetingDays && Object.keys(a.schedDoc.officerMeetingDays).length) {
-          entry.officerMeetingDays = a.schedDoc.officerMeetingDays;
-        }
+        entry.schedule = (a.schedDoc && Array.isArray(a.schedDoc.schedule)) ? a.schedDoc.schedule
+          : (a.meta && Array.isArray(a.meta.schedule)) ? a.meta.schedule : [];
+        const _omd = (a.schedDoc && a.schedDoc.officerMeetingDays) || (a.meta && a.meta.officerMeetingDays);
+        if (_omd && Object.keys(_omd).length) entry.officerMeetingDays = _omd;
         return entry;
       }));
       const frozen = (cfg.frozenState && cfg.frozenState.by) ? cfg.frozenState
@@ -24558,13 +24578,20 @@ ${cmaOwnOnly ? othersHtml : `
       const pub = ["pubMeta", "pubSupervisors", "pubTeams", "pubOfficers", "archive"];
       for (const n of pub) if (!readyOnce.has(n)) return false;
       if (!signedIn) return true;
-      const priv = ["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams"];
+      const priv = ["officers", "config", "scheduleDoc", "supervisors", "teams"];
+      if (authRole !== "CMA1" && authRole !== "CMA2") priv.push("tombstones");
       for (const n of priv) if (!readyOnce.has(n)) return false;
-      // J1: a signed-in diff base must be built from the RAW published /
-      // archive team docs, never from the viewer aggregate.
-      if (!readyOnce.has("pubTeamsRaw")) return false;
-      for (const weekId of store.archive.keys()) if (!readyOnce.has("archTeamsRaw:" + weekId)) return false;
-      for (const bare of store.teams.keys()) if (!readyOnce.has("evals:" + bare)) return false;
+      // G: only COL1 may read raw published/archive team docs; other
+      // roles complete from the public aggregate (diff guards below
+      // never write raw/aggregate team docs from that shape).
+      if (authRole === "COL1") {
+        if (!readyOnce.has("pubTeamsRaw")) return false;
+        for (const weekId of store.archive.keys()) if (!readyOnce.has("archTeamsRaw:" + weekId)) return false;
+        for (const bare of store.teams.keys()) if (!readyOnce.has("evals:" + bare)) return false;
+      } else {
+        for (const bare of ALL_TEAMS) for (const ev of evalDocsForRole())
+          if (!readyOnce.has("evals:" + bare + ":" + ev)) return false;
+      }
       for (const weekId of store.archive.keys()) {
         if (!readyOnce.has("archSup:" + weekId) || !readyOnce.has("archTeams:" + weekId) || !readyOnce.has("archSched:" + weekId)) return false;
       }
@@ -24686,7 +24713,7 @@ ${cmaOwnOnly ? othersHtml : `
     function maybeBackfillPublicAgg() {
       try {
         if (!signedIn) return;
-        if (authRole !== "COL1" && authRole !== "COL2") return;
+        if (authRole !== "COL1") return;
         if (!aggBackfillTried.pub && readyOnce.has("pubTeamsRaw") && readyOnce.has("pubTeamsPublic")) {
           aggBackfillTried.pub = true;
           if (store.pubTeams.size) {
@@ -24787,10 +24814,12 @@ ${cmaOwnOnly ? othersHtml : `
         else if (!s.metadata.fromCache) { archAggServerEmpty.add(weekId); if (!signedIn) attachRawArchiveTeams(weekId); }
       }, () => { if (!signedIn) attachRawArchiveTeams(weekId); else readyOnce.add("archTeams:" + weekId); });
       attach("archOfficers:" + weekId, collection(db, "archive", weekId, "officers"), (s) => { slot.officers = mapFromSnap(s); });
-      attach("archSched:" + weekId, collection(db, "archive", weekId, "meta_schedule"), (s) => {
+      // G has no meta_schedule rule (denied for every role): soft-attach
+      // so it can never raise the banner; schedule rides in archive meta.
+      attachSoft("archSched:" + weekId, collection(db, "archive", weekId, "meta_schedule"), (s) => {
         slot.schedDoc = null;
         s.forEach((d) => { if (d.id === "schedule") slot.schedDoc = d.data(); });
-      });
+      }, () => { slot.schedDoc = null; });
     }
     function attachPublic() {
       attach("pubMeta", doc(db, "published_meta", "current"), (s) => { store.pubMeta = s.exists() ? s.data() : null; });
@@ -24804,7 +24833,7 @@ ${cmaOwnOnly ? othersHtml : `
       attach("pubOfficers", colDocs("published_officers"), (s) => { store.pubOfficers = mapFromSnap(s); });
       attach("archive", colDocs("archive"), (s) => {
         const seen = new Set();
-        s.forEach((d) => { seen.add(d.id); archiveSlot(d.id).meta = d.data(); attachArchiveSubs(d.id); if (signedIn) attachRawArchiveTeams(d.id); });
+        s.forEach((d) => { seen.add(d.id); archiveSlot(d.id).meta = d.data(); attachArchiveSubs(d.id); if (authRole === "COL1") attachRawArchiveTeams(d.id); });
         Array.from(store.archive.keys()).forEach((weekId) => {
           if (!seen.has(weekId)) {
             store.archive.delete(weekId);
@@ -24827,12 +24856,17 @@ ${cmaOwnOnly ? othersHtml : `
       if (note) note.textContent = shown >= cap ? "عرض جزئي — الأحدث " + cap + " فقط" : "";
     }
     function attachOfficerAudit() {
-      attach("officerAudit", query(colDocs("officerAudit"), orderBy("ts", "desc"), limit(__officerAuditLimit)), (s) => {
+      const div = roleDiv();
+      // Leader: own division only (where, no orderBy -> no composite
+      // index needed; sorted/capped client-side). COL: capped query.
+      const ref = div ? query(colDocs("officerAudit"), where("division", "==", div))
+        : query(colDocs("officerAudit"), orderBy("ts", "desc"), limit(__officerAuditLimit));
+      attach("officerAudit", ref, (s) => {
         const list = [];
         s.forEach((d) => list.push(d.data()));
         list.sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
-        store.officerAudit = list;
-        __auditUi("officerAudit", list.length, __officerAuditLimit);
+        store.officerAudit = div ? list.slice(0, __officerAuditLimit) : list;
+        __auditUi("officerAudit", store.officerAudit.length, __officerAuditLimit);
       });
     }
     function attachAudit() {
@@ -24883,36 +24917,53 @@ ${cmaOwnOnly ? othersHtml : `
       } catch (_) {}
     }
     function attachSignedIn() {
-      // J1: signed-in roles read the raw published/archive team docs
-      // (unchanged visibility); the viewer aggregate stays attached for
-      // the sign-out transition and the COL backfill check.
-      attachRawPubTeams();
-      Array.from(store.archive.keys()).forEach((weekId) => attachRawArchiveTeams(weekId));
-      attach("officers", colDocs("officers"), (s) => { store.officers = mapFromSnap(s); });
+      const div = roleDiv();
+      if (authRole === "COL1") {
+        attachRawPubTeams();
+        Array.from(store.archive.keys()).forEach((weekId) => attachRawArchiveTeams(weekId));
+      }
+      attach("officers", div ? query(colDocs("officers"), where("division", "==", div)) : colDocs("officers"),
+        (s) => { store.officers = mapFromSnap(s); });
       attach("config", doc(db, "meta", "config"), (s) => { store.config = s.exists() ? s.data() : {}; });
       attach("scheduleDoc", doc(db, "meta", "schedule"), (s) => { store.scheduleDoc = s.exists() ? s.data() : {}; });
       attach("supervisors", colDocs("supervisors"), (s) => { store.supervisors = mapFromSnap(s); });
-      attach("tombstones", colDocs("tombstones"), (s) => {
-        const set = new Set();
-        s.forEach((d) => { const v = d.data() || {}; if (v.division && v.nameKey) set.add(v.division + "|" + v.nameKey); });
-        store.tombstones = set;
-        maybeWarnTombstoneCount(set.size); // AUDIT92-26
-      });
-      attach("teams", colDocs("teams"), (s) => {
-        s.forEach((d) => {
-          const bare = d.id;
-          if (!store.teams.has(bare)) store.teams.set(bare, { generalNote: "", evals: {} });
-          store.teams.get(bare).generalNote = (d.data() || {}).generalNote || "";
-          attach("evals:" + bare, collection(db, "teams", bare, "evals"), (es) => {
-            const slot = store.teams.get(bare);
-            if (!slot) return;
-            const ev = {};
-            es.forEach((ed) => { ev[ed.id] = ed.data(); });
-            slot.evals = ev;
+      if (authRole !== "CMA1" && authRole !== "CMA2") {
+        attach("tombstones", div ? query(colDocs("tombstones"), where("division", "==", div)) : colDocs("tombstones"), (s) => {
+          const set = new Set();
+          s.forEach((d) => { const v = d.data() || {}; if (v.division && v.nameKey) set.add(v.division + "|" + v.nameKey); });
+          store.tombstones = set;
+          maybeWarnTombstoneCount(set.size); // AUDIT92-26
+        });
+      }
+      if (authRole === "COL1") {
+        attach("teams", colDocs("teams"), (s) => {
+          s.forEach((d) => {
+            const bare = d.id;
+            if (!store.teams.has(bare)) store.teams.set(bare, { generalNote: "", evals: {} });
+            store.teams.get(bare).generalNote = (d.data() || {}).generalNote || "";
+            attach("evals:" + bare, collection(db, "teams", bare, "evals"), (es) => {
+              const slot = store.teams.get(bare);
+              if (!slot) return;
+              const ev = {};
+              es.forEach((ed) => { ev[ed.id] = ed.data(); });
+              slot.evals = ev;
+            });
           });
         });
-      });
-      if (authRole === "COL1" || authRole === "COL2" || DIVISIONS.some((d) => authRole.indexOf(d) === 0)) attachOfficerAudit();
+      } else {
+        // COL2/CMA: only the eval docs G allows them; leaders: none.
+        ALL_TEAMS.forEach((bare) => {
+          if (!store.teams.has(bare)) store.teams.set(bare, { generalNote: "", evals: {} });
+          evalDocsForRole().forEach((ev) => {
+            attach("evals:" + bare + ":" + ev, doc(db, "teams", bare, "evals", ev), (es) => {
+              const slot = store.teams.get(bare);
+              if (slot) slot.evals[ev] = es.exists() ? es.data() : {};
+            });
+          });
+        });
+        readyOnce.add("teams");
+      }
+      if (authRole === "COL1" || authRole === "COL2" || div) attachOfficerAudit();
       if (authRole === "COL1") attachAudit();
     }
     function detachSignedIn() {
@@ -24948,7 +24999,7 @@ ${cmaOwnOnly ? othersHtml : `
         () => getDocs(colDocs("published_supervisors")).then((s) => { store.pubSupervisors = mapFromSnap(s); }),
         () => getDocs(colDocs("published_teams_public")).then((s) => { store.pubTeamsPublic = mapFromSnap(s); })
           .catch(() => { store.pubTeamsPublic = new Map(); })
-          .then(() => (signedIn || !store.pubTeamsPublic.size)
+          .then(() => (authRole === "COL1" || (!signedIn && !store.pubTeamsPublic.size))
             ? getDocs(colDocs("published_teams")).then((s) => { store.pubTeams = mapFromSnap(s); })
             : null),
         () => getDocs(colDocs("published_officers")).then((s) => { store.pubOfficers = mapFromSnap(s); }),
@@ -24958,25 +25009,26 @@ ${cmaOwnOnly ? othersHtml : `
           for (const w of weeks) {
             await getDocs(collection(db, "archive", w, "supervisors")).then((x) => { archiveSlot(w).supervisors = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "teams_public")).then((x) => { archiveSlot(w).teamsPublic = mapFromSnap(x); }).catch(() => { archiveSlot(w).teamsPublic = new Map(); });
-            if (signedIn || !archiveSlot(w).teamsPublic.size) {
+            if (authRole === "COL1" || (!signedIn && !archiveSlot(w).teamsPublic.size)) {
               await getDocs(collection(db, "archive", w, "teams")).then((x) => { archiveSlot(w).teams = mapFromSnap(x); });
             }
             await getDocs(collection(db, "archive", w, "officers")).then((x) => { archiveSlot(w).officers = mapFromSnap(x); });
-            await getDocs(collection(db, "archive", w, "meta_schedule")).then((x) => { x.forEach((d) => { if (d.id === "schedule") archiveSlot(w).schedDoc = d.data(); }); });
+            await getDocs(collection(db, "archive", w, "meta_schedule")).then((x) => { x.forEach((d) => { if (d.id === "schedule") archiveSlot(w).schedDoc = d.data(); }); }).catch(() => { archiveSlot(w).schedDoc = null; });
           }
         })
       ];
       if (auth.currentUser) {
-        jobs.push(() => getDocs(colDocs("officers")).then((s) => { store.officers = mapFromSnap(s); }));
+        const _div = roleDiv();
+        jobs.push(() => getDocs(_div ? query(colDocs("officers"), where("division", "==", _div)) : colDocs("officers")).then((s) => { store.officers = mapFromSnap(s); }));
         jobs.push(() => getDoc(doc(db, "meta", "config")).then((s) => { store.config = s.exists() ? s.data() : {}; }));
         jobs.push(() => getDoc(doc(db, "meta", "schedule")).then((s) => { store.scheduleDoc = s.exists() ? s.data() : {}; }));
         jobs.push(() => getDocs(colDocs("supervisors")).then((s) => { store.supervisors = mapFromSnap(s); }));
-        jobs.push(() => getDocs(colDocs("tombstones")).then((s) => {
+        if (authRole !== "CMA1" && authRole !== "CMA2") jobs.push(() => getDocs(_div ? query(colDocs("tombstones"), where("division", "==", _div)) : colDocs("tombstones")).then((s) => {
           const set = new Set();
           s.forEach((d) => { const v = d.data() || {}; if (v.division && v.nameKey) set.add(v.division + "|" + v.nameKey); });
           store.tombstones = set;
         }));
-        jobs.push(() => getDocs(colDocs("teams")).then(async (s) => {
+        if (authRole === "COL1") jobs.push(() => getDocs(colDocs("teams")).then(async (s) => {
           const ids = [];
           s.forEach((d) => {
             ids.push(d.id);
@@ -24991,6 +25043,15 @@ ${cmaOwnOnly ? othersHtml : `
             });
           }
         }));
+        else if (evalDocsForRole().length) jobs.push(async () => {
+          for (const bare of ALL_TEAMS) {
+            if (!store.teams.has(bare)) store.teams.set(bare, { generalNote: "", evals: {} });
+            for (const ev of evalDocsForRole()) {
+              const es = await getDoc(doc(db, "teams", bare, "evals", ev));
+              store.teams.get(bare).evals[ev] = es.exists() ? es.data() : {};
+            }
+          }
+        });
       }
       for (const j of jobs) { if (await getInto("", j)) anyOk = true; else allOk = false; }
       if (!anyOk) return { __pullError: true };
@@ -25079,8 +25140,15 @@ ${cmaOwnOnly ? othersHtml : `
       // permission-denied op outside the role's own scope is safe: the
       // listener re-adopts the server's values, and the role's own-scope
       // failures still surface as real failures.
-      if (authRole === "COL1" || authRole === "COL2") return false;
+      if (authRole === "COL1") return false;
       const p = op.path;
+      if (authRole === "COL2") {
+        if (p.indexOf("published_teams/") === 0) return true;
+        if (/^archive\/[^/]+\/teams\//.test(p)) return true;
+        if (p.indexOf("meta_schedule") >= 0) return true;
+        if (p.indexOf("teams/") === 0) { const ev = p.split("/")[3]; return ev !== "col2"; }
+        return false;
+      }
       if (p.indexOf("meta/") === 0) return true;
       if (p.indexOf("supervisors/") === 0 || p.indexOf("published_") === 0 || p.indexOf("archive/") === 0) return true;
       if (p.indexOf("teams/") === 0) {
@@ -25357,8 +25425,10 @@ ${cmaOwnOnly ? othersHtml : `
       if (n == null) {
         if (p == null) return;
         supervisorsMapOf(p.supervisors).forEach((_, id) => ops.push({ kind: "delete", path: "published_supervisors/" + id }));
-        Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }));
-        Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }));
+        if (authRole === "COL1") {
+          Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }));
+          Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }));
+        }
         store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
         // AUDIT92-20: hiding results must not delete published_meta (it also
         // carries publishedSchedule + frozenState mirrors).
@@ -25387,13 +25457,16 @@ ${cmaOwnOnly ? othersHtml : `
       nextSup.forEach((s, id) => docDiffOps(ops, "published_supervisors/" + id, prevSup.get(id) || null, s, !prevSup.has(id)));
       prevSup.forEach((_, id) => { if (!nextSup.has(id)) ops.push({ kind: "delete", path: "published_supervisors/" + id }); });
       const prevT = (p && p.teamEvaluations) || {}; const nextT = n.teamEvaluations || {};
-      Object.keys(nextT).forEach((tk) => docDiffOps(ops, "published_teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
-      Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }); });
-      // J1 additive: the public aggregate is written alongside the raw
-      // snapshot on every publish; no existing doc/field is touched.
-      Object.keys(nextT).forEach((tk) => docDiffOps(ops, "published_teams_public/" + bareTeam(tk),
-        prevT[tk] ? publicAggOf(prevT[tk]) : null, publicAggOf(nextT[tk]), prevT[tk] == null));
-      Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }); });
+      // G: raw + aggregate team docs are COL1-written only here; a
+      // non-COL1 payload holds aggregate shape and must never rewrite
+      // (zero) them. COL2 publish still moves meta/supervisors/officers.
+      if (authRole === "COL1") {
+        Object.keys(nextT).forEach((tk) => docDiffOps(ops, "published_teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
+        Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }); });
+        Object.keys(nextT).forEach((tk) => docDiffOps(ops, "published_teams_public/" + bareTeam(tk),
+          prevT[tk] ? publicAggOf(prevT[tk]) : null, publicAggOf(nextT[tk]), prevT[tk] == null));
+        Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }); });
+      }
       // published_officers mirrors the live officers AT PUBLISH TIME only:
       // it is rewritten when the published section itself changed (a
       // publish/hide just happened) — never on a routine save, where the
@@ -25422,19 +25495,24 @@ ${cmaOwnOnly ? othersHtml : `
         const before = prevMap.get(id);
         const metaT = {};
         ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaT[k] = entry[k] != null ? entry[k] : null; });
+        metaT.schedule = Array.isArray(entry.schedule) ? entry.schedule : [];
+        metaT.officerMeetingDays = entry.officerMeetingDays || {};
         const metaB = {};
-        if (before) ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaB[k] = before[k] != null ? before[k] : null; });
+        if (before) { ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaB[k] = before[k] != null ? before[k] : null; });
+          metaB.schedule = Array.isArray(before.schedule) ? before.schedule : [];
+          metaB.officerMeetingDays = before.officerMeetingDays || {}; }
         docDiffOps(ops, "archive/" + id, before ? metaB : null, metaT, !before);
         const prevSup = supervisorsMapOf(before && before.supervisors); const nextSup = supervisorsMapOf(entry.supervisors);
         nextSup.forEach((s, sid) => docDiffOps(ops, "archive/" + id + "/supervisors/" + sid, prevSup.get(sid) || null, s, !prevSup.has(sid)));
         prevSup.forEach((_, sid) => { if (!nextSup.has(sid)) ops.push({ kind: "delete", path: "archive/" + id + "/supervisors/" + sid }); });
         const prevT = (before && before.teamEvaluations) || {}; const nextT = entry.teamEvaluations || {};
-        Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
-        Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }); });
-        // J1 additive aggregate beside the raw archive teams (see above).
-        Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams_public/" + bareTeam(tk),
-          prevT[tk] ? publicAggOf(prevT[tk]) : null, publicAggOf(nextT[tk]), prevT[tk] == null));
-        Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + bareTeam(tk) }); });
+        if (authRole === "COL1") {
+          Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams/" + bareTeam(tk), prevT[tk] || null, nextT[tk], prevT[tk] == null));
+          Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }); });
+          Object.keys(nextT).forEach((tk) => docDiffOps(ops, "archive/" + id + "/teams_public/" + bareTeam(tk),
+            prevT[tk] ? publicAggOf(prevT[tk]) : null, publicAggOf(nextT[tk]), prevT[tk] == null));
+          Object.keys(prevT).forEach((tk) => { if (!(tk in nextT)) ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + bareTeam(tk) }); });
+        }
         // Stage 89: officer attendance is archived too (it used to be
         // dropped here, so archived weeks had no officers table).
         const prevOff = officersMapOf(before ? { officers: before.officers } : null);
@@ -25445,9 +25523,6 @@ ${cmaOwnOnly ? othersHtml : `
             b ? { ...b.doc, division: b.div } : null, { ...o, division: div }, !b);
         });
         prevOff.forEach((_, oid) => { if (!nextOff.has(oid)) ops.push({ kind: "delete", path: "archive/" + id + "/officers/" + oid }); });
-        const schedT = { schedule: Array.isArray(entry.schedule) ? entry.schedule : [], officerMeetingDays: entry.officerMeetingDays || {} };
-        const schedB = before ? { schedule: Array.isArray(before.schedule) ? before.schedule : [], officerMeetingDays: before.officerMeetingDays || {} } : null;
-        docDiffOps(ops, "archive/" + id + "/meta_schedule/schedule", schedB, schedT, !before);
       });
       prevMap.forEach((entry, id) => {
         if (nextMap.has(id)) return;
@@ -25468,14 +25543,12 @@ ${cmaOwnOnly ? othersHtml : `
           slot.teams.forEach((_, tk) => ops.push({ kind: "delete", path: "archive/" + slotId + "/teams/" + tk }));
           slot.teamsPublic.forEach((_, tk) => ops.push({ kind: "delete", path: "archive/" + slotId + "/teams_public/" + tk }));
           slot.officers.forEach((_, oid) => ops.push({ kind: "delete", path: "archive/" + slotId + "/officers/" + oid }));
-          ops.push({ kind: "delete", path: "archive/" + slotId + "/meta_schedule/schedule" });
           ops.push({ kind: "delete", path: "archive/" + slotId });
         });
         supervisorsMapOf(entry.supervisors).forEach((_, sid) => ops.push({ kind: "delete", path: "archive/" + id + "/supervisors/" + sid }));
         Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }));
         Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + bareTeam(tk) }));
         officersMapOf({ officers: entry.officers }).forEach((_, oid) => ops.push({ kind: "delete", path: "archive/" + id + "/officers/" + oid }));
-        ops.push({ kind: "delete", path: "archive/" + id + "/meta_schedule/schedule" });
         ops.push({ kind: "delete", path: "archive/" + id });
       });
     }
@@ -25767,6 +25840,7 @@ ${cmaOwnOnly ? othersHtml : `
     async function appendEntry(nodeName, id, entry) {
       const coll = NODE_TO_COLLECTION[nodeName];
       if (!db || !coll || !entry) return false;
+      if (coll === "backups" && authRole !== "COL1") return true; // G: COL1-only, local copy kept
       try {
         if (coll === "audit" && !auth.currentUser) {
           // Signed-out writes are allowed by the rules ONLY for a bare
