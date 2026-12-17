@@ -8439,6 +8439,142 @@ html body{padding-top:0 !important}
 })(typeof window !== 'undefined' ? window : globalThis);
 window.__NAF_BUILD__="audit92-stages2-6-client";
 </script>
+<script id="naf-stage1-guard">
+'use strict';
+/* Stage1 (230 items 19-48) staging guard module. Pure/additive: no data
+   mutation, no network, no secrets. Flags default OFF; shadow never writes. */
+(function (root) {
+  const FLAGS = Object.freeze({ newRead:false, newSave:false, maintenance:false, shadow:false });
+  const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+
+  function flags(remote) { return Object.assign({}, FLAGS, isObj(remote) ? remote : {}); }
+  function minBuildGate(clientBuild, minBuild) {
+    const ok = Number.isFinite(clientBuild) && Number.isFinite(minBuild) && clientBuild >= minBuild;
+    return { ok, readOnly: !ok, reason: ok ? '' : 'نسخة قديمة: القراءة فقط حتى التحديث' };
+  }
+  function dottedKeys(v, path, out) {
+    out = out || []; path = path || '';
+    if (Array.isArray(v)) v.forEach((x,i)=>dottedKeys(x,path+'['+i+']',out));
+    else if (isObj(v)) for (const k of Object.keys(v)) {
+      if (k.includes('.')) out.push(path ? path+'.'+k : k);
+      dottedKeys(v[k], path ? path+'.'+k : k, out);
+    }
+    return out;
+  }
+  function explicitFieldPaths(sets) {
+    const bad = dottedKeys(sets || {});
+    if (bad.length) throw new Error('dotted-keys-refused:' + bad.join(','));
+    return clone(sets || {});
+  }
+  /* Additive expand only: original array retained beside id-keyed map. */
+  function expandPeriods(periods) {
+    const arr = Array.isArray(periods) ? clone(periods) : [];
+    const byId = {};
+    arr.forEach((p,i)=>{ byId[String((p && p.id) || ('p'+i))] = clone(p); });
+    return { periods: arr, periodsById: byId };
+  }
+  function backoffDelay(attempt, base, cap) {
+    base = base || 500; cap = cap || 30000;
+    return Math.min(cap, base * Math.pow(2, Math.max(0, attempt|0)));
+  }
+  function tombstoneStatus(count) {
+    return { count, warn: count >= 500, prune: false,
+      message: count >= 500 ? 'تنبيه: بلغت القبور 500 — لا تقليم تلقائي' : '' };
+  }
+  function legacyTombstones(list) {
+    return (list || []).filter(t => !(t && t.officerId) && !/^#[A-Za-z0-9_-]+$/.test(String((t&&t.nameKey)||'')))
+      .map(t => ({ id:t.id||'', division:t.division||'', action:'list-only-col1-confirm' }));
+  }
+  function duplicateIds(rows) {
+    const seen = new Set(), dup = new Set();
+    for (const r of rows || []) { const id = r && r.id; if (id == null) continue;
+      if (seen.has(id)) dup.add(id); seen.add(id); }
+    return [...dup];
+  }
+  function seedAllowed(existingCount, serverSeeded) {
+    return existingCount === 0 && serverSeeded !== true;
+  }
+  function archiveGate(current, incoming) {
+    const n = x => Number((x && x.cellCount) || 0);
+    if (!isObj(incoming)) return { ok:false, reason:'archive-corrupt-explicit' };
+    if (n(incoming) < n(current)) return { ok:false, reason:'archive-less-complete-kept' };
+    return { ok:true, reason:'' };
+  }
+  function publishGate(s) {
+    s = s || {};
+    const missing = [];
+    if (!s.listenersReady) missing.push('listeners');
+    if (!s.baselineComplete) missing.push('baseline');
+    if (!s.aggregatesReady) missing.push('aggregates');
+    if (s.stale) missing.push('stale');
+    return { ok: missing.length === 0, missing,
+      snapshot: missing.length === 0 ? Object.freeze(clone(s.payload || {})) : null };
+  }
+  function shadowDiff(before, after) {
+    const paths = [];
+    (function walk(a,b,p){
+      if (JSON.stringify(a) === JSON.stringify(b)) return;
+      if (isObj(a) && isObj(b)) { for (const k of new Set([...Object.keys(a),...Object.keys(b)])) walk(a[k],b[k],p?p+'.'+k:k); }
+      else paths.push(p);
+    })(before || {}, after || {}, '');
+    return { write:false, paths };
+  }
+  /* Reset state machine: started -> done, resumable, never re-runs done. */
+  function resetStep(state, event) {
+    state = state || 'idle';
+    if (state === 'done') return { state:'done', run:false };
+    if (event === 'begin') return { state:'started', run: state !== 'started' };
+    if (event === 'ack') return state === 'started' ? { state:'done', run:false } : { state, run:false };
+    if (event === 'fail') return { state:'started', run:false, resumable:true };
+    return { state, run:false };
+  }
+  function diagnosticRing(limit) {
+    limit = limit || 200; const ring = [];
+    return {
+      push(ev) {
+        const safe = { t:(ev&&ev.t)||0, kind:String((ev&&ev.kind)||'').slice(0,40),
+          code:String((ev&&ev.code)||'').slice(0,40) };
+        ring.push(safe); while (ring.length > limit) ring.shift();
+      },
+      copy() { return JSON.stringify(ring); },
+      size() { return ring.length; }
+    };
+  }
+  /* commitWrite contract. executor(chunk)->Promise ack; chunks <=400.
+     Partial failure: explicit, journal kept, dependent deletes skipped. */
+  async function commitWrite(ops, executor, journal) {
+    ops = ops || []; journal = journal || [];
+    const acked = [], rejected = [], pending = [];
+    let failed = false;
+    for (let i = 0; i < ops.length; i += 400) {
+      const chunk = ops.slice(i, i + 400);
+      if (failed) { pending.push(...chunk); continue; }
+      const runnable = chunk.filter(op => !(op.dependsOn && rejected.some(r => r.id === op.dependsOn)));
+      const skipped = chunk.filter(op => !runnable.includes(op));
+      pending.push(...skipped);
+      try {
+        await executor(runnable);
+        acked.push(...runnable);
+        journal.push({ chunk:i/400, acked:runnable.map(o=>o.id||o.path) });
+      } catch (e) {
+        failed = true;
+        rejected.push(...runnable.map(o=>Object.assign({}, o, { error:String(e && e.code || e) })));
+        journal.push({ chunk:i/400, rejected:runnable.map(o=>o.id||o.path) });
+      }
+    }
+    const ok = rejected.length === 0 && pending.length === 0;
+    return { ok, acked, rejected, pending, journal,
+      state: ok ? 'saved-confirmed' : (rejected.length ? 'failed-explicit' : 'pending') };
+  }
+  const api = { FLAGS, flags, minBuildGate, dottedKeys, explicitFieldPaths, expandPeriods,
+    backoffDelay, tombstoneStatus, legacyTombstones, duplicateIds, seedAllowed,
+    archiveGate, publishGate, shadowDiff, resetStep, diagnosticRing, commitWrite };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.__nafStage1Guard = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -25053,6 +25189,8 @@ ${cmaOwnOnly ? othersHtml : `
       attach("officers", div ? query(colDocs("officers"), where("division", "==", div)) : colDocs("officers"),
         (s) => { store.officers = mapFromSnap(s); });
       attach("config", doc(db, "meta", "config"), (s) => { store.config = s.exists() ? s.data() : {}; });
+      // R3 stage1 guard: feature flags (absent/denied = defaults OFF, soft attach never banners)
+      attachSoft("flags", doc(db, "meta", "flags"), (s) => { store.flagsDoc = s.exists() ? s.data() : null; }, () => { store.flagsDoc = null; });
       attach("scheduleDoc", doc(db, "meta", "schedule"), (s) => { store.scheduleDoc = s.exists() ? s.data() : {}; });
       attach("supervisors", colDocs("supervisors"), (s) => { store.supervisors = mapFromSnap(s); });
       if (authRole !== "CMA1" && authRole !== "CMA2") {
@@ -25954,7 +26092,20 @@ ${cmaOwnOnly ? othersHtml : `
       return out;
     }
     let lastPushRefusedCount = 0;
+    const NAF_CLIENT_BUILD = 20261218;
+    function stage1aGate(payload) {
+      const G = window.__nafStage1Guard; if (!G) return { ok: true };
+      const f = G.flags(store.flagsDoc || null);
+      window.__nafStage1a = { flags: f, clientBuild: NAF_CLIENT_BUILD, flagsDoc: store.flagsDoc || null };
+      if (f.maintenance) return { ok: false, reason: "maintenance-flag" };
+      const mb = Number(store.flagsDoc && store.flagsDoc.minBuild);
+      if (Number.isFinite(mb) && mb > 0) { const g = G.minBuildGate(NAF_CLIENT_BUILD, mb); if (!g.ok) return { ok: false, reason: g.reason }; }
+      if (f.shadow) { try { window.__nafStage1a.shadow = G.shadowDiff({}, payload || {}); } catch (_) {} }
+      return { ok: true };
+    }
     function pushDiff(payload) {
+      const gate = stage1aGate(payload);
+      if (!gate.ok) { reportPushFailure("stage1a-gate: " + gate.reason); return Promise.resolve(false); }
       const run = () => pushDiffInner(payload).catch((e) => { reportPushFailure("push: " + String((e && (e.code || e.message)) || e).slice(0, 200)); return false; });
       const p = pushChain.then(run, run);
       pushChain = p.then(() => {}, () => {});
