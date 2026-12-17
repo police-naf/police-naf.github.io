@@ -7920,6 +7920,323 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
 @media (prefers-reduced-motion:reduce){.table-wrap,.summary-table-wrap{scroll-behavior:auto}}
 @media print{.table-wrap,.summary-table-wrap{overflow:visible!important}table.sup-table thead th,table.team-summary-table thead th,table.off-rec-table thead th{position:static!important;box-shadow:none!important}table.sup-table,table.team-summary-table,table.off-rec-table{font-variant-numeric:tabular-nums lining-nums}thead{display:table-header-group}tr{break-inside:avoid}}
 </style>
+
+<script id="naf-audit92-stage1">
+(function(){
+  "use strict";
+  var ring=[];
+  function record(kind,msg){try{ring.push({at:new Date().toISOString(),kind:String(kind||"error"),msg:String(msg||"").slice(0,300)});if(ring.length>200)ring.splice(0,ring.length-200);}catch(_){}}
+  window.addEventListener("error",function(e){record("error",e&&e.message);});
+  window.addEventListener("unhandledrejection",function(e){record("unhandledrejection",e&&e.reason&&(e.reason.message||e.reason));});
+  function materialOutOfScope(op){
+    if(!op||(op.kind!=="set"&&op.kind!=="delete"))return false;
+    return /^(officers|supervisors|archive|published_|teams\/|tombstones\/)/.test(String(op.path||""));
+  }
+  function officerCreateBlockedByTombstone(div,name,tombstones,nextDeletedKeys){
+    var key=String(div||"")+"|"+String(name||"").trim().toLowerCase();
+    var hasTomb=!!(tombstones&&typeof tombstones.has==="function"&&tombstones.has(key));
+    var stillDeleted=Array.isArray(nextDeletedKeys)&&nextDeletedKeys.indexOf(key)>=0;
+    return hasTomb&&stillDeleted;
+  }
+  function explicitEmptySchedule(weekNumber,iso,formatted,timezone){
+    return {weekNumber:Number(weekNumber)||6,publishedAt:String(iso||""),publishedAtFormatted:String(formatted||""),timezone:String(timezone||""),schedule:[],emptyByIntent:true};
+  }
+  function shouldSkipDependentDelete(op,failedCount){
+    return !!(op&&op.kind==="delete"&&Number(failedCount)>0);
+  }
+  window.__nafAudit92={diagnostics:ring,record:record,materialOutOfScope:materialOutOfScope,
+    officerCreateBlockedByTombstone:officerCreateBlockedByTombstone,
+    explicitEmptySchedule:explicitEmptySchedule,shouldSkipDependentDelete:shouldSkipDependentDelete};
+  window.__NAF_BUILD__="audit92-stage1";
+})();
+</script>
+
+<script id="naf-audit92-stage1-rest">
+(function(){
+  "use strict";
+  // AUDIT92-12: expand dotted fieldDiff paths into nested maps so a
+  // Firestore set(merge) writes the nested field, not a literal "a.b" key.
+  function expandDotted(sets, dels, deleteSentinel){
+    var out={};
+    Object.keys(sets||{}).forEach(function(p){
+      var parts=p.split("."), cur=out;
+      for(var i=0;i<parts.length-1;i++){ if(!cur[parts[i]]||typeof cur[parts[i]]!=="object")cur[parts[i]]={}; cur=cur[parts[i]]; }
+      cur[parts[parts.length-1]]=sets[p];
+    });
+    (dels||[]).forEach(function(p){
+      var parts=p.split("."), cur=out;
+      for(var i=0;i<parts.length-1;i++){ if(!cur[parts[i]]||typeof cur[parts[i]]!=="object")cur[parts[i]]={}; cur=cur[parts[i]]; }
+      cur[parts[parts.length-1]]=deleteSentinel;
+    });
+    return out;
+  }
+  // AUDIT92-25: backup ids are b_<base36 timestamp>[_suffix]; the old
+  // \d{10,} stamp matched nothing, so trim order was arbitrary.
+  function backupStamp(k){
+    var str=String(k||"");
+    var m=str.match(/^b_([0-9a-z]+)/i);
+    if(m){ var v=parseInt(m[1],36); if(Number.isFinite(v)&&v>1e11) return v; }
+    var d=str.match(/(\d{10,})/);
+    return d?Number(d[1]):0;
+  }
+  // AUDIT92-76: a raw key containing '.' or '/' corrupts a dot-path update.
+  function hasDottedKey(v, depth){
+    if(!v||typeof v!=="object"||(depth||0)>6) return false;
+    return Object.keys(v).some(function(k){
+      return k.indexOf(".")>=0||k.indexOf("/")>=0||hasDottedKey(v[k],(depth||0)+1);
+    });
+  }
+  // AUDIT92-58: duplicate ids in a map-building list silently drop records.
+  function duplicateIds(list){
+    var seen={}, dup=[];
+    (list||[]).forEach(function(x){ var id=x&&x.id; if(id==null)return;
+      if(seen[id]&&dup.indexOf(id)<0)dup.push(id); seen[id]=1; });
+    return dup;
+  }
+  // AUDIT92-24: same-day second rollover guard (reads the stamped guard).
+  function rolloverBlocked(lastWeek, lastDayKey, endingWeek, todayKey){
+    return !!todayKey && lastDayKey===todayKey && Number(lastWeek)>=Number(endingWeek)-1 && Number(lastWeek)>0;
+  }
+  // AUDIT92-22: keep the more complete archive entry for a week.
+  function keepMoreComplete(existing, entry, scoreFn){
+    if(!existing) return entry;
+    return scoreFn(existing)>scoreFn(entry)?existing:entry;
+  }
+  // AUDIT92-13r2: preflight every op before ANY write — one invalid op
+  // (bad path, undefined leaf Firestore would reject) must fail the whole
+  // commit up front, never halfway through the chunks.
+  function validateOps(ops){
+    var errs=[];
+    function scan(v,path,depth){
+      if(v===undefined){errs.push(path+":undefined");return;}
+      if(!v||typeof v!=="object"||depth>12)return;
+      var proto=Object.getPrototypeOf(v);
+      if(!Array.isArray(v)&&proto&&proto.constructor&&proto.constructor.name!=="Object")return; // sentinels (realm-safe)
+      Object.keys(v).forEach(function(k){scan(v[k],path+"."+k,depth+1);});
+    }
+    (ops||[]).forEach(function(op,i){
+      if(!op||["set","merge","update","delete"].indexOf(op.kind)<0){errs.push(i+":kind");return;}
+      var parts=String(op.path||"").split("/");
+      if(parts.length<2||parts.length%2!==0||parts.some(function(p){return !p;}))errs.push(i+":path "+op.path);
+      if(op.kind!=="delete"){
+        if(!op.data||typeof op.data!=="object"||Array.isArray(op.data))errs.push(i+":data "+op.path);
+        else scan(op.data,op.path,0);
+      }
+    });
+    return errs;
+  }
+  // AUDIT92-23r2: an archive delete is allowed only by a NEW tombstone for
+  // the slot id itself or for its week (duplicate-week slots included).
+  function archiveDeleteAllowed(weekId,slotWeek,prevDel,nextDel){
+    var isNew=function(t){return nextDel.has(t)&&!prevDel.has(t);};
+    if(isNew(weekId))return true;
+    var w=Number(slotWeek);
+    return Number.isFinite(w)&&isNew("week_"+w);
+  }
+  // AUDIT92-26r2: dedupe tombstones (compaction without dropping any
+  // distinct tombstone — retention itself stays a COL1 decision).
+  function dedupeStrings(list){
+    var seen={},out=[];
+    (list||[]).forEach(function(x){if(typeof x==="string"&&x&&!seen[x]){seen[x]=1;out.push(x);}});
+    return out;
+  }
+  // AUDIT92-24r2: remote (server) rollover guard — another device may
+  // already have rolled while this tab held a stale state.
+  function remoteRolloverBlocked(remote,endingWeek,todayKey){
+    if(!remote)return false;
+    if(Number(remote.currentWeek)>Number(endingWeek))return true;
+    return rolloverBlocked(remote.lastRolloverWeek,remote.lastRolloverDayKey,endingWeek,todayKey);
+  }
+  // AUDIT92-51r2: create ops from a payload built before the diff base
+  // last refreshed (no local edit since) are a stale repush over an
+  // intentional clear — refuse them; a real edit bumps the save gen.
+  function staleCreateBlocked(payloadGen,baseGen,bulk){
+    return !bulk&&payloadGen!=null&&baseGen!=null&&Number(payloadGen)<=Number(baseGen);
+  }
+  // AUDIT92-55r2: salvage whole archive entries from a corrupt raw string
+  // (balanced-object scan) instead of returning an empty archive.
+  function salvageArchiveRaw(raw){
+    var out=[],str=String(raw||""),i=0;
+    while(i<str.length){
+      if(str[i]!=="{"){i++;continue;}
+      var depth=0,inStr=false,esc=false,j=i;
+      for(;j<str.length;j++){
+        var c=str[j];
+        if(esc){esc=false;continue;}
+        if(c==="\\"){if(inStr)esc=true;continue;}
+        if(c==='"'){inStr=!inStr;continue;}
+        if(inStr)continue;
+        if(c==="{")depth++;
+        else if(c==="}"){depth--;if(depth===0){j++;break;}}
+      }
+      if(depth!==0)break;
+      try{var obj=JSON.parse(str.slice(i,j));
+        if(obj&&Number.isFinite(Number(obj.weekNumber)))out.push(obj);
+      }catch(_){}
+      i=j;
+    }
+    return out;
+  }
+  // AUDIT92-58r2: officer tombstone by stable id — a later namesake with
+  // a new id is a different officer and must not be killed by the name.
+  function officerIdTombstoneKey(div,id){return String(div||"")+"|#"+String(id||"");}
+  function officerTombstoned(div,officer,tombs){
+    if(!officer||!tombs)return false;
+    var has=function(k){return typeof tombs.has==="function"?tombs.has(k):(Array.isArray(tombs)&&tombs.indexOf(k)>=0);};
+    if(officer.id&&has(officerIdTombstoneKey(div,officer.id)))return true;
+    return has(String(div||"")+"|"+String(officer.name||"").trim().toLowerCase());
+  }
+  // AUDIT92-27: a #id tombstone create carries officerId/officerNameLower
+  // (the atomic-revive rules contract); legacy name keys stay {division,
+  // nameKey} only. officerNameLower is "" when the deleted officer's name
+  // is not in the prev state — the rules then skip the name check instead
+  // of the client inventing a name.
+  function tombstoneCreateData(div,nameKey,prevOfficerName){
+    var data={division:div,nameKey:nameKey};
+    if(typeof nameKey==="string"&&nameKey.length>1&&nameKey.charAt(0)==="#"){
+      data.officerId=nameKey.slice(1);
+      data.officerNameLower=String(prevOfficerName||"").trim().toLowerCase();
+    }
+    return data;
+  }
+  // AUDIT92-27: atomic-revive pair identity. The real officer document is
+  // officers/{DIV}_{oid} (data.id == oid); its tombstone is
+  // tombstones/{DIV}__#{oid}. A create (set) and that tombstone delete are
+  // one inseparable unit: the rules allow the delete only in the same
+  // atomic batch that creates the officer, so chunking and the per-op
+  // fallback must never split them. Legacy name-key tombstones have no
+  // atomic-revive path in the rules and stay singleton units.
+  function atomicRevivePairKey(op){
+    if(!op||typeof op.path!=="string")return "";
+    var m=null;
+    if(op.kind==="set")m=op.path.match(/^officers\/([A-Za-z]+)_([^\/]+)$/);
+    else if(op.kind==="delete")m=op.path.match(/^tombstones\/([A-Za-z]+)__#([^\/]+)$/);
+    return m?m[1]+"|#"+m[2]:"";
+  }
+  function commitUnits(ops){
+    var units=[],byKey={};
+    (ops||[]).forEach(function(op){
+      var k=atomicRevivePairKey(op);
+      if(k&&byKey[k]){byKey[k].push(op);return;}
+      var unit=[op];units.push(unit);
+      if(k)byKey[k]=unit;
+    });
+    return units;
+  }
+  // Pack whole units into <=size-op chunks; a unit is never split across
+  // chunks (a revive pair straddling the 400-op boundary moves whole
+  // into the next chunk).
+  function chunkCommitUnits(ops,size){
+    var limit=Number(size)>0?Number(size):400,chunks=[],cur=[],n=0;
+    commitUnits(ops).forEach(function(unit){
+      if(cur.length&&n+unit.length>limit){chunks.push(cur);cur=[];n=0;}
+      cur.push(unit);n+=unit.length;
+    });
+    if(cur.length)chunks.push(cur);
+    return chunks;
+  }
+  // AUDIT92-76r2: three-way cell merge for leaf arrays (periods): a cell
+  // changed locally wins, an untouched cell takes the remote value, so a
+  // concurrent edit to another cell is never overwritten wholesale.
+  function mergeLeafCells(base,local,remote){
+    if(!Array.isArray(base)||!Array.isArray(local)||!Array.isArray(remote))return local;
+    if(base.length!==local.length||base.length!==remote.length)return local;
+    return local.map(function(v,i){return v!==base[i]?v:remote[i];});
+  }
+  // AUDIT92-76r2: three-way schedule merge by item id. Local edit wins,
+  // remote-only additions survive, a local deletion of an item the
+  // remote concurrently edited keeps the remote item (no value loss).
+  function mergeScheduleItems(base,local,remote){
+    if(!Array.isArray(base)||!Array.isArray(local)||!Array.isArray(remote))return local;
+    var key=function(it){return it&&(it.id!=null?String(it.id):JSON.stringify(it));};
+    var bMap={},lMap={},rMap={};
+    base.forEach(function(it){bMap[key(it)]=it;});
+    local.forEach(function(it){lMap[key(it)]=it;});
+    remote.forEach(function(it){rMap[key(it)]=it;});
+    var out=[],seen={};
+    local.forEach(function(it){
+      var k=key(it);seen[k]=1;
+      var b=bMap[k],r=rMap[k];
+      if(r&&b&&JSON.stringify(it)===JSON.stringify(b)&&JSON.stringify(r)!==JSON.stringify(b))out.push(r);
+      else out.push(it);
+    });
+    remote.forEach(function(it){
+      var k=key(it);if(seen[k])return;
+      var b=bMap[k];
+      if(!b)out.push(it); // remote addition
+      else if(JSON.stringify(it)!==JSON.stringify(b))out.push(it); // edited remotely, deleted locally: keep
+    });
+    return out;
+  }
+  // AUDIT92-79r2: payload archive = main list union overflow backup, so
+  // trimming the displayed list can never diff-delete overflow weeks
+  // from the server.
+  function archiveUnion(main,overflow){
+    var seen={},out=[];
+    (main||[]).concat(overflow||[]).forEach(function(e){
+      if(!e||!e.id||seen[e.id])return;seen[e.id]=1;out.push(e);
+    });
+    return out;
+  }
+  // AUDIT92-24 (atomic reset claim): deterministic ops doc id per ending
+  // week — two devices claiming the same week collide on ONE document,
+  // and the Firestore transaction makes exactly one of them win.
+  function resetOpId(weekId){
+    var w=Number(weekId);
+    return Number.isFinite(w)&&w>=1&&Math.floor(w)===w?"reset_"+w:"";
+  }
+  // Pure claim decision (unit-tested): claim only when no ops doc exists
+  // yet; any existing doc means this week was already claimed — never
+  // overwrite it, whatever its contents say.
+  function resetClaimDecision(existing,weekId,nextWeek){
+    if(!resetOpId(weekId))return {action:"invalid",reason:"bad-week"};
+    if(existing)return {action:"already",reason:"reset-already-claimed",
+      weekId:Number(weekId),nextWeek:Number(nextWeek)||null};
+    return {action:"claim",opId:resetOpId(weekId),
+      weekId:Number(weekId),nextWeek:Number(nextWeek)||null};
+  }
+  // Feature flag: atomicReset is OFF by default everywhere. This staging
+  // candidate turns it on ONLY on a trial/staging location (hostname or
+  // path containing "trial"/"staging" — the trial site is path-hosted)
+  // or with an explicit ?atomicReset=1; ?atomicReset=0 forces it off
+  // even there. Production host/path matches neither, so a copy of this
+  // file served as production keeps the flag off.
+  function atomicResetEnabled(hostname,pathname,search){
+    var q=String(search||"");
+    if(/[?&]atomicReset=0(?:&|$)/.test(q))return false;
+    if(/[?&]atomicReset=1(?:&|$)/.test(q))return true;
+    return /(trial|staging)/i.test(String(hostname||"")+" "+String(pathname||""));
+  }
+  window.__nafFlags={atomicReset:false};
+  try{
+    if(typeof location!=="undefined")
+      window.__nafFlags.atomicReset=atomicResetEnabled(location.hostname,location.pathname,location.search);
+  }catch(_){}
+  // AUDIT92-26 (tombstone count warning): tombstones are never trimmed
+  // (retention is a COL1 decision), so warn COL1 once per session when
+  // the officer-tombstone count reaches the threshold instead of
+  // silently growing listener/read cost.
+  var TOMBSTONE_WARN_THRESHOLD=500;
+  function tombstoneWarn(count){
+    var n=Number(count);
+    return Number.isFinite(n)&&n>=TOMBSTONE_WARN_THRESHOLD;
+  }
+  window.__nafAudit92Rest={expandDotted:expandDotted,backupStamp:backupStamp,
+    hasDottedKey:hasDottedKey,duplicateIds:duplicateIds,
+    rolloverBlocked:rolloverBlocked,keepMoreComplete:keepMoreComplete,
+    validateOps:validateOps,archiveDeleteAllowed:archiveDeleteAllowed,
+    dedupeStrings:dedupeStrings,remoteRolloverBlocked:remoteRolloverBlocked,
+    staleCreateBlocked:staleCreateBlocked,salvageArchiveRaw:salvageArchiveRaw,
+    officerIdTombstoneKey:officerIdTombstoneKey,officerTombstoned:officerTombstoned,
+    tombstoneCreateData:tombstoneCreateData,atomicRevivePairKey:atomicRevivePairKey,
+    commitUnits:commitUnits,chunkCommitUnits:chunkCommitUnits,
+    mergeLeafCells:mergeLeafCells,mergeScheduleItems:mergeScheduleItems,
+    archiveUnion:archiveUnion,resetOpId:resetOpId,
+    resetClaimDecision:resetClaimDecision,atomicResetEnabled:atomicResetEnabled,
+    tombstoneWarn:tombstoneWarn,TOMBSTONE_WARN_THRESHOLD:TOMBSTONE_WARN_THRESHOLD};
+  window.__NAF_BUILD__="audit92-stage1-prod-flagoff";
+})();
+</script>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -8728,7 +9045,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
       <form id="addOfficerForm" class="modal-body">
         <div class="metric-field">
           <label for="addOfficerName">اسم الضابط *</label>
-          <input id="addOfficerName" type="text" class="input" required autocomplete="off" placeholder="اسم الضابط..." />
+          <input id="addOfficerName" type="text" class="input" required maxlength="80" autocomplete="off" placeholder="اسم الضابط..." />
         </div>
         <p id="addOfficerRankNote" style="color:var(--text-muted);font-weight:700;margin:0;"></p>
         <div class="metric-field">
@@ -9927,11 +10244,14 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
       function normalizeOfficers(parsed) {
         const def = createDefaultOfficers();
         const out = {};
+        const _hasAnyDiv = parsed && OFFICER_DIVISIONS.some((d) => Array.isArray(parsed[d]));
         OFFICER_DIVISIONS.forEach((div) => {
           const list = parsed && Array.isArray(parsed[div]) ? parsed[div] : null;
-          out[div] = list && list.length
+          // AUDIT92-28: an explicitly empty division stays empty; seed only
+          // when no officers object exists at all (fresh device).
+          out[div] = list
             ? list.map((o, idx) => normalizeOfficer(o, div, idx)).filter((o) => o.name && o.name.trim())
-            : def[div];
+            : (_hasAnyDiv ? [] : def[div]);
         });
         return out;
       }
@@ -10182,6 +10502,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           resultsStopped: (parsed.resultsStopped && typeof parsed.resultsStopped === "object" && parsed.resultsStopped.by) ? parsed.resultsStopped : null,
           supervisors,
           teamEvaluations,
+          ...(parsed.officers && typeof parsed.officers === "object" ? { officers: parsed.officers } : {}), // AUDIT92-53
           schedule: Array.isArray(parsed.schedule) ? normalizeScheduleItems(parsed.schedule) : []
         };
       }
@@ -10211,7 +10532,8 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           publishedAt: typeof parsed.publishedAt === "string" ? parsed.publishedAt : "",
           publishedAtFormatted: typeof parsed.publishedAtFormatted === "string" ? parsed.publishedAtFormatted : "",
           timezone: typeof parsed.timezone === "string" ? parsed.timezone : "",
-          schedule: normalizeScheduleItems(parsed.schedule)
+          schedule: normalizeScheduleItems(parsed.schedule),
+          ...(parsed.emptyByIntent === true ? { emptyByIntent: true } : {})
         };
       }
       function loadPublishedSchedule() {
@@ -10253,8 +10575,9 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             // v6.2.0: an empty draft must never leave a stale published
             // schedule behind — deleting the last appointment unpublishes.
             if (hasPublishedSchedule()) {
-              try { localStorage.removeItem(PUBLISHED_SCHEDULE_STORAGE_KEY); } catch (_) {}
-              publishedSchedule = createEmptyPublishedSchedule();
+              const meta = getUserLocalTimeMeta(new Date());
+              publishedSchedule = window.__nafAudit92.explicitEmptySchedule(appState.currentWeek, meta.iso, meta.formatted, meta.timezone);
+              try { localStorage.setItem(PUBLISHED_SCHEDULE_STORAGE_KEY, JSON.stringify(publishedSchedule)); } catch (_) {}
               updateSchedulePublishUI();
             }
             return;
@@ -10278,12 +10601,19 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         try {
           if (!isColRole(currentRole)) { showToast("النشر للعقداء فقط."); return; }
           if (isFrozen()) { showToast("الموقع مجمّد — النشر متوقف مؤقتاً."); return; }
+          // AUDIT92-78: never publish from an incomplete/stale assembly.
+          if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
+            showToast("لا نشر الآن — المزامنة غير مكتملة أو فيها تنبيه. انتظر اكتمال التحميل ثم انشر.");
+            return;
+          }
           const items = normalizeScheduleItems(appState.schedule || []);
           if (!items.length) {
             if (hasPublishedSchedule()) {
-              try { localStorage.removeItem(PUBLISHED_SCHEDULE_STORAGE_KEY); } catch (_) {}
-              publishedSchedule = createEmptyPublishedSchedule();
+              const meta = getUserLocalTimeMeta(new Date());
+              publishedSchedule = window.__nafAudit92.explicitEmptySchedule(appState.currentWeek, meta.iso, meta.formatted, meta.timezone);
+              try { localStorage.setItem(PUBLISHED_SCHEDULE_STORAGE_KEY, JSON.stringify(publishedSchedule)); } catch (_) {}
               updateSchedulePublishUI();
+              if (typeof window.__nafCloud?.pushDiff === "function") window.__nafCloud.pushDiff(buildPortalPayload());
               showToast("لا توجد مواعيد حالياً — أُلغي النشر السابق.");
             } else {
               showToast("لا توجد مواعيد لنشرها.");
@@ -10399,7 +10729,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             if (b && (Number(b.discipline) > 0 || Number(b.interaction) > 0 || Number(b.tasks) > 0)) score += 10;
           });
         });
-        if (entry.id === "week_" + Number(entry.weekNumber)) score += 500;
+        if (entry.id === "week_" + Number(entry.weekNumber)) score += 1; // AUDIT92-79: tiebreak only, never outweighs data
         const ts = Date.parse(entry.savedAtIso || "");
         if (Number.isFinite(ts)) score += ts / 1e13;
         return score;
@@ -10470,6 +10800,18 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           archiveCacheRaw = raw;
           return out.slice();
         } catch (_) {
+          // AUDIT92-55: corrupt archive raw is preserved, never treated as
+          // empty-and-overwritable without a trace.
+          try {
+            const _raw = localStorage.getItem(ARCHIVE_STORAGE_KEY) || archiveVolatileRaw;
+            if (_raw && localStorage.getItem(ARCHIVE_STORAGE_KEY + "__corrupt_backup") !== _raw) {
+              localStorage.setItem(ARCHIVE_STORAGE_KEY + "__corrupt_backup", _raw);
+              localStorage.setItem(ARCHIVE_STORAGE_KEY + "__corrupt_backup_" + Date.now().toString(36), _raw); // AUDIT92-55r2: never overwrite an older corrupt copy, and never spam one per render
+            }
+            window.__nafArchiveCorrupt = true;
+            const _salvaged = window.__nafAudit92Rest.salvageArchiveRaw(_raw);
+            if (_salvaged.length) { window.__nafArchiveSalvaged = _salvaged.length; return _salvaged; }
+          } catch (_) {}
           return [];
         }
       }
@@ -10479,7 +10821,19 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         // On failure the list survives in memory (archiveVolatileRaw) so
         // the session stays consistent, and the caller is told — archiving
         // must never fail silently again.
-        const trimmed = (Array.isArray(list) ? list : []).slice(0, 52);
+        const _fullList = Array.isArray(list) ? list : [];
+        // AUDIT92-55r2: an empty list never overwrites a corrupt archive
+        // raw; a non-empty recovery list may, and clears the flag.
+        if (window.__nafArchiveCorrupt && !_fullList.length) return false;
+        const trimmed = _fullList.slice(0, 52);
+        if (_fullList.length > 52) { // AUDIT92-79: overflow preserved, never silent
+          try {
+            const _prevOverflow = (() => { try { return JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY + "__overflow_backup") || "[]"); } catch (_) { return []; } })();
+            localStorage.setItem(ARCHIVE_STORAGE_KEY + "__overflow_backup", JSON.stringify(window.__nafAudit92Rest.archiveUnion(_fullList.slice(52), _prevOverflow))); // AUDIT92-79r2: merge, never replace
+            window.__nafArchiveTrimmed = _fullList.length - 52;
+            console.warn("[naf] archive trimmed to 52; overflow preserved in backup key");
+          } catch (_) {}
+        }
         try {
           const payload = JSON.stringify(trimmed);
           localStorage.setItem(ARCHIVE_STORAGE_KEY, payload);
@@ -10487,6 +10841,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           archiveCache = null;
           archiveCacheRaw = "";
           archiveVolatileRaw = "";
+          if (_fullList.length) window.__nafArchiveCorrupt = false; // AUDIT92-55r2
           return true;
         } catch (_) {
           archiveVolatileRaw = JSON.stringify(trimmed);
@@ -10585,9 +10940,11 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         // published snapshot remains only as a fallback for a live section
         // that is completely empty (e.g. archiving from a broken device).
         const liveSup = Array.isArray(appState.supervisors) ? appState.supervisors : [];
-        const sourceSup = liveSup.length ? liveSup : (hasPublishedResults() ? publishedSnapshot.supervisors : liveSup);
         const liveTeams = appState.teamEvaluations || {};
-        const sourceTeams = (teamEvaluationsHaveData(liveTeams) || !hasPublishedResults()) ? liveTeams : publishedSnapshot.teamEvaluations;
+        // AUDIT92-22: one coherent source (live xor published), never hybrid.
+        const usePublished = !(liveSup.length && teamEvaluationsHaveData(liveTeams)) && hasPublishedResults();
+        const sourceSup = usePublished ? publishedSnapshot.supervisors : liveSup;
+        const sourceTeams = usePublished ? publishedSnapshot.teamEvaluations : liveTeams;
         const liveSchedule = Array.isArray(appState.schedule) ? appState.schedule : [];
         const sourceSchedule = liveSchedule.length ? liveSchedule
           : (hasPublishedSchedule() && Array.isArray(publishedSchedule.schedule)
@@ -10639,14 +10996,20 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         };
 
         const existing = loadWeeklyArchive();
-        // v16.3.15: one entry per week — a re-save replaces the previous
-        // save of the same week instead of duplicating it in the list.
+        // AUDIT92-22: re-archiving never replaces a more complete entry.
+        const _sameWeek = existing.find((item) => Number(item.weekNumber) === weekNum);
+        if (_sameWeek && window.__nafAudit92Rest.keepMoreComplete(_sameWeek, entry, archiveEntryScore89) === _sameWeek) {
+          try { logAudit("archive_kept_more_complete", `الأسبوع ${weekNum}`); } catch (_) {}
+          return _sameWeek;
+        }
         const filtered = existing.filter((item) => Number(item.weekNumber) !== weekNum);
         const updated = [entry, ...filtered];
         // v1.3.9 (Phase 2): officer attendance is kept for the last 5
         // weeks only — strip it from older entries (supervision, teams
         // and schedule stay). Weeks 1–5 never had officer data.
-        updated.forEach((e) => { if (e && Number(e.weekNumber) < weekNum - 4) { delete e.officers; delete e.officerMeetingDays; } });
+        // AUDIT92-55: officer attendance is never stripped silently (that
+        // deleted it server-side on the next diff). Retention is a policy
+        // decision for COL1, not a side effect of archiving.
         if (!saveWeeklyArchiveList(updated)) return null;
         logAudit("archive", `الأسبوع ${weekNum}`);
         return entry;
@@ -10659,12 +11022,13 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         try {
           if (!entryId) return;
           if (isFrozen()) { showToast("الموقع مجمّد — الحذف متوقف مؤقتاً."); return; }
+          const _delEntry = loadWeeklyArchive().find((x) => x && x.id === entryId); // AUDIT92-23r2: capture before removal
           const remaining = loadWeeklyArchive().filter((x) => x && x.id !== entryId);
           if (!saveWeeklyArchiveList(remaining)) { showToast("تعذّر حذف الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة ثم أعد المحاولة."); return; }
           if (!Array.isArray(appState.deletedArchiveIds)) appState.deletedArchiveIds = [];
-          if (!appState.deletedArchiveIds.includes(entryId)) {
-            appState.deletedArchiveIds = [...appState.deletedArchiveIds, entryId].slice(-200);
-          }
+          [entryId, _delEntry ? "week_" + Number(_delEntry.weekNumber) : null].forEach((tid) => { // AUDIT92-23/26
+            if (tid && !appState.deletedArchiveIds.includes(tid)) appState.deletedArchiveIds = [...appState.deletedArchiveIds, tid];
+          });
           logAudit("archive_delete", `الأسبوع — ${entryId}`);
           saveState(false);
           scheduleFirebasePush(true);
@@ -11037,6 +11401,11 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           // (not just its button handler) and refuses while frozen.
           if (!isColRole(currentRole)) { showToast("النشر للعقداء فقط."); return; }
           if (isFrozen()) { showToast("الموقع مجمّد — النشر متوقف مؤقتاً."); return; }
+          // AUDIT92-78: never publish from an incomplete/stale assembly.
+          if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
+            showToast("لا نشر الآن — المزامنة غير مكتملة أو فيها تنبيه. انتظر اكتمال التحميل ثم انشر.");
+            return;
+          }
           const timeMeta = getUserLocalTimeMeta(new Date());
           const weekNum = Number(appState.currentWeek) || 6;
           const existingArchive = loadWeeklyArchive();
@@ -11049,6 +11418,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             resultsStopped: null,
             supervisors: JSON.parse(JSON.stringify(appState.supervisors)),
             teamEvaluations: JSON.parse(JSON.stringify(appState.teamEvaluations)),
+            officers: JSON.parse(JSON.stringify(appState.officers || {})), // AUDIT92-53: snapshot at publish time
             schedule: JSON.parse(JSON.stringify(normalizeScheduleItems(appState.schedule || [])))
           };
           localStorage.setItem(PUBLISHED_STORAGE_KEY, JSON.stringify(snapshot));
@@ -11061,7 +11431,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           // archive replacement waits for the answer. (The automatic
           // rollover path keeps calling archiveCurrentResults(true)
           // without asking — it is automatic.)
-          if (alreadyArchivedForWeek) {
+          if (false && alreadyArchivedForWeek) { // AUDIT92-78: cancelling archive-replace left published != archive; archive is now automatic and completeness-guarded (22)
             const pubOk = typeof window.__nafCloud?.pushDiff === "function"
               ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
             logAudit("publish", `الأسبوع ${weekNum}`);
@@ -11287,7 +11657,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           if (typeof window.__nafCloud?.fetchKeys !== "function" || typeof window.__nafCloud?.deleteChildren !== "function") return;
           window.__nafCloud.fetchKeys("backups_v1").then((keys) => {
             if (!Array.isArray(keys) || keys.length <= 30) return;
-            const stamp = (k) => { const m = String(k).match(/(\d{10,})/); return m ? Number(m[1]) : 0; };
+            const stamp = (k) => window.__nafAudit92Rest.backupStamp(k); // AUDIT92-25
             const sorted = keys.slice().sort((a, b) => stamp(b) - stamp(a));
             const doomed = sorted.slice(30);
             if (doomed.length) window.__nafCloud.deleteChildren("backups_v1", doomed);
@@ -11653,9 +12023,22 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             try { localStorage.setItem(PUBLISHED_SCHEDULE_STORAGE_KEY, JSON.stringify(found.publishedSchedule)); } catch (_) {}
             publishedSchedule = loadPublishedSchedule();
           }
+          // AUDIT92-57: keep current tombstones so restore cannot resurrect
+          // officers deleted after the backup; toast only after cloud ack.
+          try {
+            const _curTombs = new Set([...(appState.deletedOfficerKeys || []), ...(data.deletedOfficerKeys || [])]);
+            appState.deletedOfficerKeys = Array.from(_curTombs);
+            OFFICER_DIVISIONS.forEach((dv) => {
+              if (Array.isArray(appState.officers[dv])) appState.officers[dv] = appState.officers[dv].filter((o) => !window.__nafAudit92Rest.officerTombstoned(dv, o, _curTombs)); // AUDIT92-58r2
+            });
+          } catch (_) {}
           saveState(false);
           renderAll();
-          showToast("تم استرجاع النسخة الاحتياطية.");
+          (async () => {
+            let ok = false;
+            try { ok = typeof window.__nafCloud?.pushDiff === "function" && (await window.__nafCloud.pushDiff(buildPortalPayload())) !== false; } catch (_) {}
+            showToast(ok ? "تم استرجاع النسخة الاحتياطية وتأكيده في السحابة." : "استُرجعت النسخة محلياً فقط — لم يؤكدها الخادم بعد.");
+          })();
         });
       }
 
@@ -11780,6 +12163,14 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           if (!writeOk) { showToast("تعذّرت كتابة البيانات المسترجعة — التخزين المحلي ممتلئ غالباً."); return; }
           stateCorruptionDetected = false;
           appState = loadState();
+          // AUDIT92-57r2: selective restore keeps current tombstones too.
+          try {
+            const _selTombs = new Set([...(appState.deletedOfficerKeys || []), ...((src && src.deletedOfficerKeys) || [])]);
+            appState.deletedOfficerKeys = Array.from(_selTombs);
+            if (has("officers")) OFFICER_DIVISIONS.forEach((dv) => {
+              if (Array.isArray(appState.officers[dv])) appState.officers[dv] = appState.officers[dv].filter((o) => !window.__nafAudit92Rest.officerTombstoned(dv, o, _selTombs));
+            });
+          } catch (_) {}
           if (has("schedule")) {
             if (ctx.kind === "backup" && ctx.publishedSchedule && Array.isArray(ctx.publishedSchedule.schedule)) {
               try { localStorage.setItem(PUBLISHED_SCHEDULE_STORAGE_KEY, JSON.stringify(ctx.publishedSchedule)); } catch (_) {}
@@ -11797,7 +12188,12 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           renderAll();
           closeModal("restoreScopeModal");
           closeModal("backupModal");
-          showToast("تم استرجاع: " + names + ".");
+          // AUDIT92-57r2: success toast only after cloud acknowledgement.
+          (async () => {
+            let ok = false;
+            try { ok = typeof window.__nafCloud?.pushDiff === "function" && (await window.__nafCloud.pushDiff(buildPortalPayload())) !== false; } catch (_) {}
+            showToast(ok ? "تم استرجاع: " + names + " وتأكيده في السحابة." : "استُرجع محلياً فقط: " + names + " — لم يؤكده الخادم بعد.");
+          })();
         });
       }
 
@@ -11920,8 +12316,9 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           // within the last 2 minutes) exempts the burst guard in the
           // cloud module; routine saves never carry this flag.
           ...(window.__nafBulkIntentAt && Date.now() - window.__nafBulkIntentAt < 120000 ? { __bulkIntent: true } : {}),
+          __saveGen: window.__nafSaveGen || 0, // AUDIT92-51r2
           state: appState,
-          archive: loadWeeklyArchive(),
+          archive: window.__nafAudit92Rest.archiveUnion(loadWeeklyArchive(), (() => { try { return JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY + "__overflow_backup") || "[]"); } catch (_) { return []; } })()).filter((e) => !(e && e.__seedOnly)), // AUDIT92-56 seed never pushed over real data; 79r2 overflow weeks stay in the payload, never diff-deleted
           audit: loadAuditLog(),
           updatedAt: new Date(getSyncedTimeMs()).toISOString()
         };
@@ -11929,7 +12326,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         // failed unfreeze push cannot leave the remote flag stuck on.
         payload.frozen = isFrozen() ? frozenState : null;
         if (hasPublishedResults()) payload.published = publishedSnapshot;
-        if (hasPublishedSchedule()) payload.publishedSchedule = publishedSchedule;
+        if (hasPublishedSchedule() || (publishedSchedule && publishedSchedule.emptyByIntent === true)) payload.publishedSchedule = publishedSchedule;
         return payload;
       }
 
@@ -12353,17 +12750,19 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
 
       let stateCorruptionDetected = false;
       function officerDeletionKey(div, name) { return div + "|" + String(name || "").trim().toLowerCase(); }
-      function registerOfficerDeletion(div, name) {
+      function registerOfficerDeletion(div, name, officerId) {
         if (!Array.isArray(appState.deletedOfficerKeys)) appState.deletedOfficerKeys = [];
-        const k = officerDeletionKey(div, name);
+        // AUDIT92-58r2: tombstone by stable id when known (namesake-safe);
+        // name key only as fallback for id-less legacy records.
+        const k = officerId ? window.__nafAudit92Rest.officerIdTombstoneKey(div, officerId) : officerDeletionKey(div, name);
         if (k.length > 4 && !appState.deletedOfficerKeys.includes(k)) {
-          appState.deletedOfficerKeys = [...appState.deletedOfficerKeys, k].slice(-300);
+          appState.deletedOfficerKeys = [...appState.deletedOfficerKeys, k]; // AUDIT92-26: no cap trim
         }
       }
 
-      function loadState() {
+      function loadState(_rawOverride) {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
+          const raw = _rawOverride !== undefined ? _rawOverride : localStorage.getItem(STORAGE_KEY); // AUDIT92-17r2
           if (!raw) return createDefaultState();
           const parsed = JSON.parse(raw);
           const def = createDefaultState();
@@ -12462,17 +12861,17 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             : createDefaultSchedule();
 
           const officers = normalizeOfficers(parsed.officers);
-          const deletedOfficerKeys = Array.isArray(parsed.deletedOfficerKeys) ? parsed.deletedOfficerKeys.filter((x) => typeof x === "string").slice(-300) : [];
+          const deletedOfficerKeys = Array.isArray(parsed.deletedOfficerKeys) ? parsed.deletedOfficerKeys.filter((x) => typeof x === "string") : []; // AUDIT92-26
           if (deletedOfficerKeys.length) {
             const tombSet = new Set(deletedOfficerKeys);
             OFFICER_DIVISIONS.forEach((dv) => {
-              if (Array.isArray(officers[dv])) officers[dv] = officers[dv].filter((o) => !tombSet.has(officerDeletionKey(dv, o.name)));
+              if (Array.isArray(officers[dv])) officers[dv] = officers[dv].filter((o) => !window.__nafAudit92Rest.officerTombstoned(dv, o, tombSet)); // AUDIT92-58r2
             });
           }
           const officerAudit = normalizeOfficerAudit(parsed.officerAudit);
           const officerMeetingDays = normalizeOfficerMeetingDays(parsed.officerMeetingDays);
 
-          return { currentWeek: curWeek, availableWeeks: weeks, supervisors, teamEvaluations, schedule, officers, officerAudit, officerMeetingDays, lastRolloverWeek: Number(parsed.lastRolloverWeek) || 0, lastRolloverDayKey: typeof parsed.lastRolloverDayKey === "string" ? parsed.lastRolloverDayKey : "", deletedArchiveIds: Array.isArray(parsed.deletedArchiveIds) ? parsed.deletedArchiveIds.filter((x) => typeof x === "string").slice(-200) : [], deletedOfficerKeys };
+          return { currentWeek: curWeek, availableWeeks: weeks, supervisors, teamEvaluations, schedule, officers, officerAudit, officerMeetingDays, lastRolloverWeek: Number(parsed.lastRolloverWeek) || 0, lastRolloverDayKey: typeof parsed.lastRolloverDayKey === "string" ? parsed.lastRolloverDayKey : "", deletedArchiveIds: window.__nafAudit92Rest.dedupeStrings(Array.isArray(parsed.deletedArchiveIds) ? parsed.deletedArchiveIds : []), deletedOfficerKeys: window.__nafAudit92Rest.dedupeStrings(deletedOfficerKeys) }; // AUDIT92-26r2: no cap, dedupe only
         } catch (_) {
           // v6.2.0: a corrupt local state must never silently become the
           // defaults (a later save would push them to the cloud). Keep the
@@ -16371,7 +16770,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             const tombstoned = tombs.includes(rawItem.id) || tombs.some((t) => tombstoneWeekNumber(t) === wNum);
             if (!existingWeeks.has(wNum) && !tombstoned) {
               seededList.push({
-                ...rawItem,
+                ...rawItem, __seedOnly: true, // AUDIT92-56
                 // v1.3.9 (Phase 3, B27): archive seed entries carry the 9
                 // standard appointments — the standard schedule, not
                 // invented data (same 9 as createDefaultSchedule()).
@@ -16384,12 +16783,7 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           // v1.3.9 (Phase 3, B27): backfill the standard 9-appointment
           // schedule into entries seeded before this version (they had none).
           let _schedBackfilled = false;
-          existing.forEach((e) => {
-            if (e && (!Array.isArray(e.schedule) || !e.schedule.length)) {
-              e.schedule = JSON.parse(JSON.stringify(normalizeScheduleItems(createDefaultSchedule())));
-              _schedBackfilled = true;
-            }
-          });
+          // AUDIT92-56: no invented schedule backfill into real entries.
           if (seededList.length) {
             const combined = [...seededList, ...existing].sort(
               (a, b) => Number(b.weekNumber) - Number(a.weekNumber)
@@ -16639,8 +17033,29 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
         if (isFrozen()) { showToast("الموقع مجمّد — التصفير متوقف مؤقتاً."); return; }
         const endingWeek = Number(appState.currentWeek) || 6;
         const nextWeek = endingWeek + 1;
+        // AUDIT92-24r2: the SERVER guard is read too — another device may
+        // already have rolled this week while this tab was stale.
+        const _remoteGuard = (window.__nafCloud && typeof window.__nafCloud.rolloverGuard === "function") ? window.__nafCloud.rolloverGuard() : null;
+        if (window.__nafAudit92Rest.remoteRolloverBlocked(_remoteGuard, endingWeek, getLocalDayKey())) {
+          showToast("يبدو أن التصفير نُفّذ أصلاً من جهاز آخر أو أن الأسبوع تقدّم في السحابة — رُفض التصفير. حدّث الصفحة ثم تحقق.");
+          try { logAudit("rollover_blocked_remote", `الأسبوع ${endingWeek}`); } catch (_) {}
+          return;
+        }
+        // AUDIT92-24: the stamped guard is read — a same-day second rollover is refused.
+        if (window.__nafAudit92Rest.rolloverBlocked(appState.lastRolloverWeek, appState.lastRolloverDayKey, endingWeek, getLocalDayKey())) {
+          showToast("سبق تنفيذ التصفير اليوم — رُفض تصفير ثانٍ في نفس اليوم حمايةً من التكرار. إن كان مقصوداً فعلاً فانتظر الغد أو راجع المسؤول.");
+          try { logAudit("rollover_blocked_repeat", `الأسبوع ${endingWeek}`); } catch (_) {}
+          return;
+        }
         window.__nafBulkIntentAt = Date.now();
-        openConfirm("تصفير وبدء أسبوع جديد", `سيُؤرشف الأسبوع ${endingWeek} بكل بياناته أولاً، ثم تُصفّر جداول الإشراف والتقييمات وحضور الضباط ويبدأ الأسبوع ${nextWeek}. هل أنت متأكد؟`, () => {
+        openConfirm("تصفير وبدء أسبوع جديد", `سيُؤرشف الأسبوع ${endingWeek} بكل بياناته أولاً، ثم تُصفّر جداول الإشراف والتقييمات وحضور الضباط ويبدأ الأسبوع ${nextWeek}. هل أنت متأكد؟`, async () => {
+          // AUDIT92-24r2: re-check the server guard at confirm time.
+          const _rg2 = (window.__nafCloud && typeof window.__nafCloud.rolloverGuard === "function") ? window.__nafCloud.rolloverGuard() : null;
+          if (window.__nafAudit92Rest.remoteRolloverBlocked(_rg2, endingWeek, getLocalDayKey())) {
+            showToast("نُفّذ التصفير من جهاز آخر أثناء التأكيد — أُلغي تصفير هذا الجهاز. حدّث الصفحة.");
+            try { logAudit("rollover_blocked_remote_confirm", `الأسبوع ${endingWeek}`); } catch (_) {}
+            return;
+          }
           window.__nafBulkIntentAt = Date.now();
           // savefix: a full safety backup (local + cloud) BEFORE archiving
           // and zeroing — the same guard every other destructive flow uses.
@@ -16671,6 +17086,29 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
             try { logAudit("rollover_aborted", `الأسبوع ${endingWeek} — تعذّرت الأرشفة فأُجّل التدوير`); } catch (_) {}
             showToast("تعذّرت أرشفة الأسبوع الحالي (التخزين ممتلئ غالباً) — أُلغي التصفير حتى لا تضيع البيانات.");
             return;
+          }
+          // AUDIT92-24: with the atomicReset flag ON, claim this week's
+          // reset on the server BEFORE any destructive zeroing (archive
+          // + backup above are already done and are harmless/idempotent
+          // if we abort here). A failed/already-claimed claim aborts the
+          // rollover with the tables untouched and the guard stamps
+          // restored, so a retry stays possible. Flag OFF: this block
+          // is skipped entirely and the legacy path runs unchanged.
+          if (window.__nafFlags && window.__nafFlags.atomicReset) {
+            try {
+              if (!window.__nafCloud || typeof window.__nafCloud.claimReset !== "function")
+                throw Object.assign(new Error("claimReset unavailable"), { code: "naf/no-claim" });
+              await window.__nafCloud.claimReset(endingWeek, nextWeek);
+            } catch (claimErr) {
+              appState.lastRolloverWeek = prevRolloverWeek;
+              appState.lastRolloverDayKey = prevRolloverDayKey;
+              const already = claimErr && claimErr.code === "naf/reset-already-claimed";
+              try { logAudit(already ? "rollover_claim_already" : "rollover_claim_failed", `الأسبوع ${endingWeek} — ${(claimErr && (claimErr.code || claimErr.message)) || claimErr}`); } catch (_) {}
+              showToast(already
+                ? `تصفير الأسبوع ${endingWeek} مُطالب به أصلاً من جهاز آخر — أُلغي تصفير هذا الجهاز دون لمس الجداول. حدّث الصفحة ثم تحقق.`
+                : `تعذّرت مطالبة التصفير الذرّية للأسبوع ${endingWeek} — أُلغي التصفير دون تصفير أي جدول. تحقق من الاتصال ثم أعد المحاولة.`);
+              return;
+            }
           }
           appState.supervisors.forEach((sup) => {
             sup.periods = Array(12).fill("");
@@ -16798,8 +17236,10 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
           // the officers tab, not the whole page.
           renderAll("officers");
           showUndoBar(`حضور «${target.name}» (${fieldLabel}): ${oldV || "فارغ"} ← ${nextV || "فارغ"}`, () => {
-            if (isMeeting) target.meeting = oldV;
-            else { if (!target.attendance[day]) target.attendance[day] = {}; target.attendance[day][el] = oldV; }
+            const _liveOff = (appState.officers[div] || []).find((x) => String(x.id) === String(target.id)); // AUDIT92-59
+            if (!_liveOff) { showToast("تعذّر التراجع — تغيّرت البيانات بالمزامنة."); return; }
+            if (isMeeting) _liveOff.meeting = oldV;
+            else { if (!_liveOff.attendance[day]) _liveOff.attendance[day] = {}; _liveOff.attendance[day][el] = oldV; }
             logOfficerAudit({ division: div, type: "attendance", officer: target.name, field: fieldLabel, oldValue: nextV || "فارغ", newValue: oldV || "فارغ" });
             markDirty();
             saveState(false);
@@ -21497,8 +21937,17 @@ ${cmaOwnOnly ? othersHtml : `
             return;
           }
           const maxId = appState.supervisors.reduce((acc, s) => Math.max(acc, Number(s.id) || 0), 0);
+          // AUDIT92-58r2: archived supervisor ids count too — a deleted
+          // supervisor whose id lives in the archive is never recycled.
+          let _archMaxId = 0;
+          try { loadWeeklyArchive().forEach((e) => (e.supervisors || []).forEach((s) => { _archMaxId = Math.max(_archMaxId, Number(s.id) || 0); })); } catch (_) {}
+          // AUDIT92-58: persistent counter — a deleted max id is never recycled.
+          let _supCounter = 0;
+          try { _supCounter = Number(localStorage.getItem("naf_sup_id_counter")) || 0; } catch (_) {}
+          const _nextSupId = Math.max(maxId, _supCounter, _archMaxId) + 1; // AUDIT92-58r2
+          try { localStorage.setItem("naf_sup_id_counter", String(_nextSupId)); } catch (_) {}
           const newSup = {
-            id: maxId + 1,
+            id: _nextSupId,
             rank: SUP_RANK_WHITELIST.includes(rankEl?.value) ? rankEl.value : "",
             name: nameVal,
             team: ALL_TEAMS_IN_SHEET.includes(teamEl?.value) ? teamEl.value : "[FBI]",
@@ -21957,7 +22406,7 @@ ${cmaOwnOnly ? othersHtml : `
                   // v1.3.9 (Phase 3, A4): never splice an invalid index.
                   const _delIdx = officerIndexById(div, offId, idx);
                   if (_delIdx < 0 || _delIdx >= appState.officers[div].length) return;
-                  registerOfficerDeletion(div, appState.officers[div][_delIdx].name);
+                  registerOfficerDeletion(div, appState.officers[div][_delIdx].name, appState.officers[div][_delIdx].id); // AUDIT92-58r2
                   appState.officers[div].splice(_delIdx, 1);
                   markDirty();
                   saveState(false);
@@ -22036,7 +22485,7 @@ ${cmaOwnOnly ? othersHtml : `
                     // v2.3: the join time to PPU is recorded automatically
                     // at the moment of the demotion.
                     logOfficerAudit({ division: div, type: "transfer", officer: target.name, field: "النقل إلى PPU", oldValue: `${div} (Rank ${OFFICER_DIVISION_RANKS[div]})`, newValue: `PPU — انضمام ${formatUserDateTime(new Date())}` });
-                    if (liveIdx >= 0 && liveIdx < appState.officers[div].length) { registerOfficerDeletion(div, liveTarget.name); appState.officers[div].splice(liveIdx, 1); }
+                    if (liveIdx >= 0 && liveIdx < appState.officers[div].length) { registerOfficerDeletion(div, liveTarget.name, liveTarget.id); appState.officers[div].splice(liveIdx, 1); } // AUDIT92-58r2
                     markDirty();
                     saveState(false);
                     renderAll();
@@ -22100,6 +22549,10 @@ ${cmaOwnOnly ? othersHtml : `
               if (newName !== target.name) {
                 if (e.type === "change") logOfficerAudit({ division: div, type: "edit", officer: target.name, field: "الاسم", oldValue: target.name, newValue: newName });
                 target.name = newName;
+                if (Array.isArray(appState.deletedOfficerKeys)) {
+                  const _k = officerDeletionKey(div, newName);
+                  appState.deletedOfficerKeys = appState.deletedOfficerKeys.filter((x) => x !== _k);
+                }
                 markDirty();
                 saveState(false);
                 if (e.type === "change") renderAll();
@@ -22533,9 +22986,18 @@ ${cmaOwnOnly ? othersHtml : `
           if (!withButtonCooldown(ev.currentTarget, 3000, "archive-save")) return;
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
-          const doArchive = () => {
+          const doArchive = async () => {
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
+            let cloudOk = false;
+            try {
+              cloudOk = typeof window.__nafCloud?.pushDiff === "function"
+                && (await window.__nafCloud.pushDiff(buildPortalPayload())) !== false;
+            } catch (_) { cloudOk = false; }
+            if (!cloudOk) {
+              showToast("حُفظ الأرشيف محلياً فقط — لم يؤكده الخادم بعد. أعد المحاولة عند عودة الاتصال.");
+              return;
+            }
             renderTwoWeeksComparison();
             showToast(`تم حفظ جدول الأسبوع ${entry.weekNumber} بكل بياناته في (${entry.savedAtFormatted}).`);
           };
@@ -22562,9 +23024,18 @@ ${cmaOwnOnly ? othersHtml : `
           if (!withButtonCooldown(ev.currentTarget, 3000, "archive-save-modal")) return;
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
-          const doArchive = () => {
+          const doArchive = async () => {
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
+            let cloudOk = false;
+            try {
+              cloudOk = typeof window.__nafCloud?.pushDiff === "function"
+                && (await window.__nafCloud.pushDiff(buildPortalPayload())) !== false;
+            } catch (_) { cloudOk = false; }
+            if (!cloudOk) {
+              showToast("حُفظ الأرشيف محلياً فقط — لم يؤكده الخادم بعد. أعد المحاولة عند عودة الاتصال.");
+              return;
+            }
             renderArchiveModalList();
             renderTwoWeeksComparison();
             showToast(`تم حفظ جدول الأسبوع ${entry.weekNumber} (${entry.savedAtFormatted}).`);
@@ -22872,6 +23343,7 @@ ${cmaOwnOnly ? othersHtml : `
             () => {
               if (!autoBackup("قبل إعادة ضبط البيانات إلى الافتراضي")) { showToast("تعذّرت النسخة الاحتياطية التمهيدية — أُلغي الإجراء حمايةً لبياناتك. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
               logAudit("reset", `الأسبوع ${Number(appState.currentWeek) || 6}`);
+              window.__nafBulkIntentAt = Date.now(); // AUDIT92-57
               appState = createDefaultState();
               stateCorruptionDetected = false;
               saveState(false);
@@ -22909,7 +23381,9 @@ ${cmaOwnOnly ? othersHtml : `
           markDirty();
           renderSupervisionTable();
           showUndoBar(`حضور «${sup.name}»: ${cur || "فارغ"} ← ${nextV || "فارغ"}`, () => {
-            sup.periods[pSlot] = cur;
+            const _live = appState.supervisors.find((x) => String(x.id) === String(sup.id)); // AUDIT92-59: no orphan undo
+            if (!_live) { showToast("تعذّر التراجع — تغيّرت البيانات بالمزامنة."); return; }
+            _live.periods[pSlot] = cur;
             markDirty();
             renderSupervisionTable();
           });
@@ -23112,6 +23586,12 @@ ${cmaOwnOnly ? othersHtml : `
               return;
             }
             const advKey = btn.getAttribute("data-toggle-adv");
+            // AUDIT92-59: a CMA toggles only his own inclusion (the other
+            // advisor's eval doc is out of scope and would fail silently).
+            if ((currentRole === "CMA1" || currentRole === "CMA2") && advKey !== currentRole) {
+              showToast("لا يمكنك تغيير احتساب المستشار الآخر — احتسابك أنت فقط.");
+              return;
+            }
             const tData = appState.teamEvaluations[team];
             if (!tData || !tData.advisors[advKey]) return;
 
@@ -23332,8 +23812,19 @@ ${cmaOwnOnly ? othersHtml : `
             if (nafCanonStr(remoteData.state) !== nafCanonStr(appState)) {
               // v16.3.4: keep the local schedule if the remote payload has none.
               const prevLocalSchedule = Array.isArray(appState.schedule) ? [...appState.schedule] : [];
-              localStorage.setItem(STORAGE_KEY, incomingStr);
-              appState = loadState();
+              // AUDIT92-17: preserve any leader draft before viewer adoption overwrites the shared key.
+              try {
+                const _prevRaw = localStorage.getItem(STORAGE_KEY);
+                const _sess = sessionStorage.getItem("glendale_active_role");
+                if (_prevRaw && _prevRaw !== incomingStr && _sess && _sess !== "VIEWER") {
+                  localStorage.setItem(STORAGE_KEY + "__leader_draft_backup", _prevRaw);
+                }
+              } catch (_) {}
+              // AUDIT92-17r2: viewer adoption writes its OWN key — the
+              // leader draft on the shared key is never overwritten.
+              const _adoptKey = currentRole === "VIEWER" ? STORAGE_KEY + "__viewer_state" : STORAGE_KEY;
+              localStorage.setItem(_adoptKey, incomingStr);
+              appState = loadState(incomingStr);
               // v17.2: never let a remote schedule wipe real local appointments —
               // keep the local schedule when the remote has none, has an empty one,
               // or is only the untouched default week while local has custom items
@@ -23345,7 +23836,7 @@ ${cmaOwnOnly ? othersHtml : `
                 appState.schedule = prevLocalSchedule;
                 // v16.3.8: persist the restored schedule locally, or the next
                 // reload (before any save) loses it again.
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+                try { localStorage.setItem(currentRole === "VIEWER" ? STORAGE_KEY + "__viewer_state" : STORAGE_KEY, JSON.stringify(appState)); } catch (_) {} // AUDIT92-17r2
               }
               changed = true;
             }
@@ -23385,8 +23876,8 @@ ${cmaOwnOnly ? othersHtml : `
           // v1.3.8 (F20): adopt tombstones learned from the remote state
           // so the deletion survives locally even before the next push.
           if (tombstones.size > (appState.deletedArchiveIds || []).length) {
-            appState.deletedArchiveIds = Array.from(tombstones).slice(-200);
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+            appState.deletedArchiveIds = Array.from(tombstones); // AUDIT92-26
+            try { localStorage.setItem(currentRole === "VIEWER" ? STORAGE_KEY + "__viewer_state" : STORAGE_KEY, JSON.stringify(appState)); } catch (_) {} // AUDIT92-17r2
             // v1.3.9 (Phase 3, A13): the tombstone set changed while the
             // archive raw string did not — drop the in-memory archive cache.
             archiveCache = null;
@@ -23401,17 +23892,17 @@ ${cmaOwnOnly ? othersHtml : `
           ]);
           if (offTombs.size) {
             const grew = offTombs.size > (appState.deletedOfficerKeys || []).length;
-            appState.deletedOfficerKeys = Array.from(offTombs).slice(-300);
+            appState.deletedOfficerKeys = Array.from(offTombs); // AUDIT92-26
             let filtered = false;
             OFFICER_DIVISIONS.forEach((dv) => {
               if (Array.isArray(appState.officers[dv])) {
                 const beforeN = appState.officers[dv].length;
-                appState.officers[dv] = appState.officers[dv].filter((o) => !offTombs.has(officerDeletionKey(dv, o.name)));
+                appState.officers[dv] = appState.officers[dv].filter((o) => !window.__nafAudit92Rest.officerTombstoned(dv, o, offTombs)); // AUDIT92-58r2
                 if (appState.officers[dv].length !== beforeN) filtered = true;
               }
             });
             if (grew || filtered) {
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+              try { localStorage.setItem(currentRole === "VIEWER" ? STORAGE_KEY + "__viewer_state" : STORAGE_KEY, JSON.stringify(appState)); } catch (_) {} // AUDIT92-17r2
               changed = true;
             }
           }
@@ -23516,7 +24007,7 @@ ${cmaOwnOnly ? othersHtml : `
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, orderBy, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // V2 platform module — Firestore + Firebase Auth adapter.
     // Replaces the RTDB whole-state sync of V1. The main script keeps its
@@ -23535,8 +24026,7 @@ ${cmaOwnOnly ? othersHtml : `
       projectId: "glendale-naf",
       storageBucket: "glendale-naf.firebasestorage.app",
       messagingSenderId: "257498597709",
-      appId: "1:257498597709:web:d0a34847ec14ee35a9cf04",
-      measurementId: "G-S4ERVYBZVF"
+      appId: "1:257498597709:web:3415b7d18c4bd5cfe9c4c5"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -23711,7 +24201,7 @@ ${cmaOwnOnly ? othersHtml : `
         // a deletion tombstone is hidden in the UI. Filtering here too
         // keeps base and payload identical for that record, so a routine
         // save can never diff it as a deletion of the stored document.
-        if (store.tombstones && store.tombstones.has(div + "|" + String(o.name || "").trim().toLowerCase())) return;
+        if (window.__nafAudit92Rest.officerTombstoned(div, o, store.tombstones)) return; // AUDIT92-58r2
         out[div].push(o);
       });
       return out;
@@ -23761,7 +24251,7 @@ ${cmaOwnOnly ? othersHtml : `
         });
         if (t.__publicAgg && t.__publicAgg.evaluated) score += 10;
       });
-      if (entry.id === "week_" + Number(entry.weekNumber)) score += 500;
+      if (entry.id === "week_" + Number(entry.weekNumber)) score += 1; // AUDIT92-79 tiebreak (module copy)
       const ts = Date.parse(entry.savedAtIso || "");
       if (Number.isFinite(ts)) score += ts / 1e13;
       return score;
@@ -23975,6 +24465,7 @@ ${cmaOwnOnly ? othersHtml : `
         }
       }
       lastLocal = next;
+      window.__nafBaseSaveGen = window.__nafSaveGen || 0; // AUDIT92-51r2
     }
     function maybeRefreshBase(assembled) {
       if (pushActive > 0) return; // a push is diffing against the base right now
@@ -24040,9 +24531,12 @@ ${cmaOwnOnly ? othersHtml : `
         maybeBackfillScheduleMirror();
         maybeBackfillPublicAgg();
         if (!force && c === lastDeliveredCanon) return;
+        // AUDIT92-18/51: fingerprint only after successful delivery; if the
+        // app handler is not registered yet (pre-DOMContentLoaded), retry.
+        if (typeof window.onRemoteFirebaseUpdate !== "function") { setTimeout(() => deliver(true), 300); return; }
+        window.onRemoteFirebaseUpdate(assembled);
         lastDeliveredCanon = c;
-        if (typeof window.onRemoteFirebaseUpdate === "function") window.onRemoteFirebaseUpdate(assembled);
-      } catch (_) {}
+      } catch (e) { try { console.error("[naf-cloud] deliver failed, will redeliver", e); } catch (_) {} }
     }
     // One-time public-mirror backfill: signed-out viewers cannot read
     // meta/schedule, so publishedSchedule must also live in
@@ -24123,7 +24617,7 @@ ${cmaOwnOnly ? othersHtml : `
       if (!db || unsubs.has(name)) return;
       try {
         const un = onSnapshot(ref, (snap) => { readyOnce.add(name); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
-          (err) => { detach(name); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
+          (err) => { detach(name); readyOnce.delete(name); window.__nafCloudReady = false; /* AUDIT92-14: dead listener invalidates completeness and reattaches */ setTimeout(() => attach(name, ref, onNext), 5000); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
         unsubs.set(name, un);
       } catch (_) { showSyncAlert("listener", name); }
     }
@@ -24240,6 +24734,35 @@ ${cmaOwnOnly ? othersHtml : `
       if (e.target && e.target.id === "officerAuditMoreBtn") window.__nafAuditEnsure200("officerAudit");
       if (e.target && e.target.id === "auditMoreBtn") window.__nafAuditEnsure200("audit");
     });
+    // AUDIT92-26: warn COL1 once per session when the officer-tombstone
+    // count reaches the threshold (500). Banner only — no trimming, no
+    // data change; retention stays a COL1 decision.
+    let __tombstoneWarnShown = false;
+    function maybeWarnTombstoneCount(count) {
+      try {
+        if (__tombstoneWarnShown || authRole !== "COL1") return;
+        if (!window.__nafAudit92Rest.tombstoneWarn(count)) return;
+        try {
+          if (sessionStorage.getItem("naf_tombstone_warn_500")) { __tombstoneWarnShown = true; return; }
+          sessionStorage.setItem("naf_tombstone_warn_500", "1");
+        } catch (_) {}
+        __tombstoneWarnShown = true;
+        if (!document.body) return;
+        const el = document.createElement("div");
+        el.id = "nafTombstoneWarn";
+        el.setAttribute("role", "alert");
+        el.style.cssText = "position:fixed;inset-inline:12px;bottom:88px;z-index:99998;background:#451a03;color:#fed7aa;border:1px solid rgba(245,158,11,.6);border-radius:12px;padding:10px 12px;font:600 13px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center;justify-content:space-between";
+        const txt = document.createElement("span");
+        txt.textContent = "تنبيه COL1: عدد علامات حذف الضباط (tombstones) بلغ " + Number(count) +
+          " (الحد 500). لا تُحذف تلقائياً — راجع الاحتفاظ بها عند الحاجة.";
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.textContent = "فهمت";
+        btn.style.cssText = "background:transparent;border:1px solid rgba(254,215,170,.6);color:#fed7aa;border-radius:8px;padding:4px 10px;font:700 12px system-ui;cursor:pointer;flex:none";
+        btn.onclick = () => el.remove();
+        el.appendChild(txt); el.appendChild(btn);
+        document.body.appendChild(el);
+      } catch (_) {}
+    }
     function attachSignedIn() {
       // J1: signed-in roles read the raw published/archive team docs
       // (unchanged visibility); the viewer aggregate stays attached for
@@ -24254,6 +24777,7 @@ ${cmaOwnOnly ? othersHtml : `
         const set = new Set();
         s.forEach((d) => { const v = d.data() || {}; if (v.division && v.nameKey) set.add(v.division + "|" + v.nameKey); });
         store.tombstones = set;
+        maybeWarnTombstoneCount(set.size); // AUDIT92-26
       });
       attach("teams", colDocs("teams"), (s) => {
         s.forEach((d) => {
@@ -24379,8 +24903,10 @@ ${cmaOwnOnly ? othersHtml : `
         if (!(k in t)) dels.push(prefix ? prefix + "." + k : k);
       });
     }
-    function pathUnsafe(sets, dels) {
-      const bad = (p) => p.split(".").some((seg) => seg.indexOf(".") >= 0 || seg.indexOf("/") >= 0 || !seg);
+    function pathUnsafe(sets, dels, baseDoc, targetDoc) {
+      // AUDIT92-76: check RAW keys (split segments can never contain '.').
+      if (window.__nafAudit92Rest.hasDottedKey(baseDoc) || window.__nafAudit92Rest.hasDottedKey(targetDoc)) return true;
+      const bad = (p) => p.split(".").some((seg) => !seg);
       return Object.keys(sets).some(bad) || dels.some(bad);
     }
     // ops: {kind: 'set'|'merge'|'update'|'delete', path, data}
@@ -24393,7 +24919,7 @@ ${cmaOwnOnly ? othersHtml : `
       const sets = {}; const dels = [];
       fieldDiff(baseDoc, targetDoc, "", sets, dels);
       if (!Object.keys(sets).length && !dels.length) return;
-      if (pathUnsafe(sets, dels)) {
+      if (pathUnsafe(sets, dels, baseDoc, targetDoc)) {
         // Never merge the whole stale document (it could clobber a
         // concurrent edit to another field): merge only the top-level
         // keys that actually changed.
@@ -24468,23 +24994,56 @@ ${cmaOwnOnly ? othersHtml : `
       try { if (typeof window.__reportSyncFailure === "function") window.__reportSyncFailure("push", msg); } catch (_) {}
     }
     async function commitOps(ops) {
+      // AUDIT92-13: no multi-batch atomicity exists; order creates/updates
+      // first, deletes next, meta/config (week marker) last, and stop at
+      // the first partially-failed chunk instead of applying later chunks
+      // over a half-applied state. Failure stays explicit (ok:false).
+      const _seenOp = new Set(); ops = ops.filter((op) => { const k = op.kind + " " + op.path; if (_seenOp.has(k)) return false; _seenOp.add(k); return true; }); // AUDIT92-13/23 dedupe
+      ops = ops.slice().sort((a, b) => {
+        const rank = (op) => op.path === "meta/config" ? 3 : op.kind === "delete" ? 2 : 1;
+        return rank(a) - rank(b);
+      });
+      // AUDIT92-13r2: preflight all ops before the first write.
+      const _preflight = window.__nafAudit92Rest.validateOps(ops);
+      if (_preflight.length) return { ok: false, wrote: false, partial: false, detail: "preflight: " + _preflight.slice(0, 6).join("; ") };
+      // AUDIT92-13r2: commit journal — intent persisted before writing,
+      // cleared only on full success, so a partial commit is detectable
+      // after a crash/reload instead of looking like a clean save.
+      try { localStorage.setItem("naf_commit_journal", JSON.stringify({ at: new Date().toISOString(), ops: ops.map((o) => o.kind + " " + o.path) })); } catch (_) {}
       let wrote = false;
       const failures = [];
-      for (let i = 0; i < ops.length; i += 400) {
-        const chunk = ops.slice(i, i + 400);
+      // AUDIT92-27: chunk by whole commit units — an officer create and
+      // its #id tombstone delete (atomic revive) always land in the same
+      // chunk and, if that chunk fails, in the same fallback batch.
+      // Splitting the pair would make the rules deny the tombstone
+      // delete (or, worse, apply the create alone).
+      const chunks = window.__nafAudit92Rest.chunkCommitUnits(ops, 400);
+      for (const chunkUnits of chunks) {
+        if (failures.length) { failures.push("aborted-remaining-chunks-after-partial-failure"); break; } // AUDIT92-13
+        const chunk = chunkUnits.flat();
         try {
           const batch = writeBatch(db);
           chunk.forEach((op) => applyOp(batch, op));
           await batch.commit();
           wrote = wrote || chunk.length > 0;
         } catch (_) {
-          // Isolate: retry one by one so a single bad or scoped-out
+          // Isolate: retry unit by unit so a single bad or scoped-out
           // document can never block (or silently kill) the rest of the
-          // save — a batch-BUILD error lands here too, per-op.
-          for (const op of chunk) {
+          // save — a batch-BUILD error lands here too, per-unit. A
+          // revive pair is retried as one batch, never op by op.
+          for (const unit of chunkUnits) {
+            // Dependent-delete skip applies to singleton deletes only:
+            // a revive pair is self-contained (its delete depends on
+            // its own create in the same batch), so it is attempted
+            // whole even after an unrelated failure — skipping just
+            // its delete would split the pair.
+            if (unit.length === 1 && window.__nafAudit92.shouldSkipDependentDelete(unit[0], failures.length)) {
+              failures.push(unit[0].path + " :: skipped-dependent-delete-after-failure");
+              continue;
+            }
             try {
               const b = writeBatch(db);
-              applyOp(b, op);
+              unit.forEach((op) => applyOp(b, op));
               await b.commit();
               wrote = true;
             } catch (e2) {
@@ -24492,26 +25051,29 @@ ${cmaOwnOnly ? othersHtml : `
               // published_teams_public rule is not published yet, dropping
               // the aggregate write must never fail the real publish —
               // the COL backfill recreates it on a later load.
-              if (isPermissionError(e2) && (op.path.indexOf("published_teams_public/") === 0 || op.path.indexOf("/teams_public/") > 0)) continue;
-              if (isPermissionError(e2) && droppable(op)) continue;
+              if (isPermissionError(e2) && unit.length === 1 && (unit[0].path.indexOf("published_teams_public/") === 0 || unit[0].path.indexOf("/teams_public/") > 0)) continue;
+              if (isPermissionError(e2) && unit.every((op) => droppable(op))) continue;
               // One automatic retry for network/conflict failures: success
-              // is the database acknowledgement, not the UI click.
+              // is the database acknowledgement, not the UI click. The
+              // whole unit is retried, so a revive pair stays atomic.
               let retried = false;
               if (!isPermissionError(e2)) {
                 await new Promise((r) => setTimeout(r, 1500));
                 try {
                   const b2 = writeBatch(db);
-                  applyOp(b2, op);
+                  unit.forEach((op) => applyOp(b2, op));
                   await b2.commit();
                   wrote = true; retried = true;
                 } catch (_) {}
               }
-              if (!retried) failures.push(op.path + " :: " + String((e2 && (e2.code || e2.message)) || e2).slice(0, 120));
+              if (!retried) unit.forEach((op) => failures.push(op.path + " :: " + String((e2 && (e2.code || e2.message)) || e2).slice(0, 120)));
             }
           }
         }
       }
-      return { ok: failures.length === 0, wrote, detail: failures.slice(0, 6).join("; ") };
+      if (!failures.length) { try { localStorage.removeItem("naf_commit_journal"); } catch (_) {} }
+      else { try { window.__nafCommitPartial = { at: new Date().toISOString(), failures: failures.slice(0, 6) }; } catch (_) {} }
+      return { ok: failures.length === 0, wrote, partial: failures.length > 0 && wrote, detail: failures.slice(0, 6).join("; ") };
     }
 
     function officersMapOf(state) {
@@ -24555,6 +25117,11 @@ ${cmaOwnOnly ? othersHtml : `
       return [pf, nf];
     }
     function diffStateSections(ops, prev, next) {
+      // AUDIT92-58: duplicate ids would silently drop records in map diff.
+      const _dupSup = window.__nafAudit92Rest.duplicateIds(next.state && next.state.supervisors);
+      const _dupOff = [];
+      if (next.state && next.state.officers) Object.keys(next.state.officers).forEach((d) => _dupOff.push(...window.__nafAudit92Rest.duplicateIds(next.state.officers[d])));
+      if (_dupSup.length || _dupOff.length) throw new Error("duplicate-ids: supervisors=" + _dupSup.join(",") + " officers=" + _dupOff.join(","));
       // officers — `division` is derived from the document id, not user
       // data: it is put on BOTH sides of the comparison so it cancels out
       // (the assembled base strips it), while a create/set still carries
@@ -24564,14 +25131,23 @@ ${cmaOwnOnly ? othersHtml : `
         const before = prevOff.get(id);
         // A stale tab must never resurrect a leader-deleted officer: a
         // create matching an existing deletion tombstone is dropped.
-        if (!before && store.tombstones && store.tombstones.has(div + "|" + String(o.name || "").trim().toLowerCase())) return;
+        if (!before && window.__nafAudit92Rest.officerTombstoned(div, o, store.tombstones) && (next.state && Array.isArray(next.state.deletedOfficerKeys) && (next.state.deletedOfficerKeys.includes(window.__nafAudit92Rest.officerIdTombstoneKey(div, o.id)) || next.state.deletedOfficerKeys.includes(div + "|" + String(o.name || "").trim().toLowerCase())))) return; // AUDIT92-58r2
         docDiffOps(ops, "officers/" + id, before ? { ...before.doc, division: before.div } : null, { ...o, division: div }, !before);
       });
       prevOff.forEach((_, id) => { if (!nextOff.has(id)) ops.push({ kind: "delete", path: "officers/" + id }); });
       // supervisors
       const prevSup = supervisorsMapOf(prev.state && prev.state.supervisors);
       const nextSup = supervisorsMapOf(next.state && next.state.supervisors);
-      nextSup.forEach((s, id) => docDiffOps(ops, "supervisors/" + id, prevSup.get(id) || null, s, !prevSup.has(id)));
+      nextSup.forEach((s, id) => {
+        // AUDIT92-76r2: periods leaf merged cell-by-cell against the
+        // live server doc, so a concurrent cell edit survives.
+        const _remoteSup = store.supervisors.get(id);
+        const _baseSup = prevSup.get(id);
+        if (_remoteSup && _baseSup && Array.isArray(s.periods)) {
+          s = { ...s, periods: window.__nafAudit92Rest.mergeLeafCells(_baseSup.periods, s.periods, _remoteSup.periods) };
+        }
+        docDiffOps(ops, "supervisors/" + id, prevSup.get(id) || null, s, !prevSup.has(id));
+      });
       prevSup.forEach((_, id) => { if (!nextSup.has(id)) ops.push({ kind: "delete", path: "supervisors/" + id }); });
       // teams: generalNote doc + one eval doc per evaluator
       const prevTeams = (prev.state && prev.state.teamEvaluations) || {};
@@ -24596,7 +25172,17 @@ ${cmaOwnOnly ? othersHtml : `
         const idx = key.indexOf("|");
         if (idx < 1) return;
         const div = key.slice(0, idx); const name = key.slice(idx + 1);
-        ops.push({ kind: "set", path: "tombstones/" + div + "__" + name, data: { division: div, nameKey: name } });
+        // AUDIT92-27: a DIV|#oid tombstone carries officerId and
+        // officerNameLower (atomic-revive rules contract); the deleted
+        // officer's name comes from the prev state when it is there.
+        let prevName = "";
+        if (name.charAt(0) === "#") {
+          const oid = name.slice(1);
+          const hit = prevOff.get(div + "_" + oid)
+            || Array.from(prevOff.values()).find((e) => e.doc && String(e.doc.id) === oid);
+          prevName = (hit && hit.doc && hit.doc.name) || "";
+        }
+        ops.push({ kind: "set", path: "tombstones/" + div + "__" + name, data: window.__nafAudit92Rest.tombstoneCreateData(div, name, prevName) });
       });
       prevT.forEach((key) => {
         if (nextT.has(key)) return;
@@ -24618,8 +25204,8 @@ ${cmaOwnOnly ? othersHtml : `
       const sets = {}; const dels = [];
       fieldDiff(pf, nf, "", sets, dels);
       if (Object.keys(sets).length || dels.length) {
-        const data = { ...sets };
-        dels.forEach((p) => { data[p] = deleteField(); });
+        // AUDIT92-12: set(merge) treats "a.b" as a literal key; expand.
+        const data = window.__nafAudit92Rest.expandDotted(sets, dels, deleteField());
         ops.push({ kind: "merge", path: "meta/config", data });
       }
       if ("frozen" in next && canon((prev && prev.frozen) || null) !== canon(next.frozen || null)) {
@@ -24631,7 +25217,11 @@ ${cmaOwnOnly ? othersHtml : `
       const pSched = prev.state ? prev.state.schedule : undefined;
       const nSched = next.state ? next.state.schedule : undefined;
       const schedData = {};
-      if (nSched !== undefined && canon(pSched) !== canon(nSched)) schedData.schedule = clone(nSched);
+      if (nSched !== undefined && canon(pSched) !== canon(nSched)) {
+        // AUDIT92-76r2: schedule leaf merged item-by-item vs the server.
+        const _remoteSched = store.scheduleDoc && Array.isArray(store.scheduleDoc.schedule) ? store.scheduleDoc.schedule : null;
+        schedData.schedule = _remoteSched ? window.__nafAudit92Rest.mergeScheduleItems(pSched || [], clone(nSched), clone(_remoteSched)) : clone(nSched);
+      }
       if ("publishedSchedule" in next && canon(prev.publishedSchedule || null) !== canon(next.publishedSchedule || null)) {
         schedData.publishedSchedule = next.publishedSchedule ? clone(next.publishedSchedule) : {};
         ops.push({ kind: "merge", path: "published_meta/current", data: { publishedSchedule: next.publishedSchedule ? clone(next.publishedSchedule) : null } });
@@ -24651,7 +25241,9 @@ ${cmaOwnOnly ? othersHtml : `
         Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams/" + bareTeam(tk) }));
         Object.keys(p.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "published_teams_public/" + bareTeam(tk) }));
         store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
-        ops.push({ kind: "delete", path: "published_meta/current" });
+        // AUDIT92-20: hiding results must not delete published_meta (it also
+        // carries publishedSchedule + frozenState mirrors).
+        ops.push({ kind: "merge", path: "published_meta/current", data: { weekNumber: null, publishedAt: null, publishedAtFormatted: null, timezone: null, schedule: [], resultsStopped: null } });
         return;
       }
       const metaTarget = {
@@ -24670,7 +25262,8 @@ ${cmaOwnOnly ? othersHtml : `
         timezone: p.timezone != null ? p.timezone : null,
         schedule: Array.isArray(p.schedule) ? p.schedule : []
       } : null;
-      docDiffOps(ops, "published_meta/current", metaBase, metaTarget, !p);
+      if (!p && store.pubMeta) ops.push({ kind: "merge", path: "published_meta/current", data: clone(metaTarget) }); // AUDIT92-20: preserve mirrors
+      else docDiffOps(ops, "published_meta/current", metaBase, metaTarget, !p);
       const prevSup = supervisorsMapOf(p && p.supervisors); const nextSup = supervisorsMapOf(n.supervisors);
       nextSup.forEach((s, id) => docDiffOps(ops, "published_supervisors/" + id, prevSup.get(id) || null, s, !prevSup.has(id)));
       prevSup.forEach((_, id) => { if (!nextSup.has(id)) ops.push({ kind: "delete", path: "published_supervisors/" + id }); });
@@ -24693,7 +25286,7 @@ ${cmaOwnOnly ? othersHtml : `
       // never leak draft officers into the published snapshot.
       const isPublishEvent = !p || p.weekNumber !== n.weekNumber || (p.publishedAt || "") !== (n.publishedAt || "");
       if (isPublishEvent) {
-        const srcState = next.state || prev.state;
+        const srcState = (n.officers && typeof n.officers === "object") ? { officers: n.officers } : (next.state || prev.state); // AUDIT92-53
         const nextOff = officersMapOf(srcState);
         nextOff.forEach(({ doc: o }, id) => {
           const before = store.pubOfficers.get(id);
@@ -24739,6 +25332,26 @@ ${cmaOwnOnly ? othersHtml : `
       });
       prevMap.forEach((entry, id) => {
         if (nextMap.has(id)) return;
+        // AUDIT92-23: also delete subdocs only known to the server slot
+        // (e.g. officers stripped locally) so no orphans remain.
+        const _slot = store.archive.get(id);
+        if (_slot) {
+          _slot.supervisors.forEach((_, sid) => ops.push({ kind: "delete", path: "archive/" + id + "/supervisors/" + sid }));
+          _slot.teams.forEach((_, tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + tk }));
+          _slot.teamsPublic.forEach((_, tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + tk }));
+          _slot.officers.forEach((_, oid) => ops.push({ kind: "delete", path: "archive/" + id + "/officers/" + oid }));
+        }
+        // AUDIT92-23r2: duplicate-week slots under other ids are deleted
+        // with the week, or they resurrect it on the next assembly.
+        store.archive.forEach((slot, slotId) => {
+          if (slotId === id || !slot.meta || Number(slot.meta.weekNumber) !== Number(entry.weekNumber)) return;
+          slot.supervisors.forEach((_, sid) => ops.push({ kind: "delete", path: "archive/" + slotId + "/supervisors/" + sid }));
+          slot.teams.forEach((_, tk) => ops.push({ kind: "delete", path: "archive/" + slotId + "/teams/" + tk }));
+          slot.teamsPublic.forEach((_, tk) => ops.push({ kind: "delete", path: "archive/" + slotId + "/teams_public/" + tk }));
+          slot.officers.forEach((_, oid) => ops.push({ kind: "delete", path: "archive/" + slotId + "/officers/" + oid }));
+          ops.push({ kind: "delete", path: "archive/" + slotId + "/meta_schedule/schedule" });
+          ops.push({ kind: "delete", path: "archive/" + slotId });
+        });
         supervisorsMapOf(entry.supervisors).forEach((_, sid) => ops.push({ kind: "delete", path: "archive/" + id + "/supervisors/" + sid }));
         Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams/" + bareTeam(tk) }));
         Object.keys(entry.teamEvaluations || {}).forEach((tk) => ops.push({ kind: "delete", path: "archive/" + id + "/teams_public/" + bareTeam(tk) }));
@@ -24748,15 +25361,15 @@ ${cmaOwnOnly ? othersHtml : `
       });
     }
     const auditKeyOf = (e) => (e && e.ts) ? (e.ts + "|" + (e.role || "") + "|" + (e.action || "") + "|" + (e.detail || "")) : "";
-    const appendedAuditKeys = new Set();
+    const appendedAuditKeys = new Set((() => { try { return JSON.parse(localStorage.getItem("naf_appended_audit_keys") || "[]"); } catch (_) { return []; } })()); // AUDIT92-77
     function diffAudit(ops, prev, next) {
       const prevKeys = new Set((prev.audit || []).map(auditKeyOf).filter(Boolean));
       (next.audit || []).forEach((e) => {
         const k = auditKeyOf(e);
         if (!k || prevKeys.has(k) || appendedAuditKeys.has(k)) return;
-        appendedAuditKeys.add(k);
+        // AUDIT92-77: key is marked only after the commit succeeds.
         const id = "a_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
-        ops.push({ kind: "set", path: "audit/" + id, data: clone(e) });
+        ops.push({ kind: "set", path: "audit/" + id, data: clone(e), __auditKey: k });
       });
     }
 
@@ -24775,8 +25388,13 @@ ${cmaOwnOnly ? othersHtml : `
         // pinned deliberately (publishedSchedule, frozen, …) are kept.
         const arrivedBeforeComplete = !completeDelivered;
         if (arrivedBeforeComplete) { await waitForCompleteness(20000); }
+        if (arrivedBeforeComplete && !completeDelivered) { // AUDIT92-15
+          reportPushFailure("base-not-ready: completeness timeout, push refused");
+          window.__lastPushWroteChanges = false;
+          return false;
+        }
         let P = clone(payload) || {};
-        if (arrivedBeforeComplete && completeDelivered && ("state" in P) && typeof window.getCurrentPortalPayload === "function") {
+        if (arrivedBeforeComplete && completeDelivered && !P.__bulkIntent && ("state" in P) && typeof window.getCurrentPortalPayload === "function") { // AUDIT92-16: pinned bulk payload is never swapped for current
           try {
             const fresh = window.getCurrentPortalPayload();
             if (fresh && typeof fresh === "object") {
@@ -24827,6 +25445,12 @@ ${cmaOwnOnly ? othersHtml : `
         const scopedOps = ops.filter((op) => !droppable(op));
         if (droppedOps.length) {
           try { console.warn("[naf-cloud] dropped " + droppedOps.length + " out-of-scope op(s) for role " + authRole); } catch (_) {}
+          const materialDropped = droppedOps.filter((op) => window.__nafAudit92.materialOutOfScope(op));
+          if (materialDropped.length) {
+            reportPushFailure("scope-material: refused " + materialDropped.length + " out-of-scope create/delete op(s) for role " + (authRole || "signed-out") + ": " + materialDropped.map((op) => op.kind + " " + op.path).join(","));
+            window.__lastPushWroteChanges = false;
+            return false;
+          }
         }
         if (!scopedOps.length) {
           lastPushRefusedCount = 0;
@@ -24863,9 +25487,21 @@ ${cmaOwnOnly ? othersHtml : `
         const archiveDeletes = ops.filter((op) => op.kind === "delete" && op.path.indexOf("archive/") === 0);
         const refusedArchive = archiveDeletes.filter((op) => {
           const weekId = op.path.split("/")[1];
-          return !(nextDelArch.has(weekId) && !prevDelArch.has(weekId));
+          const _slot = store.archive.get(weekId);
+          return !window.__nafAudit92Rest.archiveDeleteAllowed(weekId, _slot && _slot.meta && _slot.meta.weekNumber, prevDelArch, nextDelArch); // AUDIT92-23r2
         });
         let refusedOps = [];
+        // AUDIT92-51r2: creates from a payload with no local edit since
+        // the base refreshed = stale repush over an intentional clear.
+        if (window.__nafAudit92Rest.staleCreateBlocked(P.__saveGen, window.__nafBaseSaveGen, !!P.__bulkIntent)) {
+          const staleCreates = ops.filter((op) => op.kind === "set" && (op.path.indexOf("officers/") === 0 || op.path.indexOf("supervisors/") === 0));
+          if (staleCreates.length) {
+            refusedOps = refusedOps.concat(staleCreates);
+            const keepS = ops.filter((op) => staleCreates.indexOf(op) < 0);
+            ops.length = 0; keepS.forEach((op) => ops.push(op));
+            try { console.error("[naf-cloud] stale-create guard refused " + staleCreates.length + " create op(s) from a pre-clear payload"); } catch (_) {}
+          }
+        }
         if (refusedArchive.length) {
           refusedOps = refusedOps.concat(refusedArchive);
           const keepA = ops.filter((op) => refusedArchive.indexOf(op) < 0);
@@ -24890,6 +25526,11 @@ ${cmaOwnOnly ? othersHtml : `
         }
         if (typeof navigator !== "undefined" && navigator.onLine === false) showSyncAlert("push");
         const res = await commitOps(ops);
+        if (res.ok) { // AUDIT92-77
+          let _akChanged = false;
+          ops.forEach((op) => { if (op.__auditKey && !appendedAuditKeys.has(op.__auditKey)) { appendedAuditKeys.add(op.__auditKey); _akChanged = true; } });
+          if (_akChanged) { try { localStorage.setItem("naf_appended_audit_keys", JSON.stringify(Array.from(appendedAuditKeys).slice(-500))); } catch (_) {} }
+        }
         window.__lastPushWroteChanges = res.wrote;
         if (res.ok) {
           lastPushRefusedCount = refusedOps.length;
@@ -24900,6 +25541,10 @@ ${cmaOwnOnly ? othersHtml : `
           if (refusedOps.length) showSyncAlert("push"); else clearSyncAlert("push");
           if (P.__bulkIntent && droppedOps.length) {
             reportPushFailure("scope: dropped " + droppedOps.length + " op(s) from a bulk payload for role " + (authRole || "signed-out"));
+            return false;
+          }
+          if (refusedOps.length) { // AUDIT92-51/57: any guard refusal is explicit failure, never false success
+            reportPushFailure("guard: refused " + refusedOps.length + " op(s) from a bulk payload");
             return false;
           }
         }
@@ -25068,7 +25713,7 @@ ${cmaOwnOnly ? othersHtml : `
       store.pubTeams.forEach((_, id) => ops.push({ kind: "delete", path: "published_teams/" + id }));
       store.pubTeamsPublic.forEach((_, id) => ops.push({ kind: "delete", path: "published_teams_public/" + id }));
       store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
-      ops.push({ kind: "delete", path: "published_meta/current" });
+      ops.push({ kind: "merge", path: "published_meta/current", data: { weekNumber: null, publishedAt: null, publishedAtFormatted: null, timezone: null, schedule: [], resultsStopped: null } }); // AUDIT92-20
       ops.push({ kind: "merge", path: "meta/config", data: { publishedWeek: null } });
       const res = await commitOps(ops);
       if (res.ok) { clearSyncAlert("push"); if (lastLocal) lastLocal.published = null; }
@@ -25112,6 +25757,7 @@ ${cmaOwnOnly ? othersHtml : `
       // the live table is still loading loses work).
       completeDelivered = false;
       window.__nafCloudReady = false;
+      lastLocal = null; lastDeliveredCanon = ""; // AUDIT92-15: diff base never crosses accounts
       ["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams", "officerAudit", "audit"].forEach((n) => readyOnce.delete(n));
       signedIn = !!user;
       authRole = user ? (EMAIL_TO_ROLE[user.email || ""] || "") : "";
@@ -25128,7 +25774,42 @@ ${cmaOwnOnly ? othersHtml : `
     window.__nafCloud = {
       pushDiff, pullAll, appendEntry, fetchNode, fetchChild, fetchKeys,
       deleteChildren, clearPublished, clearPublishedSchedule,
-      stripTeamKeys, restoreTeamKeys
+      stripTeamKeys, restoreTeamKeys,
+      // AUDIT92-24r2: live server rollover guard for the rollover flow.
+      rolloverGuard() {
+        const cfg = store.config || {};
+        return { currentWeek: cfg.currentWeek != null ? Number(cfg.currentWeek) : null,
+                 lastRolloverWeek: cfg.lastRolloverWeek || 0,
+                 lastRolloverDayKey: cfg.lastRolloverDayKey || "" };
+      },
+      // AUDIT92-24: atomic reset claim. One transaction on
+      // ops/reset_{weekId}: if the doc exists another device already
+      // claimed this week's reset and we throw (code
+      // naf/reset-already-claimed) WITHOUT writing; otherwise the claim
+      // doc is created in the same transaction. Requires Firestore
+      // rules allowing COL1 create (only) on ops/reset_* — with no such
+      // rule the claim fails closed and the rollover aborts untouched.
+      async claimReset(weekId, nextWeek) {
+        if (!db) { const e = new Error("claimReset: no Firestore"); e.code = "naf/no-db"; throw e; }
+        if (authRole !== "COL1") { const e = new Error("claimReset: COL1 only"); e.code = "naf/not-col1"; throw e; }
+        const opId = window.__nafAudit92Rest.resetOpId(weekId);
+        if (!opId) { const e = new Error("claimReset: bad weekId"); e.code = "naf/bad-week"; throw e; }
+        const ref = doc(db, "ops", opId);
+        return runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          const decision = window.__nafAudit92Rest.resetClaimDecision(
+            snap.exists() ? snap.data() : null, weekId, nextWeek);
+          if (decision.action !== "claim") {
+            const e = new Error("reset already claimed for week " + Number(weekId));
+            e.code = "naf/reset-already-claimed";
+            throw e;
+          }
+          tx.set(ref, { kind: "reset", weekId: Number(weekId),
+            nextWeek: Number(nextWeek), actor: "COL1",
+            createdAt: serverTimestamp(), build: window.__NAF_BUILD__ || "" });
+          return { claimed: true, opId };
+        });
+      }
     };
     window.__lastPushWroteChanges = false;
     window.__pushRefusalReason = "";
@@ -25235,8 +25916,7 @@ ${cmaOwnOnly ? othersHtml : `
       projectId: "glendale-naf",
       storageBucket: "glendale-naf.firebasestorage.app",
       messagingSenderId: "257498597709",
-      appId: "1:257498597709:web:d0a34847ec14ee35a9cf04",
-      measurementId: "G-S4ERVYBZVF"
+      appId: "1:257498597709:web:3415b7d18c4bd5cfe9c4c5"
     }); }
     db = fs.getFirestore(app);
     return { db, fs };
