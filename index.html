@@ -24269,7 +24269,7 @@ ${cmaOwnOnly ? othersHtml : `
     const BRACKET_TEAMS = ["FBI", "SOF", "SWAT", "FTO", "PPU"];
     const bracketTeam = (k) => k === "MEDIA" ? "الاعلام" : BRACKET_TEAMS.includes(k) ? "[" + k + "]" : k;
     const teamDocId = (bare) => bare === "MEDIA" ? "الاعلام" : bare; // teams/الاعلام is the real doc
-    const bareTeam = (k) => String(k || "").replace(/\[|\]/g, "");
+    const bareTeam = (k) => { const b = String(k || "").replace(/\[|\]/g, ""); return b === "MEDIA" ? "الاعلام" : b; }; // MEDIA is an alias, never a doc id
     const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
     const clone = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 
@@ -24366,8 +24366,8 @@ ${cmaOwnOnly ? othersHtml : `
       }
       return value;
     }
-    const stripTeamKeys = (v) => mapTeamEvalKeys(v, (k) => k.replace(/\[|\]/g, ""));
-    const restoreTeamKeys = (v) => mapTeamEvalKeys(v, (k) => BRACKET_TEAMS.includes(k) ? "[" + k + "]" : k);
+    const stripTeamKeys = (v) => mapTeamEvalKeys(v, (k) => bareTeam(k));
+    const restoreTeamKeys = (v) => mapTeamEvalKeys(v, (k) => (k === "MEDIA" || k === "الاعلام") ? "الاعلام" : BRACKET_TEAMS.includes(k) ? "[" + k + "]" : k);
 
     // ---------------- synced-clock (kept: the site clock stays synced) ----
     // Firestore has no serverTimeOffset; the offset is measured against the
@@ -24495,7 +24495,7 @@ ${cmaOwnOnly ? othersHtml : `
       const te = {};
       ALL_TEAMS.forEach((bare) => {
         const t = store.teams.get(bare) || store.teams.get(teamDocId(bare)) || { generalNote: "", evals: {} };
-        const agg = store.pubTeamsPublic.get(bare);
+        const agg = store.pubTeamsPublic.get(teamDocId(bare)) || store.pubTeamsPublic.get(bare);
         te[bracketTeam(bare)] = {
           col: t.evals.col || {}, col2: t.evals.col2 || {},
           advisors: { CMA1: t.evals.cma1 || {}, CMA2: t.evals.cma2 || {} },
@@ -24562,6 +24562,9 @@ ${cmaOwnOnly ? othersHtml : `
         }
       };
     }
+    // If a phantom MEDIA doc ever sits beside the real الاعلام doc, the
+    // real one must win deterministically (both map to key الاعلام).
+    const teamEntries = (map) => Array.from(map.entries()).sort((a, b) => (a[0] === "MEDIA" ? -1 : b[0] === "MEDIA" ? 1 : 0));
     function publishedTeamEvaluations() {
       const te = {};
       // Signed-in roles keep the raw snapshot exactly as today (publish
@@ -24569,10 +24572,10 @@ ${cmaOwnOnly ? othersHtml : `
       // the aggregate; raw is only a pre-migration fallback while no
       // aggregate document exists yet.
       if (authRole !== "COL1" && store.pubTeamsPublic.size) {
-        store.pubTeamsPublic.forEach((obj, bare) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
+        teamEntries(store.pubTeamsPublic).forEach(([bare, obj]) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
         return te;
       }
-      store.pubTeams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
+      teamEntries(store.pubTeams).forEach(([bare, obj]) => { te[bracketTeam(bare)] = clone(obj); });
       return te;
     }
 
@@ -24609,9 +24612,9 @@ ${cmaOwnOnly ? othersHtml : `
         entry.officers = groupArchiveOfficers(a.officers);
         const te = {};
         if (authRole !== "COL1" && a.teamsPublic && a.teamsPublic.size) {
-          a.teamsPublic.forEach((obj, bare) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
+          teamEntries(a.teamsPublic).forEach(([bare, obj]) => { te[bracketTeam(bare)] = expandPublicAgg(obj); });
         } else {
-          a.teams.forEach((obj, bare) => { te[bracketTeam(bare)] = clone(obj); });
+          teamEntries(a.teams).forEach(([bare, obj]) => { te[bracketTeam(bare)] = clone(obj); });
         }
         entry.teamEvaluations = te;
         entry.schedule = (a.schedDoc && Array.isArray(a.schedDoc.schedule)) ? a.schedDoc.schedule
@@ -24818,9 +24821,11 @@ ${cmaOwnOnly ? othersHtml : `
             // cached COL client may have published raw-only after J1).
             const ops = [];
             store.pubTeams.forEach((obj, bare) => {
+              if (bare === "MEDIA" && store.pubTeams.has("الاعلام")) return;
               const want = publicAggOf(obj);
-              if (canon(store.pubTeamsPublic.get(bare) || null) !== canon(want)) {
-                ops.push({ kind: "set", path: "published_teams_public/" + bare, data: want });
+              const docId = teamDocId(bare);
+              if (canon(store.pubTeamsPublic.get(docId) || null) !== canon(want)) {
+                ops.push({ kind: "set", path: "published_teams_public/" + docId, data: want });
               }
             });
             if (ops.length) commitOps(ops).catch(() => {});
@@ -24836,9 +24841,11 @@ ${cmaOwnOnly ? othersHtml : `
             const ops = [];
             store.archive.forEach((slot, weekId) => {
               slot.teams.forEach((obj, bare) => {
+                if (bare === "MEDIA" && slot.teams.has("الاعلام")) return;
                 const want = publicAggOf(obj);
-                if (canon(slot.teamsPublic.get(bare) || null) !== canon(want)) {
-                  ops.push({ kind: "set", path: "archive/" + weekId + "/teams_public/" + bare, data: want });
+                const docId = teamDocId(bare);
+                if (canon(slot.teamsPublic.get(docId) || null) !== canon(want)) {
+                  ops.push({ kind: "set", path: "archive/" + weekId + "/teams_public/" + docId, data: want });
                 }
               });
             });
@@ -24856,17 +24863,27 @@ ${cmaOwnOnly ? othersHtml : `
 
     // ---------------- listeners -------------------------------------------
     const unsubs = new Map();
+    // A listener may only (re)attach while the current session is in its
+    // scope: a retry timer firing after sign-out / role switch must never
+    // resurrect a denied private listener (false banner + quota burn).
+    function listenerStillInScope(name) {
+      if (name === "pubTeamsRaw" || name.indexOf("archTeamsRaw:") === 0 || name === "audit") return authRole === "COL1";
+      if (["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams", "officerAudit"].includes(name)
+          || name.indexOf("evals:") === 0) return signedIn && !!authRole;
+      return true; // public listeners
+    }
     function attach(name, ref, onNext) {
       if (!db || unsubs.has(name)) return;
       try {
         const un = onSnapshot(ref, (snap) => { readyOnce.add(name); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
-          (err) => { detach(name); readyOnce.delete(name); window.__nafCloudReady = false; /* AUDIT92-14: dead listener invalidates completeness and reattaches */ setTimeout(() => attach(name, ref, onNext), 5000); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
+          (err) => { detach(name); readyOnce.delete(name); if (!listenerStillInScope(name)) return; window.__nafCloudReady = false; /* AUDIT92-14: dead listener invalidates completeness and reattaches */ setTimeout(() => { if (listenerStillInScope(name)) attach(name, ref, onNext); }, 5000); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
         unsubs.set(name, un);
       } catch (_) { showSyncAlert("listener", name); }
     }
     function detach(name) {
       const un = unsubs.get(name);
       if (un) { try { un(); } catch (_) {} unsubs.delete(name); }
+      clearSyncAlert("listener", name); // a detached listener must not leave a stuck banner
     }
     function colDocs(name) { return collection(db, name); }
     function mapFromSnap(snap) {
@@ -24908,8 +24925,8 @@ ${cmaOwnOnly ? othersHtml : `
         // server-confirmed empty aggregate may. A later non-empty
         // aggregate clears any raw-fallback alert already raised.
         if (s.size) { archAggServerEmpty.delete(weekId); clearSyncAlert("listener", "archTeamsRaw:" + weekId); }
-        else if (!s.metadata.fromCache) { archAggServerEmpty.add(weekId); if (!signedIn) attachRawArchiveTeams(weekId); }
-      }, () => { if (!signedIn) attachRawArchiveTeams(weekId); else readyOnce.add("archTeams:" + weekId); });
+        else if (!s.metadata.fromCache) { archAggServerEmpty.add(weekId); if (authRole === "COL1") attachRawArchiveTeams(weekId); }
+      }, () => { if (authRole === "COL1") attachRawArchiveTeams(weekId); else readyOnce.add("archTeams:" + weekId); });
       attach("archOfficers:" + weekId, collection(db, "archive", weekId, "officers"), (s) => { slot.officers = mapFromSnap(s); });
       // G has no meta_schedule rule (denied for every role): soft-attach
       // so it can never raise the banner; schedule rides in archive meta.
@@ -24925,8 +24942,8 @@ ${cmaOwnOnly ? othersHtml : `
         store.pubTeamsPublic = mapFromSnap(s);
         readyOnce.add("pubTeams");
         if (s.size) { pubAggServerEmpty = false; clearSyncAlert("listener", "pubTeamsRaw"); }
-        else if (!s.metadata.fromCache) { pubAggServerEmpty = true; if (!signedIn) attachRawPubTeams(); }
-      }, () => { if (!signedIn) attachRawPubTeams(); else readyOnce.add("pubTeams"); });
+        else if (!s.metadata.fromCache) { pubAggServerEmpty = true; if (authRole === "COL1") attachRawPubTeams(); }
+      }, () => { if (authRole === "COL1") attachRawPubTeams(); else readyOnce.add("pubTeams"); });
       attach("pubOfficers", colDocs("published_officers"), (s) => { store.pubOfficers = mapFromSnap(s); });
       attach("archive", colDocs("archive"), (s) => {
         const seen = new Set();
@@ -25076,9 +25093,6 @@ ${cmaOwnOnly ? othersHtml : `
       Array.from(unsubs.keys()).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) detach(k); });
       Array.from(readyOnce).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) readyOnce.delete(k); });
       store.archive.forEach((slot) => { slot.teams = new Map(); });
-      // If no aggregate exists yet, re-arm the raw fallback for the viewer.
-      if (!store.pubTeamsPublic.size && pubAggServerEmpty) attachRawPubTeams();
-      store.archive.forEach((slot, weekId) => { if (!slot.teamsPublic.size && archAggServerEmpty.has(weekId)) attachRawArchiveTeams(weekId); });
       store.officers = new Map();
       store.config = null; store.scheduleDoc = null;
       store.supervisors = new Map(); store.teams = new Map();
@@ -25096,7 +25110,7 @@ ${cmaOwnOnly ? othersHtml : `
         () => getDocs(colDocs("published_supervisors")).then((s) => { store.pubSupervisors = mapFromSnap(s); }),
         () => getDocs(colDocs("published_teams_public")).then((s) => { store.pubTeamsPublic = mapFromSnap(s); })
           .catch(() => { store.pubTeamsPublic = new Map(); })
-          .then(() => (authRole === "COL1" || (!signedIn && !store.pubTeamsPublic.size))
+          .then(() => (authRole === "COL1")
             ? getDocs(colDocs("published_teams")).then((s) => { store.pubTeams = mapFromSnap(s); })
             : null),
         () => getDocs(colDocs("published_officers")).then((s) => { store.pubOfficers = mapFromSnap(s); }),
@@ -25106,7 +25120,7 @@ ${cmaOwnOnly ? othersHtml : `
           for (const w of weeks) {
             await getDocs(collection(db, "archive", w, "supervisors")).then((x) => { archiveSlot(w).supervisors = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "teams_public")).then((x) => { archiveSlot(w).teamsPublic = mapFromSnap(x); }).catch(() => { archiveSlot(w).teamsPublic = new Map(); });
-            if (authRole === "COL1" || (!signedIn && !archiveSlot(w).teamsPublic.size)) {
+            if (authRole === "COL1") {
               await getDocs(collection(db, "archive", w, "teams")).then((x) => { archiveSlot(w).teams = mapFromSnap(x); });
             }
             await getDocs(collection(db, "archive", w, "officers")).then((x) => { archiveSlot(w).officers = mapFromSnap(x); });
@@ -25114,7 +25128,7 @@ ${cmaOwnOnly ? othersHtml : `
           }
         })
       ];
-      if (auth.currentUser) {
+      if (signedIn && authRole) {
         const _div = roleDiv();
         jobs.push(() => getDocs(_div ? query(colDocs("officers"), where("division", "==", _div)) : colDocs("officers")).then((s) => { store.officers = mapFromSnap(s); }));
         jobs.push(() => getDoc(doc(db, "meta", "config")).then((s) => { store.config = s.exists() ? s.data() : {}; }));
@@ -25240,7 +25254,7 @@ ${cmaOwnOnly ? othersHtml : `
       if (authRole === "COL1") return false;
       const p = op.path;
       if (authRole === "COL2") {
-        if (op.kind === "delete" && (p.indexOf("published_") === 0 || p.indexOf("archive/") === 0)) return true; // G: COL1-only deletes
+        if (op.kind === "delete" && (p.indexOf("published_") === 0 || p.indexOf("archive/") === 0 || p.indexOf("supervisors/") === 0 || p.indexOf("meta/") === 0 || p.indexOf("teams/") === 0)) return true; // G: COL1-only deletes
         if (p.indexOf("published_teams/") === 0) return true;
         if (/^archive\/[^/]+\/teams\//.test(p)) return true;
         if (p.indexOf("meta_schedule") >= 0) return true;
@@ -25940,7 +25954,7 @@ ${cmaOwnOnly ? othersHtml : `
       if (!db || !coll || !entry) return false;
       if (coll === "backups" && authRole !== "COL1") return true; // G: COL1-only, local copy kept
       try {
-        if (coll === "audit" && !auth.currentUser) {
+        if (coll === "audit" && !authRole) {
           // Signed-out writes are allowed by the rules ONLY for a bare
           // failed-login entry with exactly these four keys.
           if (!entry || entry.action !== "login_failed") return false;
@@ -25958,13 +25972,14 @@ ${cmaOwnOnly ? othersHtml : `
         return true;
       } catch (e) {
         // A failed backup/audit append must not pass silently.
-        if (auth.currentUser) reportPushFailure("append " + coll + ": " + String((e && (e.code || e.message)) || e).slice(0, 140));
+        if (authRole) reportPushFailure("append " + coll + ": " + String((e && (e.code || e.message)) || e).slice(0, 140));
         return false;
       }
     }
     async function fetchNode(nodeName) {
       const coll = NODE_TO_COLLECTION[nodeName];
       if (!db || !coll) return null;
+      if (authRole !== "COL1") return null; // G: audit/backups are COL1-only reads
       try {
         const snap = await getDocs(colDocs(coll));
         const out = {};
@@ -25975,6 +25990,7 @@ ${cmaOwnOnly ? othersHtml : `
     async function fetchChild(nodeName, id) {
       const coll = NODE_TO_COLLECTION[nodeName];
       if (!db || !coll) return null;
+      if (authRole !== "COL1") return null; // G: audit/backups are COL1-only reads
       try {
         const s = await getDoc(doc(db, coll, String(id)));
         return s.exists() ? s.data() : null;
@@ -25983,14 +25999,18 @@ ${cmaOwnOnly ? othersHtml : `
     async function fetchKeys(nodeName) {
       const coll = NODE_TO_COLLECTION[nodeName];
       if (!db || !coll) return [];
-      const snap = await getDocs(colDocs(coll));
-      const out = [];
-      snap.forEach((d) => out.push(d.id));
-      return out;
+      if (authRole !== "COL1") return []; // G: audit/backups are COL1-only reads
+      try {
+        const snap = await getDocs(colDocs(coll));
+        const out = [];
+        snap.forEach((d) => out.push(d.id));
+        return out;
+      } catch (_) { return []; }
     }
     async function deleteChildren(nodeName, ids) {
       const coll = NODE_TO_COLLECTION[nodeName];
       if (!db || !coll || !Array.isArray(ids) || !ids.length) return true;
+      if (authRole !== "COL1") return true; // G: audit/backups deletes are COL1-only
       try {
         const ops = ids.map((id) => ({ kind: "delete", path: coll + "/" + id }));
         await commitOps(ops);
@@ -26050,9 +26070,14 @@ ${cmaOwnOnly ? othersHtml : `
       window.__nafCloudReady = false;
       lastLocal = null; lastDeliveredCanon = ""; // AUDIT92-15: diff base never crosses accounts
       ["officers", "config", "scheduleDoc", "supervisors", "tombstones", "teams", "officerAudit", "audit"].forEach((n) => readyOnce.delete(n));
-      signedIn = !!user;
       authRole = user ? (EMAIL_TO_ROLE[user.email || ""] || "") : "";
-      if (user) attachSignedIn(); else detachSignedIn();
+      // An unknown/self-registered account is a viewer server-side (62):
+      // never bind the signed-in listeners it would only be denied.
+      signedIn = !!user && !!authRole;
+      // Always drop the previous session's listeners first: a role switch
+      // without sign-out must not keep the old division/raw scope alive.
+      detachSignedIn();
+      if (signedIn) attachSignedIn();
       try {
         if (typeof window.__nafAuthStateChanged === "function") {
           window.__nafAuthStateChanged(user ? (authRole || null) : null);
