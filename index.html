@@ -8249,6 +8249,80 @@ table.sup-table tbody tr:focus-within,table.team-summary-table tbody tr:focus-wi
 :focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style id="item47-sticky-tables">
+/* Item 47: one scroll container per table (vertical+horizontal),
+   CSS sticky thead + name column. No JS translateY. All tables.
+   Selectors outrank stage85/22 static-header layers. */
+:root{--naf-topbar-h:76px;--naf-bottombar-h:0px;--naf-thead-r1:39px}
+html,body,.container,main,section,.panel{overflow-x:visible !important}
+html body .top-header{position:sticky !important;top:0 !important;z-index:95 !important;
+  background:var(--bg-surface) !important;opacity:1 !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+html body .mobile-bottom-nav{background:var(--bg-surface) !important;opacity:1 !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+html body .table-wrap,html body .summary-table-wrap,html body .s89-scroll{
+  height:calc(100dvh - var(--naf-topbar-h) - var(--naf-bottombar-h)) !important;
+  max-height:calc(100dvh - var(--naf-topbar-h) - var(--naf-bottombar-h)) !important;
+  overflow-x:auto !important;overflow-y:auto !important;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  position:relative;-webkit-mask-image:none !important;mask-image:none !important}
+html body .table-wrap table,html body .summary-table-wrap table,html body .s89-scroll table{
+  border-collapse:separate !important;border-spacing:0 !important}
+html body .table-wrap table thead tr th,html body .summary-table-wrap table thead tr th,
+html body #officerTableWrap table thead tr:nth-child(n) th,
+html body #supTableWrap table thead tr:nth-child(n) th,
+html body .s89-scroll table thead tr th,html body table.off-rec-table thead tr th{
+  position:sticky !important;top:0 !important;z-index:20 !important;
+  transform:none !important;will-change:auto !important;opacity:1 !important;
+  background:var(--bg-elevated) !important}
+html body .table-wrap table thead tr:nth-child(2) th,
+html body .summary-table-wrap table thead tr:nth-child(2) th,
+html body #supTableWrap table thead tr:nth-child(2) th,
+html body #officerTableWrap table thead tr:nth-child(2) th{
+  top:var(--naf-thead-r1) !important;z-index:19 !important}
+html body .table-wrap table tbody td.sticky-name-col,
+html body #officerTableWrap table tbody td.sticky-name-col,
+html body #supTableWrap table tbody td.sticky-name-col,
+html body .summary-table-wrap table tbody td.sticky-name-col,
+html body .s89-scroll table tbody td:first-child{
+  position:sticky !important;inset-inline-start:0 !important;
+  z-index:21 !important;transform:none !important;opacity:1 !important;
+  background:var(--bg-card) !important}
+html body .table-wrap table tbody tr:nth-child(even) td.sticky-name-col{
+  background:var(--bg-card-hover) !important}
+html body .table-wrap table thead tr th.sticky-name-col,
+html body #officerTableWrap table thead tr:nth-child(n) th.sticky-name-col,
+html body #supTableWrap table thead tr:nth-child(n) th.sticky-name-col,
+html body .summary-table-wrap table thead tr th.sticky-name-col,
+html body .s89-scroll table thead tr th:first-child{
+  position:sticky !important;top:0 !important;inset-inline-start:0 !important;
+  z-index:30 !important;background:var(--bg-elevated) !important}
+html.naf-ios body .table-wrap table thead tr th,
+html.naf-ios body .summary-table-wrap table thead tr th,
+html.naf-ios body #supTableWrap table thead tr:nth-child(n) th,
+html.naf-ios body #officerTableWrap table thead tr:nth-child(n) th,
+html.naf-ios body .s89-scroll table thead tr th{
+  position:sticky !important;top:0 !important;transform:none !important}
+html.naf-ios body .table-wrap table thead tr:nth-child(2) th,
+html.naf-ios body #supTableWrap table thead tr:nth-child(2) th{
+  top:var(--naf-thead-r1) !important}
+html.naf-ios body .table-wrap table tbody td.sticky-name-col,
+html.naf-ios body #supTableWrap table tbody td.sticky-name-col,
+html.naf-ios body #officerTableWrap table tbody td.sticky-name-col,
+html.naf-ios body .s89-scroll table tbody td:first-child{
+  position:sticky !important;inset-inline-start:0 !important;transform:none !important}
+html.naf-ios body .table-wrap table thead tr th.sticky-name-col,
+html.naf-ios body #supTableWrap table thead tr:nth-child(n) th.sticky-name-col,
+html.naf-ios body #officerTableWrap table thead tr:nth-child(n) th.sticky-name-col,
+html.naf-ios body .s89-scroll table thead tr th:first-child{
+  position:sticky !important;top:0 !important;inset-inline-start:0 !important;
+  z-index:30 !important}
+@media print{
+  html body .table-wrap,html body .summary-table-wrap,html body .s89-scroll{
+    height:auto !important;max-height:none !important;overflow:visible !important}
+  html body .table-wrap table thead tr th,html body .summary-table-wrap table thead tr th{
+    position:static !important}}
+</style>
 <script id="naf-audit92-stages2-6">
 /* Audit92 stages 2-6 client overlay, merged into production client.
    Pure helpers + guards. Wired below: csvSafe in escapeCsvCell,
@@ -26062,51 +26136,40 @@ ${cmaOwnOnly ? othersHtml : `
     }
   </script>
 <script id="table-fullheight-js">
-/* Full-height tables: thead follows PAGE scroll (pinned under the
-   sticky site header) via translateY, since overflow-x:auto on the
-   wrap breaks CSS sticky-top against page scroll. Visual only. */
+/* Item 47: measure top/bottom bars + first thead row height into CSS
+   vars via ResizeObserver. Sticky positioning is pure CSS inside each
+   table's own scroll container — no scroll handler, no transform. */
 (() => {
-  const SEL = '.table-wrap table.sup-table, .table-wrap table.off-table,' +
-              ' .summary-table-wrap table.team-summary-table';
-  let ticking = false;
-  function update() {
-    ticking = false;
-    if (document.documentElement.classList.contains('naf-ios')) {
-      document.querySelectorAll(SEL).forEach((table) => {
-        if (table._nafDy) { table.tHead && table.tHead.querySelectorAll('th').forEach((th) => { th.style.transform = ''; }); table._nafDy = 0; }
-      });
-      return;
-    }
-    const hdr = document.querySelector('.top-header');
-    let off = 8;
-    if (hdr) { const hb = hdr.getBoundingClientRect().bottom; if (hb > 0) off = hb; }
-    document.querySelectorAll(SEL).forEach((table) => {
-      const thead = table.tHead; if (!thead) return;
-      const tr = table.getBoundingClientRect();
-      const ths = thead.querySelectorAll('th');
-      if (!tr.height || tr.bottom < 0 || tr.top > innerHeight) {
-        if (table._nafDy) { ths.forEach((th) => { th.style.transform = ''; }); table._nafDy = 0; }
-        return;
+  const root = document.documentElement;
+  function setVar(name, el) {
+    if (!el) return;
+    const h = Math.round(el.getBoundingClientRect().height);
+    if (h > 0) root.style.setProperty(name, h + 'px');
+  }
+  function measure() {
+    setVar('--naf-topbar-h', document.querySelector('.top-header'));
+    const nav = document.querySelector('.mobile-bottom-nav');
+    if (nav && getComputedStyle(nav).display !== 'none') setVar('--naf-bottombar-h', nav);
+    else root.style.setProperty('--naf-bottombar-h', '0px');
+    document.querySelectorAll('.table-wrap,.summary-table-wrap,.s89-scroll').forEach((wrap) => {
+      const row = wrap.querySelector('thead tr:first-child');
+      if (row) {
+        const h = Math.round(row.getBoundingClientRect().height);
+        if (h > 0) wrap.style.setProperty('--naf-thead-r1', h + 'px');
       }
-      const headH = thead.getBoundingClientRect().height;
-      let dy = off - tr.top;
-      dy = Math.max(0, Math.min(dy, Math.max(0, tr.height - headH - 2)));
-      dy = Math.round(dy * 10) / 10;
-      if (Math.abs(dy - (table._nafDy || 0)) < 0.5) return;
-      table._nafDy = dy;
-      const v = dy ? ('translateY(' + dy + 'px)') : '';
-      ths.forEach((th) => { th.style.transform = v; });
+      wrap.querySelectorAll('thead th').forEach((th) => { th.style.transform = ''; });
     });
   }
-  function queue() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
-  addEventListener('scroll', update, { passive: true });
-  addEventListener('resize', queue);
-  addEventListener('load', queue);
-  document.addEventListener('DOMContentLoaded', queue);
   try {
-    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+    const ro = new ResizeObserver(measure);
+    const hdr = document.querySelector('.top-header'); if (hdr) ro.observe(hdr);
+    const nav = document.querySelector('.mobile-bottom-nav'); if (nav) ro.observe(nav);
+    document.querySelectorAll('.table-wrap,.summary-table-wrap,.s89-scroll').forEach((w) => ro.observe(w));
   } catch (_) {}
-  queue();
+  addEventListener('resize', measure);
+  addEventListener('orientationchange', measure);
+  document.addEventListener('DOMContentLoaded', measure);
+  measure();
 })();
 </script>
 <script type="module" id="trial-only-complaints">
