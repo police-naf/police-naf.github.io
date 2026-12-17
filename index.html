@@ -24267,7 +24267,8 @@ ${cmaOwnOnly ? othersHtml : `
     };
     const DIVISIONS = ["FBI", "SOF", "SWAT", "FTO"];
     const BRACKET_TEAMS = ["FBI", "SOF", "SWAT", "FTO", "PPU"];
-    const bracketTeam = (k) => BRACKET_TEAMS.includes(k) ? "[" + k + "]" : k;
+    const bracketTeam = (k) => k === "MEDIA" ? "الاعلام" : BRACKET_TEAMS.includes(k) ? "[" + k + "]" : k;
+    const teamDocId = (bare) => bare === "MEDIA" ? "الاعلام" : bare; // teams/الاعلام is the real doc
     const bareTeam = (k) => String(k || "").replace(/\[|\]/g, "");
     const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
     const clone = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -24493,7 +24494,7 @@ ${cmaOwnOnly ? othersHtml : `
     function liveTeamEvaluations() {
       const te = {};
       ALL_TEAMS.forEach((bare) => {
-        const t = store.teams.get(bare) || { generalNote: "", evals: {} };
+        const t = store.teams.get(bare) || store.teams.get(teamDocId(bare)) || { generalNote: "", evals: {} };
         const agg = store.pubTeamsPublic.get(bare);
         te[bracketTeam(bare)] = {
           col: t.evals.col || {}, col2: t.evals.col2 || {},
@@ -25051,7 +25052,7 @@ ${cmaOwnOnly ? othersHtml : `
         ALL_TEAMS.forEach((bare) => {
           if (!store.teams.has(bare)) store.teams.set(bare, { generalNote: "", evals: {} });
           evalDocsForRole().forEach((ev) => {
-            attach("evals:" + bare + ":" + ev, doc(db, "teams", bare, "evals", ev), (es) => {
+            attach("evals:" + bare + ":" + ev, doc(db, "teams", teamDocId(bare), "evals", ev), (es) => {
               const slot = store.teams.get(bare);
               if (slot) slot.evals[ev] = es.exists() ? es.data() : {};
             });
@@ -25143,7 +25144,7 @@ ${cmaOwnOnly ? othersHtml : `
           for (const bare of ALL_TEAMS) {
             if (!store.teams.has(bare)) store.teams.set(bare, { generalNote: "", evals: {} });
             for (const ev of evalDocsForRole()) {
-              const es = await getDoc(doc(db, "teams", bare, "evals", ev));
+              const es = await getDoc(doc(db, "teams", teamDocId(bare), "evals", ev));
               store.teams.get(bare).evals[ev] = es.exists() ? es.data() : {};
             }
           }
@@ -25239,6 +25240,7 @@ ${cmaOwnOnly ? othersHtml : `
       if (authRole === "COL1") return false;
       const p = op.path;
       if (authRole === "COL2") {
+        if (op.kind === "delete" && (p.indexOf("published_") === 0 || p.indexOf("archive/") === 0)) return true; // G: COL1-only deletes
         if (p.indexOf("published_teams/") === 0) return true;
         if (/^archive\/[^/]+\/teams\//.test(p)) return true;
         if (p.indexOf("meta_schedule") >= 0) return true;
@@ -25733,7 +25735,7 @@ ${cmaOwnOnly ? othersHtml : `
         const scopedOps = ops.filter((op) => !droppable(op));
         if (droppedOps.length) {
           try { console.warn("[naf-cloud] dropped " + droppedOps.length + " out-of-scope op(s) for role " + authRole); } catch (_) {}
-          const materialDropped = droppedOps.filter((op) => window.__nafAudit92.materialOutOfScope(op));
+          const materialDropped = authRole === "COL2" ? [] : droppedOps.filter((op) => window.__nafAudit92.materialOutOfScope(op));
           if (materialDropped.length) {
             reportPushFailure("scope-material: refused " + materialDropped.length + " out-of-scope create/delete op(s) for role " + (authRole || "signed-out") + ": " + materialDropped.map((op) => op.kind + " " + op.path).join(","));
             window.__lastPushWroteChanges = false;
