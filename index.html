@@ -13333,7 +13333,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             : def.availableWeeks;
           if (!weeks.includes(5)) weeks.unshift(5);
           if (!weeks.includes(6)) weeks.push(6);
-          const curWeek = weeks.includes(Number(parsed.currentWeek)) ? Number(parsed.currentWeek) : 6;
+          const parsedWeek = Number(parsed.currentWeek);
+          const curWeek = Number.isFinite(parsedWeek) && parsedWeek >= 1 ? parsedWeek : 6;
+          if (!weeks.includes(curWeek)) { weeks.push(curWeek); weeks.sort((a, b) => a - b); }
 
           // v1.3.8 (F18): match defaults by stable id, never by list
           // position — a reordered/shortened list must not assign the
@@ -26192,6 +26194,21 @@ ${cmaOwnOnly ? othersHtml : `
           return false;
         }
         const prev = lastLocal;
+        // Week monotonic guard: a stale device must never write an older
+        // week over a newer server base. Explicit bulk restore/import by
+        // COL1 remains possible; routine save/publish is refused loudly.
+        if (!P.__bulkIntent) {
+          const prevWeek = Number(prev && prev.state && prev.state.currentWeek);
+          const nextWeek = Number(P && P.state && P.state.currentWeek);
+          const prevPubWeek = Number(prev && prev.published && prev.published.weekNumber);
+          const nextPubWeek = Number(P && P.published && P.published.weekNumber);
+          if ((Number.isFinite(prevWeek) && Number.isFinite(nextWeek) && nextWeek < prevWeek) ||
+              (Number.isFinite(prevPubWeek) && Number.isFinite(nextPubWeek) && nextPubWeek < prevPubWeek)) {
+            reportPushFailure("week-regression: refused stale week " + nextWeek + "/" + nextPubWeek + " over server week " + prevWeek + "/" + prevPubWeek);
+            window.__lastPushWroteChanges = false;
+            return false;
+          }
+        }
         // Freeze guard (defence in depth — the UI already blocks edits):
         // while frozen, only a payload carrying the frozen flag itself moves.
         const frozenNow = !!(assemble().frozen);
