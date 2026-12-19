@@ -17483,6 +17483,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       }
 
       function openViewerPastWeeksModal() {
+        try { if (window.__nafCloud && window.__nafCloud.ensureAllArchive) window.__nafCloud.ensureAllArchive(); } catch (_) {}
         ensureDefaultWeek5ArchiveSeeded();
         const listEl = document.getElementById("viewerWeeksListContainer");
         const detailEl = document.getElementById("viewerWeekDetailContainer");
@@ -22399,6 +22400,7 @@ ${cmaOwnOnly ? othersHtml : `
           const w = Number(btn.getAttribute("data-view-history-week")) || 6;
           const liveW = Number(appState.currentWeek) || 6;
           viewingWeek = (w === liveW) ? null : w;
+          try { if (viewingWeek != null && window.__nafCloud && window.__nafCloud.ensureArchiveWeek) window.__nafCloud.ensureArchiveWeek(w); } catch (_) {}
           officerViewMode = "table";
           renderAll();
         });
@@ -22477,6 +22479,7 @@ ${cmaOwnOnly ? othersHtml : `
           // and nothing is saved, so archived data can never be pushed as live.
           const liveW = Number(appState.currentWeek) || 6;
           viewingWeek = (nextW === liveW) ? null : nextW;
+          try { if (viewingWeek != null && window.__nafCloud && window.__nafCloud.ensureArchiveWeek) window.__nafCloud.ensureArchiveWeek(nextW); } catch (_) {}
           renderAll();
           const view = getViewData();
           showToast(view.readOnly ? `عرض أرشيف الأسبوع ${nextW} (قراءة فقط).` : `تم التبديل إلى الأسبوع ${nextW}.`);
@@ -24556,7 +24559,15 @@ ${cmaOwnOnly ? othersHtml : `
           if (changed) {
             renderAll();
           } else if (archiveChanged) {
-            renderTwoWeeksComparison();
+            const vwModal = document.getElementById("viewerWeeksModal");
+            const vwDetail = document.getElementById("viewerWeekDetailContainer");
+            if (vwModal && vwModal.classList.contains("open") && vwDetail && vwDetail.classList.contains("hidden")) {
+              openViewerPastWeeksModal();
+            } else if (viewingWeek != null) {
+              renderAll();
+            } else {
+              renderTwoWeeksComparison();
+            }
           }
         };
 
@@ -24980,7 +24991,8 @@ ${cmaOwnOnly ? othersHtml : `
         if (store.pubMeta.publishedAtFormatted != null) published.publishedAtFormatted = store.pubMeta.publishedAtFormatted;
         if (store.pubMeta.timezone != null) published.timezone = store.pubMeta.timezone;
       }
-      const archive = bestArchivePerWeek(Array.from(store.archive.entries()).map(([weekId, a]) => {
+      const archive = bestArchivePerWeek(Array.from(store.archive.entries())
+        .filter(([weekId]) => archiveWeekLoaded(weekId)).map(([weekId, a]) => {
         const entry = { id: weekId, ...(a.meta || {}) };
         entry.supervisors = sortedSupervisors(a.supervisors);
         entry.officers = groupArchiveOfficers(a.officers);
@@ -25288,7 +25300,48 @@ ${cmaOwnOnly ? othersHtml : `
       const slot = archiveSlot(weekId);
       attach("archTeamsRaw:" + weekId, collection(db, "archive", weekId, "teams"), (s) => { slot.teams = mapFromSnap(s); readyOnce.add("archTeams:" + weekId); });
     }
+    // Archive lazy-load (trial/local candidate, rollback ?archive_lazy=0):
+    // a signed-out viewer subscribes only to archive meta (1 doc/week,
+    // drives the week list) plus the LATEST archived week's subcollections
+    // (landing honor/top-3/previous-week). Older weeks attach on demand
+    // (past-weeks modal, week selector, comparison section). Signed-in
+    // roles always attach everything: the diff base must stay complete,
+    // so no save can ever diff against a partial archive.
+    const ARCHIVE_LAZY = !/[?&]archive_lazy=0(?:&|$)/.test(location.search);
+    const archSubsAttached = new Set();
+    let archLatestWeek = null;
+    function archiveWeekLoaded(weekId) {
+      if (!ARCHIVE_LAZY || signedIn) return true;
+      return archSubsAttached.has(weekId)
+        && readyOnce.has("archSup:" + weekId)
+        && readyOnce.has("archTeams:" + weekId)
+        && readyOnce.has("archSched:" + weekId);
+    }
+    function latestArchiveWeekNumber() {
+      let latest = null;
+      store.archive.forEach((slot) => {
+        const w = Number(slot.meta && slot.meta.weekNumber);
+        if (Number.isFinite(w) && w >= 1 && (latest == null || w > latest)) latest = w;
+      });
+      return latest;
+    }
+    function ensureArchiveWeek(weekIdOrNumber) {
+      store.archive.forEach((slot, weekId) => {
+        if (weekId === weekIdOrNumber
+            || Number(slot.meta && slot.meta.weekNumber) === Number(weekIdOrNumber)) {
+          attachArchiveSubs(weekId);
+          if (authRole === "COL1") attachRawArchiveTeams(weekId);
+        }
+      });
+    }
+    function ensureAllArchive() {
+      Array.from(store.archive.keys()).forEach((weekId) => {
+        attachArchiveSubs(weekId);
+        if (authRole === "COL1") attachRawArchiveTeams(weekId);
+      });
+    }
     function attachArchiveSubs(weekId) {
+      archSubsAttached.add(weekId);
       const slot = archiveSlot(weekId);
       attach("archSup:" + weekId, collection(db, "archive", weekId, "supervisors"), (s) => { slot.supervisors = mapFromSnap(s); });
       attachSoft("archTeamsPublic:" + weekId, collection(db, "archive", weekId, "teams_public"), (s) => {
@@ -25321,10 +25374,20 @@ ${cmaOwnOnly ? othersHtml : `
       attach("pubOfficers", colDocs("published_officers"), (s) => { store.pubOfficers = mapFromSnap(s); });
       attach("archive", colDocs("archive"), (s) => {
         const seen = new Set();
-        s.forEach((d) => { seen.add(d.id); archiveSlot(d.id).meta = d.data(); attachArchiveSubs(d.id); if (authRole === "COL1") attachRawArchiveTeams(d.id); });
+        s.forEach((d) => { seen.add(d.id); archiveSlot(d.id).meta = d.data(); });
+        const latest = latestArchiveWeekNumber();
+        const latestGrew = latest != null && (archLatestWeek == null || latest > archLatestWeek);
+        if (latest != null) archLatestWeek = latest;
+        s.forEach((d) => {
+          const w = Number(d.data() && d.data().weekNumber);
+          const wantSubs = !ARCHIVE_LAZY || signedIn || archSubsAttached.has(d.id)
+            || (latestGrew && w === latest) || archLatestWeek == null;
+          if (wantSubs) { attachArchiveSubs(d.id); if (authRole === "COL1") attachRawArchiveTeams(d.id); }
+        });
         Array.from(store.archive.keys()).forEach((weekId) => {
           if (!seen.has(weekId)) {
             store.archive.delete(weekId);
+            archSubsAttached.delete(weekId);
             detach("archSup:" + weekId); detach("archTeamsPublic:" + weekId); detach("archTeamsRaw:" + weekId); detach("archSched:" + weekId); detach("archOfficers:" + weekId);
           }
         });
@@ -25405,6 +25468,7 @@ ${cmaOwnOnly ? othersHtml : `
       } catch (_) {}
     }
     function attachSignedIn() {
+      ensureAllArchive(); // signed-in diff base requires the full archive
       const div = roleDiv();
       if (authRole === "COL1") {
         attachRawPubTeams();
@@ -25469,6 +25533,17 @@ ${cmaOwnOnly ? othersHtml : `
       Array.from(unsubs.keys()).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) detach(k); });
       Array.from(readyOnce).forEach((k) => { if (k.indexOf("archTeamsRaw:") === 0) readyOnce.delete(k); });
       store.archive.forEach((slot) => { slot.teams = new Map(); });
+      if (ARCHIVE_LAZY) {
+        const latest = latestArchiveWeekNumber();
+        store.archive.forEach((slot, weekId) => {
+          if (Number(slot.meta && slot.meta.weekNumber) === latest) return;
+          ["archSup:", "archTeamsPublic:", "archSched:", "archOfficers:"].forEach((pre) => {
+            detach(pre + weekId); readyOnce.delete(pre + weekId);
+          });
+          readyOnce.delete("archTeams:" + weekId);
+          archSubsAttached.delete(weekId);
+        });
+      }
       store.officers = new Map();
       store.config = null; store.scheduleDoc = null;
       store.supervisors = new Map(); store.teams = new Map();
@@ -25493,7 +25568,11 @@ ${cmaOwnOnly ? othersHtml : `
         () => getDocs(colDocs("archive")).then(async (s) => {
           const weeks = [];
           s.forEach((d) => { archiveSlot(d.id).meta = d.data(); weeks.push(d.id); });
+          const pullLatest = latestArchiveWeekNumber();
           for (const w of weeks) {
+            const slotW = Number(archiveSlot(w).meta && archiveSlot(w).meta.weekNumber);
+            if (ARCHIVE_LAZY && !signedIn && !archSubsAttached.has(w) && slotW !== pullLatest) continue;
+            archSubsAttached.add(w);
             await getDocs(collection(db, "archive", w, "supervisors")).then((x) => { archiveSlot(w).supervisors = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "teams_public")).then((x) => { archiveSlot(w).teamsPublic = mapFromSnap(x); }).catch(() => { archiveSlot(w).teamsPublic = new Map(); });
             if (authRole === "COL1") {
@@ -25501,6 +25580,7 @@ ${cmaOwnOnly ? othersHtml : `
             }
             await getDocs(collection(db, "archive", w, "officers")).then((x) => { archiveSlot(w).officers = mapFromSnap(x); });
             await getDocs(collection(db, "archive", w, "meta_schedule")).then((x) => { x.forEach((d) => { if (d.id === "schedule") archiveSlot(w).schedDoc = d.data(); }); }).catch(() => { archiveSlot(w).schedDoc = null; });
+            readyOnce.add("archSup:" + w); readyOnce.add("archTeams:" + w); readyOnce.add("archSched:" + w);
           }
         })
       ];
@@ -26479,6 +26559,7 @@ ${cmaOwnOnly ? othersHtml : `
     // ---------------- public bridge for the main script --------------------
     window.__nafCloud = {
       pushDiff, pullAll, appendEntry, fetchNode, fetchChild, fetchKeys,
+      ensureArchiveWeek, ensureAllArchive,
       deleteChildren, clearPublished, clearPublishedSchedule,
       stripTeamKeys, restoreTeamKeys,
       // AUDIT92-24r2: live server rollover guard for the rollover flow.
@@ -26560,6 +26641,15 @@ ${cmaOwnOnly ? othersHtml : `
       } catch (_) {}
     }
     attachPublic();
+    try {
+      const cmpEl = document.getElementById("twoWeeksCompareContainer");
+      if (cmpEl && "IntersectionObserver" in window) {
+        const cmpObs = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) { ensureAllArchive(); cmpObs.disconnect(); }
+        }, { rootMargin: "200px" });
+        cmpObs.observe(cmpEl);
+      }
+    } catch (_) {}
     syncClockViaHttpDate();
     setInterval(syncClockViaHttpDate, 60000);
     if (typeof window.__syncWithFirebaseNow === "function") {
@@ -28761,12 +28851,12 @@ window.__stage87VisitCounter = true;
     if (location.hostname !== 'police-naf.github.io') return;
     try {
       var c = await cloud(), fs = c.fs, now = Date.now();
-      await Promise.all([
-        fs.setDoc(fs.doc(c.db, 'site_visits', 'counter'),
-          { count: fs.increment(1), updatedAt: now }, { merge: true }),
-        fs.setDoc(fs.doc(c.db, 'site_visits', dayId()),
-          { count: fs.increment(1), updatedAt: now }, { merge: true })
-      ]);
+      var batch = fs.writeBatch(c.db);
+      batch.set(fs.doc(c.db, 'site_visits', 'counter'),
+        { count: fs.increment(1), updatedAt: now }, { merge: true });
+      batch.set(fs.doc(c.db, 'site_visits', dayId()),
+        { count: fs.increment(1), updatedAt: now }, { merge: true });
+      await batch.commit();
       lastFetch = 0; /* COL1 sees his own opening included */
     } catch (e) { /* silent: counting must never disturb the site */ }
   }
