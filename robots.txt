@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://1osglendale.netlify.app/sitemap.xml
+Sitemap: https://police-naf.github.io/sitemap.xml

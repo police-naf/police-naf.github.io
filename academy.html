@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://res.cloudinary.com https://i.ytimg.com; media-src 'self' blob: https://res.cloudinary.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://streamable.com https://*.firebaseapp.com; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.cloudinary.com https://apis.google.com https://www.googleapis.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="naf-env" content="production">
+<title>أكاديمية الشرطة — Police Glendale NAF</title>
+<style>
+:root{--bg:#0b1220;--card:#131c2e;--card2:#182338;--txt:#eef2f8;--mut:#9fb0c7;--acc:#d4a017;--acc2:#2f6fed;--bad:#e5484d;--ok:#30a46c;--line:#24314d;--r:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:20;background:rgba(11,18,32,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px}
+.shield{width:40px;height:40px;flex:0 0 40px}
+h1{font-size:19px;margin:0}h1 small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+.env{margin-inline-start:auto;background:#3a2b00;color:#ffd34d;border:1px solid #6b5200;padding:4px 10px;border-radius:999px;font-size:12px}
+main{max-width:980px;margin:0 auto;padding:16px}
+.hero{background:linear-gradient(135deg,#16233d,#0e2a4a);border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:16px}
+.hero h2{margin:0 0 8px;font-size:26px}.hero p{color:var(--mut);margin:0;line-height:1.8}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;text-align:center;min-width:96px}
+.stat b{display:block;font-size:22px;color:var(--acc)}.stat span{font-size:12px;color:var(--mut)}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.law{display:flex;gap:12px}.num{flex:0 0 38px;height:38px;border-radius:12px;background:var(--acc);color:#111;font-weight:800;display:grid;place-items:center}
+.law h3{margin:2px 0 6px;font-size:16px}.law p{margin:0 0 6px;color:var(--mut);line-height:1.8}
+.pen{display:inline-block;background:#2a1408;color:#ffb224;border:1px solid #5c3a00;border-radius:999px;padding:3px 12px;font-size:13px}
+.note{background:#2a1408;border:1px solid #5c3a00;color:#ffd9a0;border-radius:var(--r);padding:14px;line-height:1.9}
+.micro{background:#0a0f1a;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;line-height:1.9;word-break:break-word}
+.micro code{color:#7ee2a8;font-family:ui-monospace,monospace}
+.copy{float:left;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+table{width:100%;border-collapse:collapse}td,th{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right;line-height:1.7}
+th{color:var(--mut);font-size:13px}.mins{white-space:nowrap;color:#ffb224;font-weight:700}
+.code-group{margin:22px 0 10px;font-size:16px;font-weight:800;line-height:1.8}.code-group:first-child{margin-top:4px}.code-card{word-break:normal;overflow-wrap:break-word}.code-num{font-weight:800;direction:ltr;unicode-bidi:isolate;white-space:nowrap;word-break:normal;overflow-wrap:normal}.code-mins{white-space:nowrap;color:#ffb224;font-weight:700;margin-inline-start:8px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--txt);cursor:pointer;font-size:15px}
+.chip.on{background:var(--acc);color:#111;font-weight:700;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.vid{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.thumb{aspect-ratio:16/9;background:linear-gradient(135deg,#1b2a47,#0e2a4a);display:grid;place-items:center;cursor:pointer;border:0;width:100%}
+.thumb svg{width:56px;height:56px}
+.vid .b{padding:12px}.vid h3{margin:0 0 4px;font-size:15px}.vid p{margin:0;color:var(--mut);font-size:13px;line-height:1.7}
+.tag{font-size:11px;background:var(--card2);border:1px solid var(--line);padding:2px 9px;border-radius:999px;color:var(--mut)}
+.empty{text-align:center;color:var(--mut);padding:44px 16px;line-height:2}
+label{display:block;margin:12px 0 6px;color:var(--mut);font-size:14px}
+input,select,textarea{width:100%;min-height:48px;background:#0a0f1a;border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:11px 14px;font-size:16px}
+.btn{width:100%;min-height:52px;border:0;border-radius:14px;background:var(--acc);color:#111;font-weight:800;font-size:16px;cursor:pointer;margin-top:16px}
+.btn2{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.msg{margin-top:12px;line-height:1.8}.msg.err{color:#ff8589}.msg.ok{color:#7ee2a8}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(11,18,32,.97);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 2px 8px;min-height:64px;cursor:pointer;font-size:12px}
+nav button svg{display:block;margin:0 auto 3px;width:23px;height:23px}
+nav button.on{color:var(--acc);font-weight:700}
+dialog{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:18px;width:min(920px,94vw);padding:14px}
+dialog::backdrop{background:rgba(0,0,0,.75)}dialog iframe,dialog video{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.search{margin-bottom:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<link rel="icon" href="favicon.ico?v=20261219-logo2" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261219-logo2">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=20261219-logo2">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png?v=20261219-logo2">
+<link rel="manifest" href="manifest.webmanifest?v=20261219-logo2">
+<meta property="og:image" content="https://police-naf.github.io/glendale-naf-og.png?v=20261219-img2">
+</head>
+<body>
+<header>
+<img src="assets/logo/glendale-naf-logo-256.webp?v=20261219-logo2" alt="شعار Police Glendale NAF" style="width:52px;height:52px;object-fit:contain">
+<h1>أكاديمية الشرطة<small>Police Glendale NAF — القوانين والمايكرو والفيديو</small></h1>
+<span class="env">رسمي</span>
+</header>
+<main>
+<div class="hero">
+<h2>تعلّم قبل ما تنزل الميدان</h2>
+<p>قوانين الشرطة كاملة، مايكرو الفصيل جاهز للنسخ، وأكواد المخالفات بمددها، وفيديوهات تشرح كل قانون والمقابلات والسيناريوات واحداً واحداً.</p>
+<div class="stats">
+<div class="stat"><b>15</b><span>قانون شرطة</span></div>
+<div class="stat"><b id="microCount">—</b><span>مايكرو جاهز</span></div>
+<div class="stat"><b id="codeCount">—</b><span>كود مخالفة</span></div>
+<div class="stat"><b id="vidCount">—</b><span>فيديو ظاهر</span></div>
+</div>
+</div>
+
+<section id="s-home" class="on">
+<div class="card"><h3 style="margin-top:0">من أين تبدأ؟</h3>
+<p style="color:var(--mut);line-height:1.9">١) اقرأ <b>قوانين الشرطة الـ15</b> وعقوبة كل واحد. ٢) انسخ <b>المايكرو</b> الجاهز للعبة. ٣) احفظ <b>أكواد المخالفات</b> ومدد السجن. ٤) شاهد <b>الفيديوهات</b>: شرح القوانين، المقابلات، والسيناريوات.</p></div>
+<div class="note">كل تحذيرين يعادلان توبيخًا واحدًا. 3 توبيخات تعني الإزالة من منصب ضابط الشرطة.</div>
+</section>
+
+<section id="s-laws"><h2>قوانين الشرطة</h2><div id="laws"></div>
+<div class="note">كل تحذيرين يعادلان توبيخًا واحدًا. 3 توبيخات تعني الإزالة من منصب ضابط الشرطة.</div></section>
+
+<section id="s-micro"><h2>مايكرو فصيل الشرطة</h2>
+<p style="color:var(--mut);line-height:1.8">اضغط «نسخ» والصق في اللعبة. استبدل {اسمك} و{رتبتك} ببياناتك. <button class="ac-copy" data-copy-all="micro">نسخ كل المايكرو</button></p>
+<div id="micros"></div>
+<h2 style="margin-top:26px">أكواد المخالفات ومدد السجن</h2><p style="color:var(--mut);line-height:1.8">زر «نسخ» بجانب كل كود. <button class="ac-copy" data-copy-all="codes">نسخ كل الأكواد</button></p>
+<div id="codes"></div>
+</section>
+
+<section id="s-video"><h2>الفيديو</h2>
+<div class="chips" id="vidChips"></div>
+<input class="search" id="vidSearch" type="search" placeholder="ابحث في الفيديوهات…" aria-label="بحث الفيديو">
+<div class="grid" id="vidGrid"></div>
+<div class="empty" id="vidEmpty" hidden>لا فيديوهات ظاهرة في هذا القسم بعد.<br>فريق الإعلام يرفعها من الاستوديو وستظهر هنا فوراً.</div>
+</section>
+
+<section id="s-studio"><h2>استوديو الإعلام</h2>
+<div class="card" id="loginCard">
+<h3 style="margin-top:0">دخول حساب الإعلام</h3>
+<label>البريد</label><input id="stEmail" type="email" autocomplete="username" value="media1@glendale-naf.app" placeholder="media1@glendale-naf.app">
+<label>كلمة المرور</label><input id="stPass" type="password" autocomplete="current-password">
+<button class="btn" id="stLogin">دخول</button>
+<div class="msg" id="loginMsg" role="status"></div>
+</div>
+<div class="card" id="pubCard" hidden>
+<label>العنوان</label><input id="vTitle" maxlength="120" placeholder="شرح القانون الأول: الاتهامات الزائفة">
+<label>القسم</label><select id="vCat">
+<option value="laws">شرح القوانين</option><option value="interviews">المقابلات</option>
+<option value="scenarios">السيناريوات</option><option value="general">عام</option></select>
+<label>رابط الفيديو (YouTube أو Streamable أو MP4 مباشر — https فقط)</label>
+<input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=…">
+<label>أو اختر فيديو من جهازك (حتى 100MB — يُرفع تلقائياً عند ضغط «إضافة الفيديو»)</label>
+<input id="vFile" type="file" accept="video/*">
+<progress id="vProg" max="100" value="0" hidden style="width:100%;height:14px"></progress>
+<div class="msg" id="upMsg" role="status"></div>
+<label>صورة مصغّرة للفيديو (اختياري — تُرفع تلقائياً عند ضغط «إضافة الفيديو»)</label>
+<input id="vThumbFile" type="file" accept="image/*">
+<div class="msg" id="vThumbMsg" role="status"></div>
+<img id="vThumbPrev" alt="معاينة الصورة المصغّرة" hidden style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-top:10px">
+<label>أو رابط صورة مصغّرة جاهز (Cloudinary فقط)</label>
+<input id="vThumbUrl" type="url" placeholder="https://res.cloudinary.com/…">
+<label>وصف قصير</label><textarea id="vDesc" maxlength="500" rows="3"></textarea>
+<label>الحالة</label><select id="vStatus"><option value="pending" selected>بانتظار موافقة COL1</option><option value="draft">مسودة</option><option value="published">ظاهر فوراً (COL1)</option></select>
+<button class="btn" id="vPublish">إضافة الفيديو</button>
+<div class="msg" id="pubMsg" role="status"></div>
+<h3>فيديوهاتي</h3><div id="myVids"></div>
+</div>
+</section>
+</main>
+
+<dialog id="player"><div id="playerBox"></div>
+<button class="btn btn2" onclick="closePlayer()">إغلاق</button></dialog>
+
+<nav id="tabs" aria-label="أقسام الأكاديمية"></nav>
+
+<script>
+"use strict";
+const LAWS=[
+["اتهامات زائفة/بلا أساس ضد مدني","ماذا يعني ذلك؟ إذا قام شرطي بتقييد/سجن/مهاجمة شخص باستخدام الصاعق الكهربائي أو السلاح دون سبب وجيه، سيتم إزالته من منصبه.","فصل الضابط ومعاقبته وفقًا لقوانين الدولة."],
+["احتجاز و/أو سجن مدني بدون سبب","","فصل الضابط ومعاقبته وفقًا لقوانين الدولة."],
+["مهاجمة المدنيين بالأسلحة أو الأيدي أو الصاعق الكهربائي دون سبب تمثيلي","","فصل الضابط."],
+["التصرف بطريقة غير محترمة تجاه الزملاء والمدنيين","ماذا يعني ذلك؟ يُعتبر التصرف غير المحترم: الوقاحة، الإهانات، وأي سلوك غير متسامح.","توبيخ واحد."],
+["استخدام الأسلحة النارية/القوة البدنية/المعدات الخاصة دون تحذير","ماذا يعني ذلك؟ قبل إطلاق النار، استخدام الصاعق، أو الهجوم، يجب أن تحذر المدني بشأن ذلك. مثال: \"سيدي، إذا لم تتوقف، سأستخدم الصاعق\".","توبيخ واحد."],
+["عدم مراعاة التسلسل الهرمي/عدم اتباع أوامر الرؤساء في الرتبة","","توبيخ واحد."],
+["انتهاك قوانين الدولة (قواعد الخادم)","","توبيخ واحد + العقوبة المنصوص عليها في قانون الدولة."],
+["استخدام مركبات الشركة لأغراض شخصية","","توبيخ واحد."],
+["استخدام المركبات الشخصية لتنفيذ مهام الشرطة","","توبيخ واحد."],
+["إهانة اللاعبين/موظفي الفصيل (إذا لم يكن ذلك جزءًا من التمثيل)","","توبيخ واحد."],
+["اعتقال شخص دون إبداء سبب","ماذا يعني ذلك؟ قبل اعتقال أي شخص يجب أن تذكر السبب في الدردشة الصوتية أو النصية. مثال: \"مرحبًا سيدي! أنت معتقل لارتكابك 3 مخالفات مدنية. لديك الحق في التزام الصمت\".","تحذير واحد."],
+["عدم الرد على الرسائل في Discord، أو عدم المشاركة في أنشطة الشرطة، أو عدم تنفيذ المهام التي يطلبها فريق دعم الدولة أو قائد فصيل الشرطة","","تحذير واحد."],
+["اعتقال شخص دون لقطة شاشة لقائمة مخالفاته","ماذا يعني ذلك؟ إذا قمت بنشاط البحث عن المطلوبين، يجب عليك التقاط لقطة شاشة للأشخاص الذين لديهم مخالفات قبل البدء. هذا لصالحك.","تحذير واحد."],
+["عدم تقديم معلومات حول الأشخاص المعتقلين","","تحذير واحد."],
+["عدم لعب دور تمثيلي صحيح","ماذا يعني ذلك؟ اللعب التمثيلي هو تقليد شخصية وسلوك شخص مختلف عن نفسك، بالنسبة لك - أن تكون شرطيًا. تخيل أنك شرطي في الحياة الواقعية. على سبيل المثال، قبل اعتقال شخص ما، تأكد من قول \"أقوم باعتقالك لهذا السبب. لديك الحق في التزام الصمت\". دائمًا قل \"سيدي\" و\"من فضلك\"، وقم بتأدية دور الشرطي.","تحذير واحد."]];
+const MICROS=[
+"/me 1. !!!! تحذير الشرطة هنا إذا لم تتوقفوا فسأستخدم الصاعق ضدكم",
+"/me 2. !!! سيدي/سيدتي اخفضوا أسلحتكم وإلا سنستخدم الصاعق ضدكم",
+"/me 3. !!! تواجدك لأكثر من دقيقة داخل المنطقة يتسبب في اعتقالك !! يرجى المغادرة الآن أو سوف يتم اعتقالك",
+"/me 4. مرحبا سيدي/سيدتي، أحتاج إلى رؤية بطاقتك التعريفية (جواز السفر، رخصة السلاح، رخصة القيادة)، يرجى التعاون معنا",
+"/me 5. بطاقتك التعريفية نظيفة، شكرا سيدي/سيدتي على دعمكم، أتمنى لكم يوما سعيدا",
+"/me 6. أنا الضابط {اسمك} سيدي/سيدتي أنا أعتقلك بسبب مخالفتك للأنظمة والقوانين السارية في الدولة. لديك الحق في التزام الصمت والحصول على محام",
+"/n 7. للانضمام إلى فصيل الشرطة: يجب أن تكون بمستوى 6+ وأن يكون لديك معرفة أساسية باللغة العربية وقواعد لعب الأدوار الشائعة وأن تكون قد درست قواعد الفصيل من الخادم الرسمي ONE STATE NA /n",
+"/me 8. مرحبا، أنا ضابط الشرطة {اسمك} {رتبتك} كيف يمكنني مساعدتك، سيدي/سيدتي؟",
+"/me سأذكر مخالفتك وسبب اعتقالك",
+"/me هذا سبب اعتقالك والآن إلى السجن"];
+const CODES=[
+["1.1","الاستيلاء على مؤسسات الدولة","+20 دقيقة"],["1.2","الاستيلاء على السلطة بالقوة","+20 دقيقة"],
+["1.3","أخذ الرهائن أو الاختطاف","+20 دقيقة"],["1.4","الاصطدام المميت بالمشاة","+20 دقيقة"],
+["1.5","محاولة السرقة","+20 دقيقة"],["1.6","سرقة موظف حكومي","+10 دقائق"],
+["1.7","الدخول غير المنسق إلى الأراضي المحمية بالقانون","+20 دقيقة"],["1.8","الاصطدام بالمشاة","+20 دقيقة"],
+["1.9","إشهار سلاح في مكان عام","+20 دقيقة"],["1.10","رشوة ضابط شرطة","+20 دقيقة"],
+["2.1","إتلاف ممتلكات الدولة","+10 دقائق"],["2.2","الأضرار أو إتلاف الممتلكات الخاصة","+10 دقائق"],
+["2.3","مكالمات كاذبة للشرطة أو خدمات الطوارئ","+10 دقائق"],
+["2.4","الفجور (تشغيل الموسيقى بعد أن يطلب منك إيقاف تشغيلها أو البصق في وجه شخص ما، إلخ)","+10 دقائق"],
+["2.5","التهديد بالقتل","+10 دقائق"],["2.6","إهانة موظف حكومي",""],
+["2.7","الابتزاز","+10 دقائق"],["3.1","مقاومة الاعتقال","+5 دقائق"],
+["3.2","عصيان ضابط شرطة","+5 دقائق"],["3.3","المساعدة في مقاومة الاعتقال","+5 دقائق"],
+["3.4","انتهاك قواعد المرور: القيادة في المسار المعاكس، الاصطدام بالأعمدة، تجاوز الإشارات الحمراء","+5 دقائق"],
+["3.5","الاعتداء على مدني بالضرب","+5 دقائق"],
+["3.6","رفض تقديم المستندات المطلوبة: بطاقة الهوية، ومستندات السيارة، ورخص الأسلحة","+5 دقائق"]];
+const CATS={all:"الكل",laws:"شرح القوانين",interviews:"المقابلات",scenarios:"السيناريوات",general:"عام"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+$("laws").innerHTML=LAWS.map((l,i)=>`<div class="card law"><div class="num">${i+1}</div><div><h3>${esc(l[0])}</h3>${l[1]?`<p>${esc(l[1])}</p>`:""}<span class="pen">العقوبة: ${esc(l[2])}</span></div></div>`).join("");
+$("micros").innerHTML=MICROS.map((m,i)=>`<div class="micro"><button class="copy" data-copy="${i}">نسخ</button><code>${esc(m)}</code></div>`).join("");
+const CODE_GROUPS=[["1","ملاحظة: من 1.1 إلى 1.10 مخالفات جنحة (من رتبة 2 فما فوق)"],["2","ملاحظة: من 2.1 إلى 2.7 مخالفات انتهاك (من رتبة 3 فما فوق)"],["3","ملاحظة: من 3.1 إلى 3.6 جنائية (من رتبة 5 فما فوق)"]];
+$("codes").innerHTML=CODE_GROUPS.map(g=>`<h3 class="code-group">${esc(g[1])}</h3>`+CODES.map((c,i)=>c[0].startsWith(g[0]+".")?`<div class="micro code-card"><button class="copy" data-copy-code="${i}" aria-label="نسخ الكود ${esc(c[0])}">نسخ</button><span class="code-num">${esc(c[0])}</span> ${esc(c[1])}${c[2]?` <span class="code-mins">${esc(c[2])}</span>`:""}</div>`:"").join("")).join("");
+$("microCount").textContent=MICROS.length;$("codeCount").textContent=CODES.length;
+async function acCopy(text,btn){
+  let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch(_){
+    try{const ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+      document.body.appendChild(ta);ta.focus();ta.select();ok=document.execCommand("copy");ta.remove();}catch(__){}
+  }
+  if(btn){const old=btn.dataset.label||btn.textContent;btn.dataset.label=old;
+    btn.textContent=ok?"تم النسخ ✓":"انسخ يدوياً";setTimeout(()=>btn.textContent=old,1800);}
+  return ok;
+}
+document.addEventListener("click",e=>{
+  const m=e.target.closest("[data-copy]");if(m){acCopy(MICROS[+m.dataset.copy],m);return}
+  const c=e.target.closest("[data-copy-code]");if(c){const x=CODES[+c.dataset.copyCode];
+    acCopy(`${x[0]} ${x[1]}${x[2]?" "+x[2]:""}`,c);return}
+  const all=e.target.closest("[data-copy-all]");if(all){
+    if(all.dataset.copyAll==="micro")acCopy(MICROS.join("\n"),all);
+    else acCopy(CODE_GROUPS.map(g=>g[1]+"\n"+CODES.filter(x=>x[0].startsWith(g[0]+".")).map(x=>`${x[0]} ${x[1]}${x[2]?" "+x[2]:""}`).join("\n")).join("\n\n"),all);}
+});
+
+const TABS=[["home","الرئيسية","M4 11l8-7 8 7v9h-6v-6H10v6H4z"],["laws","القوانين","M7 3h10v18H7zM10 8h4M10 12h4M10 16h4"],
+["micro","المايكرو","M5 5h14v10H9l-4 4z"],["video","الفيديو","M4 6h16v12H4zM10 9.5l5 2.5-5 2.5z"],
+["studio","الاستوديو","M12 3v10M8 9l4 4 4-4M5 17h14v4H5z"]];
+$("tabs").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${t[0]==="home"?"on":""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="${t[2]}"/></svg>${t[1]}</button>`).join("");
+$("tabs").addEventListener("click",e=>{
+  const b=e.target.closest("[data-tab]");if(!b)return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("main section").forEach(s=>s.classList.toggle("on",s.id==="s-"+b.dataset.tab));
+  window.scrollTo({top:0});
+});
+
+/* Firebase production config is read at runtime from the official site's own index.html
+   (same origin), so no key is duplicated in this file and it can only point
+   at production: projectId must be the production project or everything stops. */
+let CFG=null,TOKEN=null,UID=null,VIDEOS=[],curCat="all";
+async function loadCfg(){
+  if(CFG)return CFG;
+  const html=await(await fetch("index.html",{cache:"no-store"})).text();
+  const pick=k=>{const m=html.match(new RegExp(k+'\\s*:\\s*"([^"]+)"'));return m?m[1]:null};
+  CFG={apiKey:pick("apiKey"),projectId:pick("projectId")};
+  if(CFG.projectId!=="glendale-naf"||!CFG.apiKey)throw new Error("إعداد Firebase غير متاح");
+  return CFG;
+}
+const fsUrl=p=>`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents/${p}`;
+function fval(f){if(!f)return"";return f.stringValue??f.integerValue??f.booleanValue??""}
+/* Rules are not filters: an unconstrained list of videos is denied (403)
+   because drafts are not public. Query with the exact predicate the rules
+   allow: status=="published" for viewers, createdBy==uid for the studio. */
+async function queryVideos(field,value,token){
+  const r=await fetch(`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents:runQuery`,
+    {method:"POST",headers:Object.assign({"Content-Type":"application/json"},token?{Authorization:"Bearer "+token}:{}),
+     body:JSON.stringify({structuredQuery:{from:[{collectionId:"videos"}],
+       where:{fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:{stringValue:value}}},limit:100}})});
+  if(!r.ok)throw new Error("videos "+r.status);
+  const j=await r.json();
+  return (Array.isArray(j)?j:[]).filter(x=>x.document).map(x=>x.document);
+}
+async function loadVideos(){
+  try{
+    await loadCfg();
+    const docs=await queryVideos("status","published");
+    VIDEOS=docs.map(d=>{const f=d.fields||{};return{id:d.name.split("/").pop(),
+      title:fval(f.title),description:fval(f.description),category:fval(f.category)||"general",
+      url:fval(f.url),status:fval(f.status),pinned:fval(f.pinned)===true,createdBy:fval(f.createdBy),thumb:fval(f.thumb)}})
+      .filter(v=>v.status==="published"&&/^https:\/\//.test(v.url))
+      .sort((a,b)=>(b.pinned-a.pinned));
+  }catch{VIDEOS=[]}
+  $("vidCount").textContent=VIDEOS.length;renderVideos();
+}
+$("vidChips").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k==="all"?"on":""}" data-cat="${k}">${v}</button>`).join("");
+$("vidChips").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(!b)return;
+  curCat=b.dataset.cat;document.querySelectorAll("#vidChips .chip").forEach(x=>x.classList.toggle("on",x===b));renderVideos()});
+$("vidSearch").addEventListener("input",renderVideos);
+
+/* Safe limited Markdown for video descriptions (owner fix 75004/75005):
+   HTML is escaped FIRST, then only **bold**, *italic*, `code`, lists and
+   paragraphs are recognised. No links/images/raw HTML can survive. */
+function mdLite(src){
+  var lines=String(src==null?"":src).replace(/\r\n?/g,"\n").split("\n"),out=[],list=null;
+  function inline(t){
+    return esc(t)
+      .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+      .replace(/`([^`\n]+)`/g,"<code>$1</code>");
+  }
+  function closeList(){if(list){out.push("</"+list+">");list=null;}}
+  lines.forEach(function(raw){
+    var line=raw.trim(),m;
+    if(!line){closeList();return;}
+    if((m=line.match(/^[-*•]\s+(.*)$/))){
+      if(list!=="ul"){closeList();out.push("<ul>");list="ul";}
+      out.push("<li>"+inline(m[1])+"</li>");return;
+    }
+    if((m=line.match(/^\d+[.)]\s+(.*)$/))){
+      if(list!=="ol"){closeList();out.push("<ol>");list="ol";}
+      out.push("<li>"+inline(m[1])+"</li>");return;
+    }
+    closeList();out.push("<p>"+inline(line)+"</p>");
+  });
+  closeList();
+  return out.join("");
+}
+/* Local thumbnail, zero cost (owner fix P1-11): YouTube frame image,
+   Cloudinary frame transform, direct MP4 first frame via <video>,
+   elegant gradient fallback otherwise. Lazy-loaded. */
+function thumbHtml(v,cls){
+  var u=String(v.url||""),m,play='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="rgba(212,160,23,.92)"/><path d="M10 8.5l6 3.5-6 3.5z" fill="#111"/></svg>';
+  if(/^https:\/\/(res\.cloudinary\.com|i\.ytimg\.com)\//.test(String(v.thumb||"")))
+    return '<img class="vid-thumb-img" loading="lazy" decoding="async" alt="" src="'+esc(v.thumb)+'" onerror="this.remove()">'+play;
+  if((m=u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/)))
+    return '<img class="vid-thumb-img" loading="lazy" decoding="async" alt="" src="https://i.ytimg.com/vi/'+m[1]+'/hqdefault.jpg" onerror="this.remove()">'+play;
+  if(/^https:\/\/res\.cloudinary\.com\//.test(u)&&/\.mp4($|\?)/i.test(u))
+    return '<img class="vid-thumb-img" loading="lazy" decoding="async" alt="" src="'+esc(u.replace("/video/upload/","/video/upload/so_1,w_640,c_limit/").replace(/\.mp4($|\?)/i,".jpg$1"))+'" onerror="this.remove()">'+play;
+  if(/\.mp4($|\?)/i.test(u))
+    return '<video class="vid-thumb-img" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true" src="'+esc(u)+'#t=1"></video>'+play;
+  return play;
+}
+
+function renderVideos(){
+  const q=$("vidSearch").value.trim();
+  const list=VIDEOS.filter(v=>(curCat==="all"||v.category===curCat)&&(!q||(v.title+v.description).includes(q)));
+  $("vidEmpty").hidden=list.length>0;
+  $("vidGrid").innerHTML=list.map(v=>`<div class="vid">
+    <button class="thumb" data-play="${esc(v.id)}" aria-label="تشغيل ${esc(v.title)}">${thumbHtml(v)}</button>
+    <div class="b"><span class="tag">${esc(CATS[v.category]||v.category)}</span>${v.pinned?' <span class="tag">مثبّت</span>':""}
+    <h3>${esc(v.title)}</h3><div class="desc">${mdLite(v.description)}</div></div></div>`).join("");
+}
+function normalizeVideoUrl(u){
+  u=String(u||"").trim();
+  u=u.replace(/^https:\/\/(m|music)\.youtube\.com\//,"https://www.youtube.com/");
+  u=u.replace(/^https:\/\/www\.streamable\.com\//,"https://streamable.com/");
+  var m=u.match(/^https:\/\/(?:www\.)?youtube\.com\/live\/([\w-]{6,})/);
+  if(m)u="https://www.youtube.com/watch?v="+m[1];
+  return u;
+}
+function embedUrl(u){
+  let m=u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);
+  if(m)return{type:"iframe",src:"https://www.youtube-nocookie.com/embed/"+m[1]+"?autoplay=1"};
+  m=u.match(/streamable\.com\/(?:e\/)?([\w-]+)/);
+  if(m)return{type:"iframe",src:"https://streamable.com/e/"+m[1]+"?autoplay=1"};
+  if(/\.mp4($|\?)/i.test(u))return{type:"video",src:u};
+  return null;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-play]");if(!b)return;
+  const v=VIDEOS.find(x=>x.id===b.dataset.play);if(!v)return;
+  const em=embedUrl(v.url);if(!em)return;
+  $("playerBox").innerHTML=em.type==="iframe"
+    ?`<iframe src="${esc(em.src)}" allow="autoplay;fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`
+    :`<video src="${esc(em.src)}" controls controlsList="nodownload" autoplay playsinline></video>`;
+  $("player").showModal();
+});
+function closePlayer(){$("playerBox").innerHTML="";$("player").close()}
+$("player").addEventListener("click",e=>{if(e.target===$("player"))closePlayer()});
+
+/* Media studio: Firebase Auth REST (production) + Firestore videos write.
+   Server rules (candidate K) are the authority: MEDIA via roles/{uid}. */
+$("stLogin").addEventListener("click",async()=>{
+  const msg=$("loginMsg");msg.className="msg";msg.textContent="جارٍ الدخول…";
+  try{
+    await loadCfg();
+    const r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${CFG.apiKey}`,
+      {method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({email:$("stEmail").value.trim(),password:$("stPass").value,returnSecureToken:true})});
+    const j=await r.json();
+    if(!r.ok)throw new Error("بيانات الدخول غير صحيحة");
+    TOKEN=j.idToken;UID=j.localId;$("stPass").value="";
+    $("loginCard").hidden=true;$("pubCard").hidden=false;msg.textContent="";
+    loadMine();
+  }catch(err){msg.className="msg err";msg.textContent=err.message}
+});
+/* Direct upload (owner order 2026-12-19, trial only): unsigned Cloudinary
+   preset preserved 2026-12-12 (free plan, no card). Upload UI exists only
+   inside the signed-in studio card; rules K already allow source=upload
+   with a res.cloudinary.com url for COL1 / owning MEDIA. No secret here:
+   unsigned preset only. Rollback: remove this block + the file input. */
+let UPLOADED=null,VSIG="",TSIG="",BUSY=false;
+function fileSig(f){return f?[f.name,f.size,f.lastModified].join(":"):""}
+$("vFile").addEventListener("change",()=>{const f=$("vFile").files&&$("vFile").files[0];if(!f)return;if(!$("vTitle").value.trim())$("vTitle").value=f.name.replace(/\.[^.]+$/,"").slice(0,120);const m=$("upMsg");m.className="msg ok";m.textContent="تم اختيار الفيديو ✓ سيُرفع تلقائياً عند ضغط «إضافة الفيديو».";});
+$("vThumbFile").addEventListener("change",()=>{const f=$("vThumbFile").files&&$("vThumbFile").files[0];if(!f)return;const prev=$("vThumbPrev");try{prev.src=URL.createObjectURL(f);prev.hidden=false;}catch(_){}const m=$("vThumbMsg");m.className="msg ok";m.textContent="تم اختيار الصورة ✓ ستُرفع تلقائياً عند ضغط «إضافة الفيديو».";});
+$("vUrl").addEventListener("input",()=>{if(UPLOADED&&$("vUrl").value.trim()!==UPLOADED.url)UPLOADED=null});
+function uploadVideo(){return new Promise(resolve=>{
+  const msg=$("upMsg"),prog=$("vProg"),f=$("vFile").files&&$("vFile").files[0];
+  msg.className="msg";
+  if(!f){msg.className="msg err";msg.textContent="اختر ملف فيديو أولاً.";resolve(false);return}
+  if(!/^video\//.test(f.type||"")){msg.className="msg err";msg.textContent="الملف ليس فيديو.";resolve(false);return}
+  if(f.size>100*1024*1024){msg.className="msg err";msg.textContent="الحجم أكبر من 100MB — قصّر الفيديو أو ارفعه رابطاً.";resolve(false);return}
+  const fd=new FormData();fd.append("file",f);fd.append("upload_preset","glendale-naf-media");
+  const xhr=new XMLHttpRequest();
+  xhr.open("POST","https://api.cloudinary.com/v1_1/pvsusrk2/video/upload");
+  prog.hidden=false;prog.value=0;msg.textContent="جارٍ الرفع… 0%";
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){const pc=Math.round(e.loaded/e.total*100);prog.value=pc;msg.textContent="جارٍ الرفع… "+pc+"%"}};
+  xhr.onload=()=>{
+    prog.hidden=true;
+    try{
+      const j=JSON.parse(xhr.responseText||"{}");
+      if(xhr.status<200||xhr.status>=300||!j.secure_url)throw new Error(j.error&&j.error.message||("HTTP "+xhr.status));
+      const url=String(j.secure_url);
+      if(!/^https:\/\/res\.cloudinary\.com\//.test(url))throw new Error("رابط رفع غير متوقع");
+      const pid=String(j.public_id||"");
+      const ext=(String(j.format||"mp4").replace(/[^A-Za-z0-9]/g,"")||"mp4");
+      const sp="media/"+pid+"."+ext;
+      UPLOADED={url:url,storagePath:/^media\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*\.[A-Za-z0-9]+$/.test(sp)?sp:""};
+      $("vUrl").value=url;
+      if(!$("vTitle").value.trim())$("vTitle").value=f.name.replace(/\.[^.]+$/,"").slice(0,120);
+      msg.className="msg ok";msg.textContent="تم رفع الفيديو ✓ جارٍ الإضافة…";VSIG=fileSig(f);resolve(true);
+    }catch(err){msg.className="msg err";msg.textContent="فشل الرفع: "+err.message;resolve(false)}
+  };
+  xhr.onerror=()=>{prog.hidden=true;msg.className="msg err";msg.textContent="فشل الرفع — تحقق من الاتصال وحاول مجدداً.";resolve(false)};
+  xhr.send(fd);
+});}
+/* Thumbnail upload (owner 2026-12-19, trial): same unsigned preset,
+   image endpoint; rules K already allow thumb on res.cloudinary.com. */
+$("vThumbUrl").addEventListener("input",()=>{const u=$("vThumbUrl").value.trim();
+  const ok=/^https:\/\/res\.cloudinary\.com\//.test(u);
+  const prev=$("vThumbPrev");prev.hidden=!ok;if(ok)prev.src=u;});
+function uploadThumb(){return new Promise(resolve=>{
+  const msg=$("vThumbMsg"),f=$("vThumbFile").files&&$("vThumbFile").files[0];
+  msg.className="msg";
+  if(!f){msg.className="msg err";msg.textContent="اختر صورة أولاً.";resolve(false);return}
+  if(!/^image\//.test(f.type||"")){msg.className="msg err";msg.textContent="الملف ليس صورة.";resolve(false);return}
+  if(f.size>10*1024*1024){msg.className="msg err";msg.textContent="الصورة أكبر من 10MB.";resolve(false);return}
+  const fd=new FormData();fd.append("file",f);fd.append("upload_preset","glendale-naf-media");
+  const xhr=new XMLHttpRequest();
+  xhr.open("POST","https://api.cloudinary.com/v1_1/pvsusrk2/image/upload");
+  msg.textContent="جارٍ رفع الصورة…";
+  xhr.onload=()=>{try{
+      const j=JSON.parse(xhr.responseText||"{}");
+      if(xhr.status<200||xhr.status>=300||!j.secure_url)throw new Error(j.error&&j.error.message||("HTTP "+xhr.status));
+      const url=String(j.secure_url);
+      if(!/^https:\/\/res\.cloudinary\.com\//.test(url))throw new Error("رابط رفع غير متوقع");
+      $("vThumbUrl").value=url;$("vThumbUrl").dispatchEvent(new Event("input"));
+      msg.className="msg ok";msg.textContent="تم رفع الصورة المصغّرة ✓ جارٍ الإضافة…";TSIG=fileSig(f);resolve(true);
+    }catch(err){msg.className="msg err";msg.textContent="فشل رفع الصورة: "+err.message;resolve(false)}};
+  xhr.onerror=()=>{msg.className="msg err";msg.textContent="فشل رفع الصورة — تحقق من الاتصال.";resolve(false)};
+  xhr.send(fd);
+});}
+$("vPublish").addEventListener("click",async()=>{
+  const msg=$("pubMsg"),btn=$("vPublish");
+  if(BUSY)return;BUSY=true;btn.disabled=true;msg.className="msg";
+  try{
+    const vf=$("vFile").files&&$("vFile").files[0],tf=$("vThumbFile").files&&$("vThumbFile").files[0];
+    if(vf&&(fileSig(vf)!==VSIG||!$("vUrl").value.trim())){msg.textContent="جارٍ رفع الفيديو ثم الإضافة تلقائياً…";if(!await uploadVideo())throw new Error("توقفت الإضافة: فشل رفع الفيديو — انظر رسالة الرفع أعلاه ثم حاول مجدداً.");}
+    if(tf&&(fileSig(tf)!==TSIG||!$("vThumbUrl").value.trim())){msg.textContent="جارٍ رفع الصورة المصغّرة ثم الإضافة…";if(!await uploadThumb())throw new Error("توقفت الإضافة: فشل رفع الصورة المصغّرة — انظر رسالتها أعلاه ثم حاول مجدداً.");}
+    if(!$("vTitle").value.trim()&&vf)$("vTitle").value=vf.name.replace(/\.[^.]+$/,"").slice(0,120);
+    const title=$("vTitle").value.trim();const url=normalizeVideoUrl($("vUrl").value);$("vUrl").value=url;
+    if(!title)throw new Error("اكتب عنوان الفيديو أولاً.");
+    if(!url)throw new Error("اختر ملف فيديو من جهازك أو الصق رابط فيديو أولاً.");
+    if(!/^https:\/\//.test(url)||!embedUrl(url))throw new Error("رابط الفيديو يجب أن يكون https من YouTube أو Streamable أو MP4 مباشر.");
+    msg.textContent="جارٍ الإضافة…";
+    const fields={title:{stringValue:title},description:{stringValue:$("vDesc").value.trim()},
+      category:{stringValue:$("vCat").value},url:{stringValue:url},
+      status:{stringValue:$("vStatus").value},pinned:{booleanValue:false},
+      createdBy:{stringValue:UID},createdAt:{timestampValue:new Date().toISOString()}};
+    if(UPLOADED&&UPLOADED.url===url&&UPLOADED.storagePath){
+      fields.source={stringValue:"upload"};fields.storagePath={stringValue:UPLOADED.storagePath};}
+    const thumb=$("vThumbUrl").value.trim();
+    if(/^https:\/\/res\.cloudinary\.com\//.test(thumb))fields.thumb={stringValue:thumb};
+    const r=await fetch(fsUrl("videos"),{method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+TOKEN},
+      body:JSON.stringify({fields})});
+    if(!r.ok)throw new Error("رفض الخادم الإضافة ("+r.status+") — تأكد أن حسابك إعلام مفعّل على الموقع الرسمي.");
+    msg.className="msg ok";msg.textContent="تمت الإضافة ✓ سيظهر في قسم الفيديو.";
+    $("vTitle").value="";$("vUrl").value="";$("vDesc").value="";UPLOADED=null;VSIG="";TSIG="";$("vFile").value="";$("vThumbUrl").value="";$("vThumbFile").value="";$("vThumbPrev").hidden=true;
+    loadVideos();loadMine();
+  }catch(err){msg.className="msg err";msg.textContent=err.message}
+  finally{BUSY=false;btn.disabled=false}
+});
+async function loadMine(){
+  const box=$("myVids");box.innerHTML="<p style='color:var(--mut)'>جارٍ التحميل…</p>";
+  try{
+    const docs=await queryVideos("createdBy",UID,TOKEN);
+    const mine=docs.map(d=>{const f=d.fields||{};return{title:fval(f.title),
+      category:fval(f.category),status:fval(f.status),createdBy:fval(f.createdBy)}})
+      .filter(v=>v.createdBy===UID);
+    box.innerHTML=mine.length?mine.map(v=>`<div class="micro">${esc(v.title)} <span class="tag">${esc(CATS[v.category]||v.category)}</span> <span class="tag">${v.status==="published"?"ظاهر":"مسودة"}</span></div>`).join("")
+      :"<p style='color:var(--mut)'>لا فيديوهات بعد.</p>";
+  }catch{box.innerHTML="<p style='color:var(--mut)'>تعذّر تحميل القائمة.</p>"}
+}
+loadVideos();
+</script>
+
+<!-- studio-visibility (trial only, owner order 2026-12-19): the media studio
+     tab/section never shows to the viewer. COL1 and MEDIA1 enter it through
+     the normal account login like every other account (same Auth session,
+     no second email/password form). Rollback: delete this block. -->
+<style id="studio-visibility-css">
+body:not(.studio-allowed) #ac-tabs [data-tab="studio"],
+body:not(.studio-allowed) #tabs [data-tab="studio"]{display:none!important}
+body:not(.studio-allowed) #ac-s-studio,
+body:not(.studio-allowed) #s-studio{display:none!important}
+</style>
+<script id="studio-visibility-js">
+(function(){"use strict";
+var KEY="naf_studio_allowed", dispatched=false;
+function flag(){try{return sessionStorage.getItem(KEY)==="1"}catch(e){return false}}
+function setFlag(v){try{v?sessionStorage.setItem(KEY,"1"):sessionStorage.removeItem(KEY)}catch(e){}}
+function role(){try{return (window.__nafAuth&&window.__nafAuth.role&&window.__nafAuth.role())||""}catch(e){return ""}}
+function uid(){try{return (window.__nafAuth&&window.__nafAuth.uid&&window.__nafAuth.uid())||""}catch(e){return ""}}
+function allowed(){
+ if(role()==="COL1")return true;
+ /* MEDIA1 has no operational role (viewer server-side); its main-login
+    success fires naf-media-login, which sets the flag below. The flag is
+    only honoured while that Auth session is still alive. */
+ return flag()&&!!uid();
+}
+function sync(){
+ var on=allowed();
+ document.body.classList.toggle("studio-allowed",on);
+ if(!on){
+  dispatched=false;
+  var sec=document.getElementById("ac-s-studio")||document.getElementById("s-studio");
+  if(sec&&sec.classList.contains("on")){
+   var home=document.querySelector('#ac-tabs [data-tab="home"],#tabs [data-tab="home"]');
+   if(home)home.click();
+  }
+  return;
+ }
+ /* Signed in as COL1/MEDIA: open the studio card with the same session,
+    like the other accounts — never the separate media login form. */
+ var pub=document.getElementById("ac-pubCard")||document.getElementById("pubCard");
+ if(pub&&pub.hidden&&!dispatched){
+  dispatched=true;
+  document.dispatchEvent(new CustomEvent("naf-media-login"));
+ }
+}
+document.addEventListener("naf-media-login",function(){setFlag(true);dispatched=true;sync()});
+document.addEventListener("click",function(e){
+ var t=e.target.closest&&e.target.closest("#logoutBtn,#headerLogoutBtn,#ac-stLogout,#stLogout");
+ if(t){setFlag(false);dispatched=false;setTimeout(sync,50)}
+},true);
+sync();
+new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+setInterval(sync,1000);
+})();
+</script>
+<style id="owner-fix-75001-css">
+header{position:fixed;top:0;left:0;right:0;opacity:1;backdrop-filter:none;-webkit-backdrop-filter:none;
+ padding-top:calc(10px + env(safe-area-inset-top))}
+main{padding-top:calc(76px + env(safe-area-inset-top))}
+html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
+.chips,.tabs{scroll-margin-top:calc(76px + env(safe-area-inset-top))}
+.desc p{margin:0 0 6px;line-height:1.75}.desc ul,.desc ol{margin:0 0 8px;padding-inline-start:20px;line-height:1.75}
+.desc code{font-family:ui-monospace,Consolas,monospace;direction:ltr;unicode-bidi:isolate}
+.thumb{position:relative;overflow:hidden;padding:0}
+.thumb .vid-thumb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.thumb svg{position:relative;z-index:2;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
+.card h3{background:none;border:0;box-shadow:none}
+</style>
+<style id="identity-v21-css">
+/* v2.1 police identity: navy/royal/gold/silver replaces direction C pink.
+   Presentation only. Rollback: ?identity_v21=0 */
+:root{--id-navy:#050B1E;--id-field:#051531;--id-royal:#0B3D91;--id-electric:#1E6BFF;--id-gold:#C0954B;--id-gold-hi:#F5C451;--id-silver:#C7D2E0;--id-siren:#E11D2E}
+body.viewer-mode,body.nav-unified{--dir-c-rose:#0B3D91;--v-rose:#0B3D91;--v-rose-strong:#082C6B;--v-gold:#C0954B;--v-accent-soft:rgba(30,107,255,.12)}
+body.viewer-mode.theme-dark,body.nav-unified.theme-dark{--bg-base:#050B1E;--bg-surface:#081426;--bg-card:#0A1B38;--bg-card-hover:#0E2450;--bg-elevated:#102A5C;--bg-input:#071226;--border:rgba(199,210,224,.22);--border-strong:rgba(192,149,75,.6);--text-main:#F4F7FF;--text-sub:#D7E2F2;--text-muted:#A9BCD6;--accent:#5B9BFF;--accent-soft:rgba(30,107,255,.18);--purple:#5B9BFF;--purple-soft:rgba(30,107,255,.16);--cyan:#F5C451;--amber:#F5C451;--v-rose:#5B9BFF;--v-rose-strong:#1E6BFF;--v-bg:#050B1E;--v-surface:#0A1B38;--v-raised:#102A5C;--v-line:rgba(192,149,75,.35);--v-text:#F4F7FF;--v-muted:#A9BCD6;--v-accent-soft:rgba(30,107,255,.18)}
+body.viewer-mode:not(.theme-dark),body.nav-unified:not(.theme-dark){--bg-base:#EEF2F8;--bg-surface:#FFFFFF;--bg-card:#FFFFFF;--bg-card-hover:#EAF0FA;--bg-elevated:#DCE8F8;--bg-input:#FFFFFF;--border:rgba(11,61,145,.22);--border-strong:rgba(146,110,40,.55);--text-main:#0A1633;--text-sub:#24365E;--text-muted:#43597F;--accent:#0B3D91;--accent-soft:rgba(11,61,145,.1);--purple:#0B3D91;--purple-soft:rgba(11,61,145,.1);--cyan:#8A6414;--amber:#8A6414;--v-bg:#EEF2F8;--v-surface:#FFFFFF;--v-raised:#DCE8F8;--v-line:rgba(11,61,145,.25);--v-text:#0A1633;--v-muted:#43597F;--v-accent-soft:rgba(11,61,145,.1)}
+body.viewer-mode ::selection{background:rgba(192,149,75,.4)}
+body.viewer-mode :focus-visible{outline-color:var(--id-gold-hi)}
+/* buttons / active states: royal->navy with gold edge, no pink */
+body .btn-primary,body .btn.btn-cyan,body.viewer-mode .btn[data-export-table],body.viewer-mode .btn[data-export-image],body.owner-week #viewSchedule .panel-header .btn{
+ background-color:#082C6B!important;background-image:linear-gradient(135deg,#1E6BFF,#0B3D91 55%,#051531)!important;
+ color:#fff!important;border:1px solid rgba(192,149,75,.75)!important}
+body .btn-primary:hover,body .btn.btn-cyan:hover{background-image:linear-gradient(135deg,#3D84FF,#0B3D91)!important}
+#nafComplaintFabV2{background:linear-gradient(135deg,#0B3D91,#051531)!important;border:2px solid var(--id-gold)!important;color:#fff!important}
+body.viewer-mode .hb-board,body.theme-light .hb-board,body.theme-dark .hb-board{
+ background:linear-gradient(180deg,rgba(5,11,30,.55),rgba(5,11,30,.92) 70%,#050B1E),url("assets/identity/honor-v.webp?v=20261219-img2") center 20%/cover no-repeat,#050B1E!important;
+ color:#F4F7FF!important;border-color:rgba(192,149,75,.7)!important}
+.hb-siren{background:linear-gradient(90deg,var(--id-siren),var(--id-electric) 50%,var(--id-siren))!important;background-size:200% 100%!important}
+.hb-kicker,.hb-pct,.hb-rest-title,.hb-rest-row .hb-rpct{color:var(--id-gold-hi)!important}
+.hb-rest-row{border-top-color:rgba(199,210,224,.25)!important}
+body.viewer-mode #honorBoardSection .honor-badge{background:linear-gradient(90deg,#0B3D91,#C0954B)!important}
+body.viewer-mode #honorBoardSection .honor-pct{color:#8A6414!important}
+body.theme-dark.viewer-mode #honorBoardSection .honor-pct{color:var(--id-gold-hi)!important}
+/* hero = plaza scene (night dark / day light), text on navy plate below image strip */
+body.brand-v2 .hm-hero::before{background-image:url("assets/identity/plaza-night-v.webp?v=20261219-img2")!important;background-size:cover!important;background-position:center 30%!important}
+body.brand-v2:not(.theme-dark) .hm-hero::before{background-image:url("assets/identity/plaza-day-v.webp?v=20261219-img2")!important}
+@media(min-width:760px){body.brand-v2 .hm-hero::before{background-image:url("assets/identity/plaza-night-h.webp?v=20261219-img2")!important}
+ body.brand-v2:not(.theme-dark) .hm-hero::before{background-image:url("assets/identity/plaza-day-h.webp?v=20261219-img2")!important}}
+/* place headers */
+.v21-place{position:relative;height:132px;border-radius:16px;overflow:hidden;margin:0 0 14px;border:1px solid rgba(192,149,75,.6);background:#050B1E}
+.v21-place img{width:100%;height:100%;object-fit:cover;object-position:center 35%;display:block}
+.v21-place .v21-cap{position:absolute;inset-inline:0;bottom:0;padding:26px 16px 10px;color:#F4F7FF;
+ background:linear-gradient(180deg,transparent,rgba(5,11,30,.92));font-weight:900;font-size:1.25rem}
+.v21-place .v21-cap small{display:block;font-size:.78rem;font-weight:700;color:var(--id-silver)}
+.v21-place::after{content:"";position:absolute;top:0;inset-inline:0;height:4px;
+ background:linear-gradient(90deg,var(--id-siren),var(--id-electric) 50%,var(--id-siren))}
+body.viewer-mode #loginBtn.btn-primary,body #loginBtn.btn-primary{background-color:#082C6B!important;background-image:linear-gradient(135deg,#1E6BFF,#0B3D91 55%,#051531)!important;color:#fff!important;border:1px solid rgba(192,149,75,.8)!important}
+.mobile-bottom-nav .active,.mobile-bottom-nav [aria-current="page"],.nu-nav-item[aria-current="page"]{color:var(--id-gold-hi)!important;background:rgba(11,61,145,.35)!important}
+body:not(.theme-dark) .mobile-bottom-nav .active,body:not(.theme-dark) .mobile-bottom-nav [aria-current="page"]{color:#0B3D91!important;background:rgba(11,61,145,.12)!important}
+.hm-card .hm-ic,.panel .p-ic{color:#0B3D91!important}
+body.theme-dark .hm-card .hm-ic,body.theme-dark .panel .p-ic{color:var(--id-gold-hi)!important}
+@media(prefers-reduced-motion:reduce){.v21-place img{animation:none!important}}
+</style>
+<script id="identity-v21-js">
+(function(){
+if(/[?&]identity_v21=0/.test(location.search))return;
+var MAP={"الرئيسية":"المقر","الأسبوع":"جدول العمليات","النتائج":"سجل الأداء","الأكاديمية":"أكاديمية الشرطة",
+"دخول":"تصريح الدخول","الفرق":"الوحدات","المشرفون":"ضباط الإشراف","القوانين":"المدوّنة القانونية",
+"المايكرو":"الأوامر الجاهزة","الفيديو":"غرفة الإعلام","الأرشيف":"السجلات","لوحة الشرف":"قاعة الشرف"};
+var PLACES=[["viewSchedule","operations","جدول العمليات","غرفة العمليات — المواعيد والتدريبات"],
+["viewSupervision","honor","قاعة الشرف","أوائل ضباط الإشراف"],
+["viewTeams","plaza-night","سجل الأداء","الوحدات — تقييم الفرق"],
+["viewOfficers","records","السجلات","متابعة الضباط"],
+["viewAcademy","academy","أكاديمية الشرطة","قاعة التدريب — مدوّنة وأوامر وغرفة إعلام"]];
+var lb=document.getElementById("loginBtn");if(lb){lb.style.setProperty("background-image","linear-gradient(135deg,#1E6BFF,#0B3D91 55%,#051531)","important");lb.style.setProperty("border-color","rgba(192,149,75,.8)","important");}
+function relabel(){
+ document.querySelectorAll("button,a,h1,h2,h3,[role=tab],.tab-label,.nav-label,button span,a span,.mobile-bottom-nav span,.drawer-item span").forEach(function(el){
+  if(el.children.length)return;
+  var t=(el.textContent||"").trim();
+  if(MAP[t])el.textContent=MAP[t];
+ });
+}
+function places(){
+ PLACES.forEach(function(p){
+  var v=document.getElementById(p[0]);if(!v||v.querySelector(":scope > .v21-place"))return;
+  var d=document.createElement("div");d.className="v21-place";
+  var img=document.createElement("img");img.loading="lazy";img.alt=p[2];
+  img.src="assets/identity/"+p[1]+"-v.webp?v=20261219-img2";
+  img.srcset="assets/identity/"+p[1]+"-v.webp?v=20261219-img2 828w, assets/identity/"+p[1]+"-h.webp?v=20261219-img2 1280w";
+  img.sizes="(min-width:760px) 1280px, 100vw";
+  var cap=document.createElement("div");cap.className="v21-cap";cap.textContent=p[2];
+  var sm=document.createElement("small");sm.textContent=p[3];cap.appendChild(sm);
+  d.appendChild(img);d.appendChild(cap);v.insertBefore(d,v.firstChild);
+ });
+}
+var busy=false;
+function run(){if(busy)return;busy=true;requestAnimationFrame(function(){busy=false;relabel();places();});}
+new MutationObserver(run).observe(document.body,{childList:true,subtree:true});
+run();
+})();
+</script>
+<style id="academy-home-image-css">
+/* Owner 2026-12-19: academy image/hero only on academy الرئيسية.
+   Laws/micro/video/studio open as independent pages without it. */
+#viewAcademy:has(>#ac-s-home:not(.on))>.v21-place,
+#viewAcademy:has(>#ac-s-home:not(.on))>.ac-hero{display:none!important}
+body:has(#s-home:not(.on))>.hero,body:has(#s-home:not(.on)) main>.hero{display:none!important}
+</style>
+<style id="video-full-player-css">
+/* Owner 2026-12-19: academy videos open in a full player page, not a
+   small offset dialog. Presentation only; same embed logic/permissions. */
+#ac-player,#player{position:fixed!important;inset:0!important;margin:0!important;
+ width:100dvw!important;height:100dvh!important;max-width:none!important;max-height:none!important;
+ padding:0!important;border:0!important;border-radius:0!important;background:#050b18!important;color:#eef2f8!important}
+#ac-player[open],#player[open]{display:flex!important;flex-direction:column}
+#ac-player::backdrop,#player::backdrop{background:#050b18}
+#ac-playerBox,#playerBox{flex:1;overflow-y:auto;width:100%}
+#ac-playerBox iframe,#ac-playerBox video,#playerBox iframe,#playerBox video{
+ display:block;width:100%!important;aspect-ratio:16/9;max-height:72dvh;height:auto;
+ border:0!important;border-radius:0!important;background:#000;object-fit:contain}
+.vfp-info{max-width:920px;margin:0 auto;padding:18px 20px calc(28px + env(safe-area-inset-bottom))}
+.vfp-info .vfp-tag{display:inline-block;font-size:12px;color:#f5c451;border:1px solid rgba(245,196,81,.45);
+ border-radius:999px;padding:3px 12px;margin-bottom:10px}
+.vfp-info h3{margin:0 0 8px;font-size:22px;line-height:1.5;color:#fff}
+.vfp-info .vfp-desc{color:#b9c7dd;line-height:1.9;font-size:15px}
+/* Owner 2026-12-19: small close button (36px circle). No video download. */
+#ac-playerClose,#player>button{position:absolute!important;top:calc(10px + env(safe-area-inset-top));
+ inset-inline-end:12px;z-index:3;width:36px!important;height:36px!important;min-width:36px!important;
+ min-height:36px!important;padding:0!important;border-radius:50%!important;font-size:20px;line-height:1;
+ display:flex;align-items:center;justify-content:center;
+ background:rgba(5,11,24,.88)!important;color:#fff!important;border:1px solid rgba(245,196,81,.6)!important;
+ font-weight:800;cursor:pointer;backdrop-filter:blur(6px)}
+@media(max-width:640px){
+ #ac-vidGrid,#vidGrid{grid-template-columns:1fr!important;gap:24px!important}
+ #ac-vidGrid .ac-vid,#vidGrid .vid{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ #ac-vidGrid .ac-thumb,#vidGrid .thumb{border-radius:0!important}
+ #ac-vidGrid .ac-b,#vidGrid .vid .b{padding:12px 2px 0!important}
+}
+</style>
+<script id="video-full-player-js">
+/* Append title/category/description under the full player from the card
+   already rendered (textContent/clone of sanitised description only). */
+(function(){
+ document.querySelectorAll("#ac-playerClose,#player>button").forEach(function(x){
+  x.textContent="\u00D7";x.setAttribute("aria-label","إغلاق");x.title="إغلاق";});
+ document.addEventListener("click",function(e){
+  var b=e.target.closest&&e.target.closest("[data-play]");if(!b)return;
+  setTimeout(function(){
+   var box=document.getElementById("ac-playerBox")||document.getElementById("playerBox");
+   if(!box||box.querySelector(".vfp-info"))return;
+   var card=b.closest(".ac-vid,.vid");if(!card)return;
+   var media=box.querySelector("video"),im=b.querySelector("img.vid-thumb-img");
+   if(media&&im&&im.src)media.poster=im.src;
+   var info=document.createElement("div");info.className="vfp-info";
+   var tag=card.querySelector(".ac-tag,.tag");
+   if(tag){var t=document.createElement("span");t.className="vfp-tag";t.textContent=tag.textContent;info.appendChild(t);}
+   var h=card.querySelector("h3");
+   if(h){var hh=document.createElement("h3");hh.textContent=h.textContent;info.appendChild(hh);}
+   var d=card.querySelector(".ac-desc,.desc");
+   if(d&&d.textContent.trim()){var dd=document.createElement("div");dd.className="vfp-desc";
+    dd.appendChild(d.cloneNode(true));info.appendChild(dd);}
+   box.appendChild(info);
+  },0);
+ });
+})();
+</script>
+<!-- pro-studio (trial only, owner order 2026-12-19): professional media
+     studio like YouTube Studio/TikTok Studio — dashboard stats, content
+     manager with search/filter/sort, full edit drawer, publish/hide/pin,
+     soft-delete trash with restore. Presentation + videos-collection
+     writes only, through the existing signed-in session; server rules K
+     stay the authority (update: COL1 or owning MEDIA; hard delete COL1).
+     Rollback: ?pro_studio=0 or remove this block. -->
+<style id="pro-studio-css">
+.ps-wrap{margin-top:14px}
+.ps-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ps-head h3{margin:0;font-size:20px}
+.ps-head .ps-sub{color:var(--mut,#8a94a6);font-size:13px;width:100%}
+.ps-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.ps-stat{background:linear-gradient(160deg,rgba(27,58,120,.16),rgba(212,160,23,.10));border:1px solid rgba(212,160,23,.35);border-radius:14px;padding:10px 8px;text-align:center}
+.ps-stat b{display:block;font-size:22px;line-height:1.1}
+.ps-stat span{font-size:12px;color:var(--mut,#8a94a6)}
+.ps-tabs{display:flex;gap:8px;margin-bottom:12px}
+.ps-tab{flex:1;min-height:48px;border-radius:12px;border:1px solid rgba(212,160,23,.45);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.ps-tab.on{background:linear-gradient(135deg,#1b3a78,#0d1f45);color:#f5c451;border-color:#d4a017}
+.ps-tools{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.ps-search{width:100%;min-height:48px;border-radius:12px;padding:10px 14px;font:inherit;box-sizing:border-box}
+.ps-row2{display:flex;gap:8px;flex-wrap:wrap}
+.ps-row2 select{min-height:44px;border-radius:10px;padding:8px;font:inherit;flex:1;min-width:120px}
+.ps-chips{display:flex;gap:6px;flex-wrap:wrap}
+.ps-chip{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid rgba(212,160,23,.45);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.ps-chip.on{background:#d4a017;color:#111;border-color:#d4a017;font-weight:700}
+.ps-item{display:flex;gap:12px;padding:12px 4px;border-bottom:1px solid rgba(140,150,170,.25);align-items:flex-start}
+.ps-thumb{flex:0 0 112px;width:112px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#1b3a78,#0d1f45);position:relative;border:0;padding:0;cursor:pointer}
+.ps-thumb img,.ps-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.ps-thumb svg{position:absolute;inset:0;margin:auto;width:34px;height:34px}
+.ps-main{flex:1;min-width:0}
+.ps-title{font-weight:800;font-size:15px;line-height:1.45;word-break:break-word}
+.ps-meta{font-size:12px;color:var(--mut,#8a94a6);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ps-badge{padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.ps-b-published{background:rgba(22,163,74,.16);color:#16a34a}
+.ps-b-draft{background:rgba(212,160,23,.18);color:#b8860b}
+.ps-b-hidden{background:rgba(120,130,150,.2);color:#7a8699}
+.ps-b-deleted{background:rgba(220,38,38,.14);color:#dc2626}
+.ps-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ps-act{min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid rgba(140,150,170,.45);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.ps-act:hover{border-color:#d4a017}
+.ps-act.danger{color:#dc2626;border-color:rgba(220,38,38,.5)}
+.ps-act:disabled{opacity:.5}
+.ps-empty{text-align:center;color:var(--mut,#8a94a6);padding:26px 10px}
+.ps-modal{position:fixed;inset:0;z-index:99990;background:rgba(4,10,26,.72);display:none;align-items:flex-end;justify-content:center}
+.ps-modal.open{display:flex}
+.ps-sheet{background:var(--bg-card,#101c38);color:var(--text-main,#eef2fa);width:100%;max-width:640px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:18px;box-sizing:border-box}
+@media(min-width:700px){.ps-modal{align-items:center}.ps-sheet{border-radius:20px}}
+.ps-sheet h3{margin:0 0 12px;font-size:19px}
+.ps-sheet label{display:block;margin:12px 0 5px;font-size:13px;font-weight:700}
+.ps-sheet input,.ps-sheet select,.ps-sheet textarea{width:100%;min-height:46px;border-radius:10px;padding:10px;font:inherit;box-sizing:border-box}
+.ps-sheet textarea{min-height:84px}
+.ps-sheet .ps-prev{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-top:8px}
+.ps-btns{display:flex;gap:8px;margin-top:16px}
+.ps-btns button{flex:1;min-height:50px;border-radius:12px;font:inherit;font-weight:800;cursor:pointer;border:1px solid rgba(212,160,23,.5);background:transparent;color:inherit}
+.ps-btns .ps-save{background:linear-gradient(135deg,#1b3a78,#0d1f45);color:#f5c451;border-color:#d4a017}
+.ps-check{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700}
+.ps-check input{width:22px;height:22px;min-height:0}
+.ps-toast{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));inset-inline:16px;z-index:99995;background:#0d1f45;color:#f5c451;border:1px solid #d4a017;border-radius:12px;padding:13px 16px;text-align:center;font-weight:700;display:none}
+.ps-toast.show{display:block}
+.ps-frame{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+@media(max-width:480px){.ps-thumb{flex-basis:92px;width:92px}.ps-stats{grid-template-columns:repeat(4,1fr)}.ps-stat b{font-size:18px}}
+</style>
+<script id="pro-studio-js">
+(function(){
+"use strict";
+if(/[?&]pro_studio=0/.test(location.search))return;
+var P=document.getElementById("ac-pubCard")?"ac-":"";
+var pub=document.getElementById(P+"pubCard");
+if(!pub)return;
+var CATS={laws:"شرح القوانين",interviews:"المقابلات",scenarios:"السيناريوات",general:"عام"};
+var STATUS={published:"ظاهر",pending:"بانتظار الموافقة",draft:"مسودة",hidden:"مخفي",deleted:"محذوف"};
+var currentRole="",mediaAutoPublish=false;
+var items=[],filter="all",catFilter="all",sortBy="new",query="",loaded=false,loading=false;
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function norm(s){return String(s||"").toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"")
+  .replace(/[إأآا]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").trim()}
+var _cfg=null;
+async function cfg(){if(_cfg)return _cfg;
+  function parse(h){var pick=function(k){var m=h.match(new RegExp(k+'\\s*:\\s*"([^"]+)"'));return m?m[1]:null};
+    var c={apiKey:pick("apiKey"),projectId:pick("projectId")};
+    return c.projectId==="glendale-naf"?c:null}
+  _cfg=parse(document.documentElement.innerHTML);
+  if(!_cfg){try{_cfg=parse(await(await fetch("index.html",{cache:"no-store"})).text())}catch(_){}}
+  return _cfg}
+function fv(f){if(!f)return"";return f.stringValue!=null?f.stringValue:(f.booleanValue!=null?f.booleanValue:(f.timestampValue||""))}
+function toast(t){var x=document.querySelector(".ps-toast");if(!x){x=el("div","ps-toast");document.body.appendChild(x)}
+  x.textContent=t;x.classList.add("show");clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove("show")},3400)}
+async function auth(){try{if(window.__nafAuth&&window.__nafAuth.token){
+  var t=await window.__nafAuth.token(),u=window.__nafAuth.uid?window.__nafAuth.uid():"";
+  var r=window.__nafAuth.role?window.__nafAuth.role():"";
+  if(t&&u)return{token:t,uid:u,role:r}}}catch(_){}return null}
+function fsBase(c){return "https://firestore.googleapis.com/v1/projects/"+c.projectId+"/databases/(default)/documents"}
+async function runQuery(c,a,where){
+  var q={from:[{collectionId:"videos"}],limit:100};
+  if(where)q.where={fieldFilter:{field:{fieldPath:where[0]},op:"EQUAL",value:{stringValue:where[1]}}};
+  var r=await fetch(fsBase(c)+":runQuery",{method:"POST",
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+a.token},
+    body:JSON.stringify({structuredQuery:q})});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  var j=await r.json();
+  return (Array.isArray(j)?j:[]).filter(function(x){return x.document}).map(function(x){return x.document});
+}
+function mapDoc(d){var f=d.fields||{};return{id:d.name.split("/").pop(),name:d.name,
+  title:fv(f.title),description:fv(f.description),category:fv(f.category)||"general",
+  url:fv(f.url),thumb:fv(f.thumb),status:fv(f.status)||"draft",
+  pinned:fv(f.pinned)===true,createdBy:fv(f.createdBy),
+  createdAt:fv(f.createdAt),source:fv(f.source),storagePath:fv(f.storagePath),raw:f}}
+function canPublish(){return currentRole==="COL1"||mediaAutoPublish;}
+  function applyUploadStatusGate(){
+    ["ac-vStatus","vStatus"].forEach(function(id){var q=document.getElementById(id);if(!q)return;
+      Array.prototype.forEach.call(q.options,function(o){if(o.value==="published")o.disabled=!canPublish();});
+      if(!canPublish()&&q.value==="published")q.value="pending";});
+  }
+  async function load(){
+  if(loading)return;loading=true;
+  listBox.innerHTML="";listBox.appendChild(el("div","ps-empty","جارٍ تحميل المحتوى…"));
+  try{
+    var c=await cfg(),a=await auth();
+    if(a){currentRole=a.role||"";
+      try{var mr=await fetch(fsBase(c)+"/published_meta/current",{headers:{Authorization:"Bearer "+a.token}});
+        if(mr.ok){var mj=await mr.json();mediaAutoPublish=!!(mj.fields&&mj.fields.mediaAutoPublish&&mj.fields.mediaAutoPublish.booleanValue);}}catch(_){}
+      applyUploadStatusGate();}
+    if(!c)throw new Error("إعداد الموقع غير متاح");
+    if(!a){listBox.innerHTML="";listBox.appendChild(el("div","ps-empty",
+      "سجّل الدخول بحساب الإعلام أو COL1 من تصريح الدخول لإدارة الفيديوهات."));return}
+    var docs;
+    if(a.role==="COL1"){try{docs=await runQuery(c,a,null)}catch(_){docs=await runQuery(c,a,["createdBy",a.uid])}}
+    else docs=await runQuery(c,a,["createdBy",a.uid]);
+    items=docs.map(mapDoc);
+    loaded=true;render();
+  }catch(e){listBox.innerHTML="";listBox.appendChild(el("div","ps-empty","تعذّر التحميل ("+e.message+") — حدّث الصفحة وحاول مجدداً."))}
+  finally{loading=false}
+}
+async function patch(v,fields){
+  var c=await cfg(),a=await auth();
+  if(!c||!a)throw new Error("الجلسة غير متاحة — سجّل الدخول مجدداً");
+  fields.updatedAt={timestampValue:new Date().toISOString()};
+  var mask=Object.keys(fields).map(function(k){return "updateMask.fieldPaths="+encodeURIComponent(k)}).join("&");
+  var r=await fetch(fsBase(c)+"/videos/"+encodeURIComponent(v.id)+"?"+mask,
+    {method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+a.token},
+     body:JSON.stringify({fields:fields})});
+  if(!r.ok)throw new Error("رفض الخادم ("+r.status+")");
+  return r.json();
+}
+async function hardDelete(v){
+  var c=await cfg(),a=await auth();
+  if(!c||!a)throw new Error("الجلسة غير متاحة");
+  var r=await fetch(fsBase(c)+"/videos/"+encodeURIComponent(v.id),
+    {method:"DELETE",headers:{Authorization:"Bearer "+a.token}});
+  if(!r.ok)throw new Error("الحذف النهائي لـCOL1 فقط ("+r.status+")");
+}
+function thumbNode(v){
+  var b=el("button","ps-thumb");b.type="button";b.setAttribute("aria-label","معاينة "+v.title);
+  var u=String(v.url||""),m,src="";
+  if(/^https:\/\/(res\.cloudinary\.com|i\.ytimg\.com)\//.test(String(v.thumb||"")))src=v.thumb;
+  else if((m=u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/)))src="https://i.ytimg.com/vi/"+m[1]+"/hqdefault.jpg";
+  else if(/^https:\/\/res\.cloudinary\.com\//.test(u)&&/\.mp4($|\?)/i.test(u))
+    src=u.replace("/video/upload/","/video/upload/so_1,w_640,c_limit/").replace(/\.mp4($|\?)/i,".jpg$1");
+  if(src){var img=el("img");img.loading="lazy";img.alt="";img.src=src;
+    img.onerror=function(){img.remove()};b.appendChild(img)}
+  else if(/\.mp4($|\?)/i.test(u)){var vd=el("video");vd.preload="metadata";vd.muted=true;
+    vd.setAttribute("playsinline","");vd.src=u+"#t=1";b.appendChild(vd)}
+  b.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="rgba(212,160,23,.92)"/><path d="M10 8.5l6 3.5-6 3.5z" fill="#111"/></svg>');
+  b.addEventListener("click",function(){preview(v)});
+  return b;
+}
+function fmtDate(s){try{var d=new Date(s);if(isNaN(d))return"";
+  return d.toLocaleDateString("ar",{year:"numeric",month:"short",day:"numeric"})}catch(_){return""}}
+function visible(){
+  var q=norm(query);
+  var list=items.filter(function(v){
+    if(filter==="all"&&v.status==="deleted")return false;
+    if(filter!=="all"&&v.status!==filter)return false;
+    if(catFilter!=="all"&&v.category!==catFilter)return false;
+    if(q&&norm(v.title+" "+v.description).indexOf(q)<0)return false;
+    return true});
+  list.sort(function(x,y){
+    if(sortBy==="old")return String(x.createdAt).localeCompare(String(y.createdAt));
+    if(sortBy==="title")return String(x.title).localeCompare(String(y.title),"ar");
+    return String(y.createdAt).localeCompare(String(x.createdAt))});
+  return list;
+}
+function actBtn(label,fn,danger){var b=el("button","ps-act"+(danger?" danger":""),label);b.type="button";
+  b.addEventListener("click",function(){fn(b)});return b}
+async function busy(b,fn,okMsg){b.disabled=true;try{await fn();toast(okMsg);await load()}
+  catch(e){toast(e.message);b.disabled=false}}
+function render(){
+  var counts={published:0,pending:0,draft:0,hidden:0,deleted:0};
+  items.forEach(function(v){if(counts[v.status]!=null)counts[v.status]++});
+  statEls[0].textContent=items.length-counts.deleted;
+  statEls[1].textContent=counts.published;
+  statEls[2].textContent=counts.pending;statEls[3].textContent=counts.draft+counts.hidden;
+  statEls[4].textContent=counts.deleted;
+  var list=visible();
+  listBox.innerHTML="";
+  if(!list.length){listBox.appendChild(el("div","ps-empty",
+    query?"لا نتائج مطابقة لبحثك.":"لا فيديوهات هنا بعد — ارفع أول فيديو من تبويب «رفع جديد»."));return}
+  list.forEach(function(v){
+    var row=el("div","ps-item");
+    row.appendChild(thumbNode(v));
+    var main=el("div","ps-main");
+    main.appendChild(el("div","ps-title",v.title||"(بلا عنوان)"));
+    var meta=el("div","ps-meta");
+    var badge=el("span","ps-badge ps-b-"+v.status,STATUS[v.status]||v.status);
+    meta.appendChild(badge);
+    meta.appendChild(el("span",null,CATS[v.category]||v.category));
+    if(v.pinned)meta.appendChild(el("span",null,"مثبّت"));
+    var dt=fmtDate(v.createdAt);if(dt)meta.appendChild(el("span",null,dt));
+    main.appendChild(meta);
+    var acts=el("div","ps-acts");
+    if(v.status!=="deleted"){
+      acts.appendChild(actBtn("تعديل",function(){openEdit(v)}));
+      if(v.status==="published"){
+        if(currentRole==="COL1")acts.appendChild(actBtn("إخفاء",function(b){busy(b,function(){
+          return patch(v,{status:{stringValue:"hidden"},pinned:{booleanValue:false}})},"تم إخفاء الفيديو")}));
+      }else if(v.status==="pending"){
+        if(currentRole==="COL1")acts.appendChild(actBtn("اعتماد وإظهار",function(b){busy(b,function(){
+          return patch(v,{status:{stringValue:"published"}})},"تم اعتماد الفيديو وإظهاره ✓")}));
+        acts.appendChild(actBtn("سحب لمسودة",function(b){busy(b,function(){
+          return patch(v,{status:{stringValue:"draft"}})},"سُحب إلى مسودة")}));
+      }else if(canPublish()){
+        acts.appendChild(actBtn("إظهار",function(b){busy(b,function(){
+          return patch(v,{status:{stringValue:"published"}})},"تم إظهار الفيديو ✓")}));
+      }else{
+        acts.appendChild(actBtn("إرسال للموافقة",function(b){busy(b,function(){
+          return patch(v,{status:{stringValue:"pending"}})},"أُرسل بانتظار موافقة COL1")}));
+      }
+      if(currentRole==="COL1"&&v.status==="published")acts.appendChild(actBtn(v.pinned?"إلغاء التثبيت":"تثبيت",function(b){busy(b,function(){
+        return patch(v,{pinned:{booleanValue:!v.pinned}})},"تم تحديث التثبيت")}));
+      acts.appendChild(actBtn("معاينة",function(){preview(v)}));
+      acts.appendChild(actBtn("حذف",function(){confirmBox("حذف الفيديو؟",
+        "سيُنقل «"+v.title+"» إلى سلة المحذوفات ويمكن استعادته منها.",function(b){
+          busy(b,function(){return patch(v,{status:{stringValue:"deleted"},
+            deletedAt:{timestampValue:new Date().toISOString()}})},"نُقل إلى سلة المحذوفات")})},true));
+    }else{
+      acts.appendChild(actBtn("استعادة",function(b){busy(b,function(){
+        return patch(v,{status:{stringValue:"draft"},deletedAt:{nullValue:null}})},"تمت الاستعادة كمسودة ✓")}));
+      acts.appendChild(actBtn("حذف نهائي",function(){confirmBox("حذف نهائي؟",
+        "سيُحذف «"+v.title+"» نهائياً ولا يمكن استعادته. هذا لـCOL1 فقط.",function(b){
+          busy(b,function(){return hardDelete(v)},"تم الحذف النهائي")})},true));
+    }
+    main.appendChild(acts);
+    row.appendChild(main);
+    listBox.appendChild(row);
+  });
+}
+/* ---- modal helpers ---- */
+var modal=el("div","ps-modal");modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");
+var sheet=el("div","ps-sheet");modal.appendChild(sheet);document.body.appendChild(modal);
+function openSheet(){modal.classList.add("open")}
+function closeSheet(){modal.classList.remove("open");sheet.innerHTML=""}
+modal.addEventListener("click",function(e){if(e.target===modal)closeSheet()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSheet()});
+function confirmBox(title,body,onYes){
+  sheet.innerHTML="";sheet.appendChild(el("h3",null,title));
+  sheet.appendChild(el("p",null,body));
+  var btns=el("div","ps-btns");
+  var no=el("button",null,"إلغاء");no.type="button";no.addEventListener("click",closeSheet);
+  var yes=el("button","ps-save","تأكيد");yes.type="button";
+  yes.addEventListener("click",function(){closeSheet();onYes(yes)});
+  btns.appendChild(no);btns.appendChild(yes);sheet.appendChild(btns);openSheet();
+}
+function preview(v){
+  sheet.innerHTML="";sheet.appendChild(el("h3",null,v.title||"معاينة"));
+  var u=String(v.url||""),m,node=null;
+  if((m=u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/))){
+    node=el("iframe","ps-frame");node.src="https://www.youtube-nocookie.com/embed/"+m[1];
+    node.setAttribute("allowfullscreen","");node.title=v.title;}
+  else if((m=u.match(/streamable\.com\/(?:e\/)?([\w-]+)/))){
+    node=el("iframe","ps-frame");node.src="https://streamable.com/e/"+m[1];
+    node.setAttribute("allowfullscreen","");node.title=v.title;}
+  else if(/\.mp4($|\?)/i.test(u)){node=el("video","ps-frame");node.src=u;
+    node.controls=true;node.setAttribute("controlsList","nodownload");node.setAttribute("playsinline","");}
+  if(node)sheet.appendChild(node);
+  else sheet.appendChild(el("p",null,"لا معاينة متاحة لهذا الرابط."));
+  if(v.description)sheet.appendChild(el("p",null,v.description));
+  var btns=el("div","ps-btns");var cl=el("button",null,"إغلاق");cl.type="button";
+  cl.addEventListener("click",closeSheet);btns.appendChild(cl);sheet.appendChild(btns);openSheet();
+}
+function field(label,input){var w=el("div");w.appendChild(el("label",null,label));w.appendChild(input);return w}
+function openEdit(v){
+  sheet.innerHTML="";sheet.appendChild(el("h3",null,"تعديل الفيديو"));
+  var title=el("input");title.maxLength=120;title.value=v.title||"";
+  var cat=el("select");Object.keys(CATS).forEach(function(k){var o=el("option",null,CATS[k]);
+    o.value=k;if(k===v.category)o.selected=true;cat.appendChild(o)});
+  var url=el("input");url.type="url";url.value=v.url||"";
+  var thumb=el("input");thumb.type="url";thumb.value=v.thumb||"";
+  thumb.placeholder="https://res.cloudinary.com/… (اختياري)";
+  var prev=el("img","ps-prev");prev.alt="الصورة المصغّرة";
+  function syncPrev(){var ok=/^https:\/\/(res\.cloudinary\.com|i\.ytimg\.com)\//.test(thumb.value.trim());
+    prev.hidden=!ok;if(ok)prev.src=thumb.value.trim()}
+  thumb.addEventListener("input",syncPrev);syncPrev();
+  var desc=el("textarea");desc.maxLength=1000;desc.value=v.description||"";
+  var status=el("select");[["published","ظاهر"],["pending","بانتظار الموافقة"],["draft","مسودة"],["hidden","مخفي"]].forEach(function(s){
+    var o=el("option",null,s[1]);o.value=s[0];if(s[0]===v.status)o.selected=true;if(s[0]==="published"&&!canPublish())o.disabled=true;status.appendChild(o)});
+  var pinWrap=el("label","ps-check");var pin=el("input");pin.type="checkbox";pin.checked=!!v.pinned;pin.disabled=currentRole!=="COL1";
+  pinWrap.appendChild(pin);pinWrap.appendChild(el("span",null,"تثبيت في أعلى القائمة"));
+  var msg=el("p");msg.setAttribute("role","status");
+  sheet.appendChild(field("العنوان",title));
+  sheet.appendChild(field("القسم",cat));
+  sheet.appendChild(field("رابط الفيديو (https — YouTube أو Streamable أو MP4)",url));
+  sheet.appendChild(field("رابط الصورة المصغّرة (Cloudinary فقط)",thumb));
+  sheet.appendChild(prev);
+  sheet.appendChild(field("الوصف",desc));
+  sheet.appendChild(field("الحالة",status));
+  sheet.appendChild(pinWrap);sheet.appendChild(msg);
+  var btns=el("div","ps-btns");
+  var cancel=el("button",null,"إلغاء");cancel.type="button";cancel.addEventListener("click",closeSheet);
+  var save=el("button","ps-save","حفظ التعديلات");save.type="button";
+  save.addEventListener("click",async function(){
+    var t=title.value.trim(),u=(typeof normalizeVideoUrl==="function"?normalizeVideoUrl(url.value):url.value.trim()),th=thumb.value.trim();url.value=u;
+    if(!t||t.length>120){msg.textContent="العنوان مطلوب (حتى 120 حرفاً).";return}
+    if(!/^https:\/\//.test(u)){msg.textContent="رابط الفيديو يجب أن يبدأ بـhttps.";return}
+    if(th&&!/^https:\/\/(res\.cloudinary\.com|i\.ytimg\.com)\//.test(th)){
+      msg.textContent="الصورة المصغّرة من Cloudinary فقط، أو اتركها فارغة.";return}
+    save.disabled=true;msg.textContent="جارٍ الحفظ…";
+    try{
+      var fields={title:{stringValue:t},description:{stringValue:desc.value.trim()},
+        category:{stringValue:cat.value},url:{stringValue:u},
+        thumb:{stringValue:th},status:{stringValue:status.value},
+        pinned:{booleanValue:pin.checked}};
+      /* Keep rules K valid: an upload-source doc must stay on Cloudinary;
+         pointing it elsewhere converts it to a plain embed link. */
+      if(v.source==="upload"&&!/^https:\/\/res\.cloudinary\.com\//.test(u)){
+        fields.source={stringValue:"embed"};fields.storagePath={stringValue:""};}
+      await patch(v,fields);
+      closeSheet();toast("تم حفظ التعديلات ✓");await load();
+    }catch(e){msg.textContent=e.message;save.disabled=false}
+  });
+  btns.appendChild(cancel);btns.appendChild(save);sheet.appendChild(btns);openSheet();
+  title.focus();
+}
+/* ---- build studio shell: header, stats, tabs, toolbar, list ---- */
+var wrap=el("div","ps-wrap");wrap.id="proStudio";
+var head=el("div","ps-head");
+head.appendChild(el("h3",null,"استوديو الإعلام الاحترافي"));
+var refresh=actBtn("↻ تحديث",function(){load()});head.appendChild(refresh);
+head.appendChild(el("div","ps-sub","إدارة محتوى الأكاديمية: بحث، تعديل، إظهار، إخفاء، تثبيت — كل تغيير يؤكده الخادم قبل ظهوره."));
+wrap.appendChild(head);
+var stats=el("div","ps-stats");var statEls=[];
+[["إجمالي الفيديوهات"],["ظاهر"],["بانتظار الموافقة"],["مسودة/مخفي"],["سلة المحذوفات"]].forEach(function(s){
+  var d=el("div","ps-stat");var b=el("b",null,"—");statEls.push(b);
+  d.appendChild(b);d.appendChild(el("span",null,s[0]));stats.appendChild(d)});
+wrap.appendChild(stats);
+var tabs=el("div","ps-tabs");
+var tabContent=el("button","ps-tab on","المحتوى");tabContent.type="button";
+var tabUpload=el("button","ps-tab","رفع جديد");tabUpload.type="button";
+tabs.appendChild(tabContent);tabs.appendChild(tabUpload);wrap.appendChild(tabs);
+var tools=el("div","ps-tools");
+var search=el("input","ps-search");search.type="search";
+search.placeholder="ابحث في فيديوهاتك بالعنوان أو الوصف…";
+search.setAttribute("aria-label","بحث في الفيديوهات");
+search.addEventListener("input",function(){query=search.value;if(loaded)render()});
+tools.appendChild(search);
+var chips=el("div","ps-chips");
+[["all","الكل"],["published","ظاهر"],["pending","بانتظار الموافقة"],["draft","مسودة"],["hidden","مخفي"],["deleted","سلة المحذوفات"]].forEach(function(f){
+  var c=el("button","ps-chip"+(f[0]==="all"?" on":""),f[1]);c.type="button";
+  c.addEventListener("click",function(){filter=f[0];
+    chips.querySelectorAll(".ps-chip").forEach(function(x){x.classList.toggle("on",x===c)});
+    if(loaded)render()});
+  chips.appendChild(c)});
+tools.appendChild(chips);
+var row2=el("div","ps-row2");
+var catSel=el("select");catSel.setAttribute("aria-label","تصفية بالقسم");
+var allOpt=el("option",null,"كل الأقسام");allOpt.value="all";catSel.appendChild(allOpt);
+Object.keys(CATS).forEach(function(k){var o=el("option",null,CATS[k]);o.value=k;catSel.appendChild(o)});
+catSel.addEventListener("change",function(){catFilter=catSel.value;if(loaded)render()});
+var sortSel=el("select");sortSel.setAttribute("aria-label","الفرز");
+[["new","الأحدث أولاً"],["old","الأقدم أولاً"],["title","العنوان أ–ي"]].forEach(function(s){
+  var o=el("option",null,s[1]);o.value=s[0];sortSel.appendChild(o)});
+sortSel.addEventListener("change",function(){sortBy=sortSel.value;if(loaded)render()});
+row2.appendChild(catSel);row2.appendChild(sortSel);tools.appendChild(row2);
+wrap.appendChild(tools);
+var listBox=el("div");listBox.id="psList";wrap.appendChild(listBox);
+/* Move the existing publish form into the upload tab (ids untouched, so
+   upload/thumbnail/publish handlers keep working exactly as before). */
+var uploadBox=el("div");uploadBox.hidden=true;
+var logout=document.getElementById(P+"stLogout");
+var oldMine=document.getElementById(P+"myVids");
+Array.prototype.slice.call(pub.children).forEach(function(node){
+  if(node===logout)return;
+  if(node===oldMine||(node.tagName==="H3"&&/فيديوهاتي/.test(node.textContent))){node.hidden=true;return}
+  uploadBox.appendChild(node);
+});
+pub.insertBefore(wrap,logout||null);
+pub.insertBefore(uploadBox,logout||null);
+function showTab(upload){
+  tabContent.classList.toggle("on",!upload);tabUpload.classList.toggle("on",upload);
+  tools.hidden=upload;listBox.hidden=upload;stats.hidden=upload;uploadBox.hidden=!upload;
+  if(!upload&&!loaded)load();
+}
+tabContent.addEventListener("click",function(){showTab(false)});
+tabUpload.addEventListener("click",function(){showTab(true)});
+/* Load when the studio card becomes visible (signed-in session), and
+   refresh after a publish so the new video appears in the manager. */
+function maybeLoad(){if(!pub.hidden&&!loaded)load()}
+new MutationObserver(maybeLoad).observe(pub,{attributes:true,attributeFilter:["hidden"]});
+document.addEventListener("naf-media-login",function(){loaded=false;setTimeout(maybeLoad,400)});
+var publishBtn=document.getElementById(P+"vPublish");
+if(publishBtn)publishBtn.addEventListener("click",function(){
+  var pm=document.getElementById(P+"pubMsg");var tries=0;
+  var iv=setInterval(function(){tries++;
+    if(pm&&/\bok\b/.test(pm.className)){clearInterval(iv);loaded=false;if(!pub.hidden)load()}
+    else if(pm&&/\berr\b/.test(pm.className)||tries>40)clearInterval(iv)},500)});
+maybeLoad();
+})();
+</script>
+
+<style id="r3-a11y-css">
+/* R3 audit layer (trial only, presentation only): contrast / touch / clipping /
+   offline-banner clearance. Rollback: ?r3_a11y=0 (class never added).
+   No feature, permission, value or formula changes; logos unchanged. */
+/* D02/D09 contrast: active academy tabs/chips + studio/complaint send */
+html.r3-a11y #viewAcademy button.on,html.r3-a11y .ac-chip.on,html.r3-a11y .chip.on,
+html.r3-a11y #ac-stLogin,html.r3-a11y #nafComplaintSend{
+ background-color:#1d58e1!important;background-image:none!important;color:#fff!important;border-color:#1d58e1!important}
+/* D05 clear-login danger button */
+html.r3-a11y #clearLoginDataBtn{background-color:#b91c1c!important;background-image:none!important;
+ color:#fff!important;border-color:#b91c1c!important}
+/* D06 schedule KPI values (light) */
+html.r3-a11y body.theme-light .sched-kpi-box:nth-child(2) .sched-kpi-val,
+html.r3-a11y body.viewer-mode:not(.theme-dark) .sched-kpi-box:nth-child(2) .sched-kpi-val{color:#0369a1!important}
+html.r3-a11y body.theme-light .sched-kpi-box:nth-child(4) .sched-kpi-val,
+html.r3-a11y body.viewer-mode:not(.theme-dark) .sched-kpi-box:nth-child(4) .sched-kpi-val{color:#b45309!important}
+html.r3-a11y body.theme-light .sched-kpi-box:nth-child(5) .sched-kpi-val,
+html.r3-a11y body.viewer-mode:not(.theme-dark) .sched-kpi-box:nth-child(5) .sched-kpi-val{color:#047857!important}
+/* D08 s61 kicker/status/chip accents per theme */
+html.r3-a11y body.theme-light .s61-kicker,html.r3-a11y body.theme-light .s61-status b,
+html.r3-a11y body.theme-light .s61-chip b{color:#b91c1c!important}
+html.r3-a11y body.theme-dark .s61-kicker,html.r3-a11y body.theme-dark .s61-status b,
+html.r3-a11y body.theme-dark .s61-chip b{color:#fca5a5!important}
+/* complaint labels light-on-light + gold honor text on light cards + nav label */
+html.r3-a11y .naf-modal label{color:#0f1628!important}
+html.r3-a11y body:not(.theme-dark) .hb-kicker,html.r3-a11y body:not(.theme-dark) .hb-pct,
+html.r3-a11y body:not(.theme-dark) .hb-rest-title,html.r3-a11y body:not(.theme-dark) .hb-rest-row .hb-rpct{color:#92400e!important}
+html.r3-a11y .v230-nav-item.on span,html.r3-a11y .v230-nav button.on span,
+html.r3-a11y .nu-nav button.on span{color:#184abe!important}
+/* D02b active nav label: state is aria-current="page", not .on (the .on
+   rule above never matched). Dark blue #3f75f4 was 3.86:1, light gold
+   #F5C451 on the royal tint was 1.19:1; both now >=4.5:1 (measured).
+   Merge reconcile: light v230 keeps royal #0b3d91, light nu keeps
+   deep gold #5c3500, dark both #a8c6ff. */
+html.r3-a11y body.theme-dark .v230-nav-item[aria-current="page"],
+html.r3-a11y body.theme-dark .v230-nav-item[aria-current="page"] span,
+html.r3-a11y body.theme-dark .nu-nav-item[aria-current="page"],
+html.r3-a11y body.theme-dark .nu-nav-item[aria-current="page"] span{color:#a8c6ff!important}
+html.r3-a11y body:not(.theme-dark) .v230-nav-item[aria-current="page"],
+html.r3-a11y body:not(.theme-dark) .v230-nav-item[aria-current="page"] span{color:#0b3d91!important}
+html.r3-a11y body:not(.theme-dark) .nu-nav-item[aria-current="page"],
+html.r3-a11y body:not(.theme-dark) .nu-nav-item[aria-current="page"] span{color:#5c3500!important}
+/* D02c danger-zone red label (COL1 drawer/sheet): #E11D2E was
+   4.26:1 light / 3.74:1 dark; per-theme reds now >=4.5:1 with margin
+   (light #b91c1c ~5.8:1 on the tinted sheet, dark #fca5a5 ~9:1). */
+html.r3-a11y body:not(.theme-dark) .nu-danger summary,
+html.r3-a11y body:not(.theme-dark) .nu-danger .nu-sheet-item,
+html.r3-a11y body:not(.theme-dark) .nu-danger .nu-sheet-item span{color:#b91c1c!important}
+html.r3-a11y body.theme-dark .nu-danger summary,
+html.r3-a11y body.theme-dark .nu-danger .nu-sheet-item,
+html.r3-a11y body.theme-dark .nu-danger .nu-sheet-item span{color:#fca5a5!important}
+/* D14/D15/D16 touch targets >=44px */
+html.r3-a11y #weekNumberBadge{min-height:44px!important}
+html.r3-a11y body .top-header #headerLogoutBtn:not(.hidden),html.r3-a11y body .top-header #themeToggleBtn,
+html.r3-a11y body .top-header #drawerBtn:not(.hidden),html.r3-a11y #mbnDrawerBtn{
+ min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important;flex-basis:44px!important}
+html.r3-a11y body .top-header #cmdkBtn:not(.hidden){min-height:44px!important;height:44px!important;min-width:44px!important}
+/* D16b cmdk icon-only width 40 -> 44 at <=1180 (desktop search bar untouched) */
+@media(max-width:1180px){
+ html.r3-a11y body .top-header #cmdkBtn:not(.hidden){
+  flex:0 0 44px!important;width:44px!important;min-width:44px!important}
+}
+html.r3-a11y button.btn-sm,html.r3-a11y .xs-btn,html.r3-a11y .toggle-btn,
+html.r3-a11y .hb-replay,html.r3-a11y .hb-motion,html.r3-a11y .ps-chip{min-height:44px!important}
+html.r3-a11y .ac-copy,html.r3-a11y button.copy{min-height:44px!important;min-width:44px!important}
+html.r3-a11y #heroSearchInput{min-height:44px!important}
+html.r3-a11y table .btn-sm,html.r3-a11y table .xs-btn,html.r3-a11y table .toggle-btn{min-height:36px!important}
+html.r3-a11y #loginRememberMe{appearance:none;-webkit-appearance:none;width:44px!important;height:44px!important;
+ flex:none;position:relative;background:transparent!important;border:0!important;cursor:pointer;margin:0}
+html.r3-a11y #loginRememberMe::before{content:"";position:absolute;inset:10px;border:2px solid #64748b;
+ border-radius:6px;background:transparent}
+html.r3-a11y #loginRememberMe:checked::before{background:#1d58e1;border-color:#1d58e1}
+html.r3-a11y #loginRememberMe:checked::after{content:"";position:absolute;left:17px;top:13px;width:8px;height:14px;
+ border:solid #fff;border-width:0 3px 3px 0;transform:rotate(42deg)}
+html.r3-a11y #loginRememberMe:focus-visible{outline:3px solid rgba(29,88,225,.55);outline-offset:2px;border-radius:10px}
+/* D18 login button clipped / D19 eval role name clipped */
+html.r3-a11y #loginBtn{overflow:visible!important;text-overflow:clip!important;min-width:max-content!important;flex:none!important}
+html.r3-a11y .eval-role-name{white-space:normal!important;overflow:visible!important;
+ text-overflow:clip!important;overflow-wrap:anywhere}
+/* D11 offline banners IN FLOW (not fixed, not renamed): the viewer banner
+   node is moved into .container after the header by the R3 script below,
+   so it reserves real top space, pushes content down and scrolls away —
+   it can never overlay academy search/tabs at any scroll position.
+   The staff banner already sits in .container before .nav-bar; making it
+   static gives the same guarantee. One banner only in viewer mode. */
+html.r3-a11y body.v230-off #offlineBanner{display:none!important}
+html.r3-a11y .v230-offline{position:static!important;inset-inline:auto!important;
+ top:auto!important;margin:0 0 10px!important;box-shadow:none!important}
+html.r3-a11y #offlineBanner{position:static!important;inset-inline:auto!important;
+ top:auto!important;margin:0 0 10px!important;box-shadow:none!important}
+@media print{
+ html.r3-a11y .v230-offline,html.r3-a11y #offlineBanner{display:none!important}
+}
+/* D12 bottom clearance + schedule header compaction (<=820px): real
+   scroll clearance above the fixed bottom nav, toast lifted clear of
+   the nav, and the schedule admin actions compacted (44px touch kept)
+   so the schedule-publish button ends above the nav at 390x844 instead of under it. */
+@media(max-width:820px){
+ html.r3-a11y{scroll-padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+ html.r3-a11y body{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!important}
+ html.r3-a11y body .toast-wrap{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
+ html.r3-a11y body:not(.viewer-mode) #viewSchedule>.panel{padding-top:12px!important}
+ html.r3-a11y body:not(.viewer-mode) #viewSchedule .panel-header{gap:8px!important}
+ html.r3-a11y body:not(.viewer-mode) #viewSchedule .panel-title{font-size:19px!important}
+ html.r3-a11y #viewSchedule .panel-header>div:last-child,
+ html.r3-a11y #dedicatedScheduleAdminActions{gap:6px!important}
+ html.r3-a11y #viewSchedule .panel-header .btn-sm{
+  padding-inline:10px!important;font-size:.82rem!important;min-height:44px!important}
+}
+</style>
+<script id="r3-a11y-js">
+(function(){
+if(/[?&]r3_a11y=0/.test(location.search))return;
+document.documentElement.classList.add("r3-a11y");
+function sync(){
+ /* D11: viewer offline banner into natural flow inside .container,
+    right after the header — reserves top space instead of overlaying. */
+ var off=document.querySelector(".v230-offline");
+ var cont=document.querySelector(".container");
+ var hdr=cont?cont.querySelector(".top-header"):null;
+ if(off&&cont&&hdr&&off.parentElement!==cont){
+  hdr.insertAdjacentElement("afterend",off);
+ }
+ var b=document.getElementById("offlineBanner");
+ var up=document.body.classList.contains("v230-off")||
+   (b&&!b.classList.contains("hidden")&&getComputedStyle(b).display!=="none");
+ document.documentElement.classList.toggle("r3-offline",!!up);
+ /* D25 defensive: no drawer/sheet item without an accessible name */
+ document.querySelectorAll(".nu-sheet-item,.v230-sheet-item").forEach(function(el){
+  if(!(el.textContent||"").trim()&&!el.getAttribute("aria-label"))
+   el.setAttribute("aria-label",el.getAttribute("title")||"عنصر قائمة");
+ });
+}
+sync();
+new MutationObserver(function(){clearTimeout(sync._t);sync._t=setTimeout(sync,120)})
+ .observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+})();
+</script>
+<!-- studio-only (trial only, owner order 2026-12-19): for COL1 and the
+     media account (MEDIA1) the academy is ONE page named «استوديو» —
+     only the studio section remains; home/laws/micro/video, the academy
+     hero/image and the academy tabs are gone for those two accounts, and
+     every academy entry (top tab, bottom bar, drawer) is renamed
+     «استوديو» instead of «أكاديمية الشرطة». Gate reuses body.studio-allowed
+     (set only for COL1 / MEDIA1 by studio-visibility); viewer and every
+     other role keep the full academy unchanged. Presentation/navigation
+     only; no data, permission or value change, nothing deleted.
+     Rollback: ?studio_only=0 -->
+<style id="studio-only-css">
+body.studio-only #viewAcademy>.v21-place,body.studio-only #viewAcademy .ac-hero,
+body.studio-only main>.hero,body.studio-only #ac-tabs,body.studio-only #tabs,
+body.studio-only #ac-s-home,body.studio-only #ac-s-laws,
+body.studio-only #ac-s-micro,body.studio-only #ac-s-video,
+body.studio-only #s-home,body.studio-only #s-laws,
+body.studio-only #s-micro,body.studio-only #s-video,
+body.studio-only #drawerStudioBtn,body.studio-only .v230-ac-search,body.studio-only>header h1 small{display:none!important}
+body.studio-only #ac-s-studio,body.studio-only #s-studio{display:block!important}
+body.studio-only .hm-card:has([data-go="academy"]) .hm-sub,body.studio-only .hm-card:has([data-go="academy"]) .hm-snip{display:none!important}
+</style>
+<script id="studio-only-js">
+(function(){"use strict";
+if(/[?&]studio_only=0(?:&|$)/.test(location.search))return;
+var NAME="استوديو",origTitle=document.title;
+function labelNode(el){
+ var s=el.querySelector("span");if(s)return s.firstChild;
+ for(var i=0;i<el.childNodes.length;i++){
+  var n=el.childNodes[i];
+  if(n.nodeType===3&&n.nodeValue.trim())return n;
+ }
+ return null;
+}
+function setLabel(el,on){
+ if(!el)return;
+ var n=labelNode(el);if(!n)return;
+ if(on){
+  if(el.dataset.studioOrig===undefined)el.dataset.studioOrig=n.nodeValue;
+  var v=n.nodeValue.replace(/أكاديمية الشرطة|الأكاديمية|استوديو الإعلام/,NAME);
+  if(v===n.nodeValue&&n.nodeValue.trim()!==NAME)
+   v=n.nodeValue.replace(/^\s*/,"").replace(/\s*$/,"")?NAME:n.nodeValue;
+  if(n.nodeValue!==v)n.nodeValue=v;
+  if(el.hasAttribute("aria-label")){
+   if(el.dataset.studioOrigAria===undefined)
+    el.dataset.studioOrigAria=el.getAttribute("aria-label");
+   el.setAttribute("aria-label",NAME);
+  }
+ }else if(el.dataset.studioOrig!==undefined){
+  n.nodeValue=el.dataset.studioOrig;
+  if(el.dataset.studioOrigAria!==undefined)
+   el.setAttribute("aria-label",el.dataset.studioOrigAria);
+ }
+}
+function entries(){
+ return document.querySelectorAll(
+  '#tabAcademy,[data-goto-tab="academy"],.nu-nav-item[data-nu="academy"],'+
+  '.v230-nav-item[data-v230="academy"],#ac-s-studio>h2,'+
+  '#s-studio>h2,body>header h1,.hm-card:has([data-go="academy"]) h3');
+}
+function sync(){
+ var on=document.body.classList.contains("studio-allowed");
+ if(document.body.classList.contains("studio-only")!==on)
+  document.body.classList.toggle("studio-only",on);
+ entries().forEach(function(el){setLabel(el,on)});
+ var va=document.getElementById("viewAcademy");
+ if(va){if(on){if(va.dataset.studioOrigAria===undefined)va.dataset.studioOrigAria=va.getAttribute("aria-label")||"";va.setAttribute("aria-label",NAME);}
+  else if(va.dataset.studioOrigAria!==undefined)va.setAttribute("aria-label",va.dataset.studioOrigAria);}
+ if(on){
+  /* one page only: the studio section is the sole active section */
+  document.querySelectorAll("#viewAcademy .ac-sec,main>section[id^='s-']")
+   .forEach(function(s){
+    var want=s.id==="ac-s-studio"||s.id==="s-studio";
+    if(s.classList.contains("on")!==want)s.classList.toggle("on",want);
+   });
+  document.querySelectorAll('#ac-tabs [data-tab],#tabs [data-tab]')
+   .forEach(function(b){
+    var want=b.dataset.tab==="studio";
+    if(b.classList.contains("on")!==want)b.classList.toggle("on",want);
+   });
+  ["sbCurrent","heroChipText"].forEach(function(id){
+   var el=document.getElementById(id);
+   if(el&&/أكاديمية/.test(el.textContent))
+    el.textContent=el.textContent.replace(/أكاديمية الشرطة|الأكاديمية/g,NAME);
+  });
+  if(/أكاديمية/.test(document.title))
+   document.title=document.title.replace(/أكاديمية الشرطة|الأكاديمية/g,NAME);
+ }else if(document.title!==origTitle&&document.title.indexOf(NAME)===0){
+  document.title=origTitle;
+ }
+}
+sync();
+new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
+document.addEventListener("click",function(e){
+ if(!document.body.classList.contains("studio-only"))return;
+ var t=e.target.closest&&e.target.closest('#ac-tabs [data-tab],#tabs [data-tab]');
+ if(t&&t.dataset.tab!=="studio"){e.preventDefault();e.stopPropagation();sync();return}
+ setTimeout(sync,0);setTimeout(sync,360);
+},true);
+var prevAuthCb=window.__nafAuthStateChanged;
+window.__nafAuthStateChanged=function(r){if(prevAuthCb)prevAuthCb(r);requestAnimationFrame(sync);};
+setInterval(sync,1000);
+})();
+</script>
+</body>
+</html>
