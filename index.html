@@ -19140,6 +19140,15 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
 
         const ranked = _viewData.readOnly ? getRankedSupervisors(_viewData.supervisors) : getRankedSupervisors(publishedSnapshot.supervisors);
 
+        // Clear empty state: published snapshot exists but carries no
+        // supervision rows (or archived week is empty) — never a silent
+        // blank podium/list. Rollback: ?empty_results=0
+        if (!ranked.length && !/[?&]empty_results=0/.test(location.search)) {
+          renderHiddenResultsNotice(top3Container, "لا نتائج منشورة لرتب الإشراف بعد", "لم تُنشر تقييمات رتب الإشراف لهذا الأسبوع بعد — ستظهر هنا فور اعتمادها ونشرها رسمياً.");
+          renderHiddenResultsNotice(viewerAllList, "لا نتائج منشورة لرتب الإشراف بعد", "قائمة التقييمات فارغة حالياً لأن النتائج لم تُنشر بعد.");
+          return;
+        }
+
         if (top3Container) {
           const rankLabels = ["المركز الأول", "المركز الثاني", "المركز الثالث"];
           top3Container.innerHTML = ranked.slice(0, 3).map((item, i) => {
@@ -19214,6 +19223,14 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
 
         const rankedTeams = _viewDataT.readOnly ? getRankedTeams(_viewDataT.teamEvaluations) : getRankedTeams(publishedSnapshot.teamEvaluations);
 
+        // Clear empty state (see supervision above): no silent blank
+        // podium when there are no published team results.
+        if (!rankedTeams.length && !/[?&]empty_results=0/.test(location.search)) {
+          renderHiddenResultsNotice(container, "لا نتائج منشورة للفرق بعد", "لم تُنشر تقييمات الفرق لهذا الأسبوع بعد — ستظهر هنا فور اعتمادها ونشرها رسمياً.");
+          renderHiddenResultsNotice(remainingList, "لا نتائج منشورة للفرق بعد", "ترتيب الفرق فارغ حالياً لأن النتائج لم تُنشر بعد.");
+          return;
+        }
+
         if (container) {
           const rankLabels = ["المركز الأول", "المركز الثاني", "المركز الثالث"];
           container.innerHTML = rankedTeams.slice(0, 3).map((item, i) => {
@@ -19239,7 +19256,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
 
         if (remainingList) {
           const rest = rankedTeams.slice(3);
-          remainingList.innerHTML = rest.map((item, idx) => {
+          if (!rest.length && !/[?&]empty_results=0/.test(location.search)) {
+            renderHiddenResultsNotice(remainingList, "لا فرق إضافية لعرضها", "كل الفرق المنشورة ظاهرة في منصة أفضل 3 فرق أعلاه.");
+          } else remainingList.innerHTML = rest.map((item, idx) => {
             const pos = idx + 4;
             return `
               <div class="viewer-row-card">
@@ -29123,7 +29142,7 @@ async function loadCfg(){
   return CFG;
 }
 const fsUrl=p=>`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents/${p}`;
-function fval(f){if(!f)return"";return f.stringValue??f.integerValue??f.booleanValue??""}
+function fval(f){if(!f)return"";return f.stringValue??f.integerValue??f.booleanValue??f.timestampValue??""}
 /* Rules are not filters: an unconstrained list of videos is denied (403)
    because drafts are not public. Query with the exact predicate the rules
    allow: status=="published" for viewers, createdBy==uid for the studio. */
@@ -29142,9 +29161,21 @@ async function loadVideos(){
     const docs=await queryVideos("status","published");
     VIDEOS=docs.map(d=>{const f=d.fields||{};return{id:d.name.split("/").pop(),
       title:fval(f.title),description:fval(f.description),category:fval(f.category)||"general",
-      url:fval(f.url),status:fval(f.status),pinned:fval(f.pinned)===true,createdBy:fval(f.createdBy),thumb:fval(f.thumb)}})
+      url:fval(f.url),status:fval(f.status),pinned:fval(f.pinned)===true,createdBy:fval(f.createdBy),thumb:fval(f.thumb),createdAt:fval(f.createdAt)}})
       .filter(v=>v.status==="published"&&/^https:\/\//.test(v.url))
-      .sort((a,b)=>(b.pinned-a.pinned));
+      .sort((a,b)=>{
+        const pin=(b.pinned-a.pinned);if(pin)return pin;
+        /* Laws parts are a sequence (part 1,2,3…): oldest first by
+           createdAt within the same pin tier; missing/invalid dates go
+           last, id breaks ties deterministically. Other categories keep
+           their previous order. Rollback: ?laws_sort=0 */
+        if(a.category==="laws"&&b.category==="laws"&&!/[?&]laws_sort=0/.test(location.search)){
+          const ta=Date.parse(a.createdAt),tb=Date.parse(b.createdAt);
+          const va=isNaN(ta)?Infinity:ta,vb=isNaN(tb)?Infinity:tb;
+          if(va!==vb)return va-vb;
+          return String(a.id).localeCompare(String(b.id));
+        }
+        return 0;});
   }catch{VIDEOS=[]}
   $("ac-vidCount").textContent=VIDEOS.length;renderVideos();
 }
@@ -33107,6 +33138,14 @@ function mapDoc(d){var f=d.fields||{};return{id:d.name.split("/").pop(),name:d.n
   pinned:fv(f.pinned)===true,createdBy:fv(f.createdBy),
   createdAt:fv(f.createdAt),source:fv(f.source),storagePath:fv(f.storagePath),raw:f}}
 function canPublish(){return currentRole==="COL1"||mediaAutoPublish;}
+/* Rules authority: MEDIA1 may only create/edit own draft/pending and
+   submit for approval; hide/delete/restore/publish/pin are COL1-only and
+   the server rejects them for MEDIA1. Never show a button that promises
+   a rejected action. COL1 buttons are unchanged. Presentation only —
+   rules stay the authority. Rollback: ?media_studio_gate=0 */
+var mediaGateOff=/[?&]media_studio_gate=0/.test(location.search);
+function mediaCanEdit(v){return mediaGateOff||currentRole==="COL1"||v.status==="draft"||v.status==="pending";}
+function mediaCol1Only(v){return mediaGateOff||currentRole==="COL1";}
   function applyUploadStatusGate(){
     ["ac-vStatus","vStatus"].forEach(function(id){var q=document.getElementById(id);if(!q)return;
       Array.prototype.forEach.call(q.options,function(o){if(o.value==="published")o.disabled=!canPublish();});
@@ -33210,7 +33249,8 @@ function render(){
     main.appendChild(meta);
     var acts=el("div","ps-acts");
     if(v.status!=="deleted"){
-      acts.appendChild(actBtn("تعديل",function(){openEdit(v)}));
+      if(mediaCanEdit(v))acts.appendChild(actBtn("تعديل",function(){openEdit(v)}));
+      else acts.appendChild(el("span","ps-badge","التعديل/الإخفاء/الحذف لـCOL1"));
       if(v.status==="published"){
         if(currentRole==="COL1")acts.appendChild(actBtn("إخفاء",function(b){busy(b,function(){
           return patch(v,{status:{stringValue:"hidden"},pinned:{booleanValue:false}})},"تم إخفاء الفيديو")}));
@@ -33219,6 +33259,8 @@ function render(){
           return patch(v,{status:{stringValue:"published"}})},"تم اعتماد الفيديو وإظهاره ✓")}));
         acts.appendChild(actBtn("سحب لمسودة",function(b){busy(b,function(){
           return patch(v,{status:{stringValue:"draft"}})},"سُحب إلى مسودة")}));
+      }else if(v.status==="hidden"&&!mediaCol1Only(v)){
+        /* hidden is COL1 territory for MEDIA1: no submit/publish promise */
       }else if(canPublish()){
         acts.appendChild(actBtn("إظهار",function(b){busy(b,function(){
           return patch(v,{status:{stringValue:"published"}})},"تم إظهار الفيديو ✓")}));
@@ -33229,10 +33271,13 @@ function render(){
       if(currentRole==="COL1"&&v.status==="published")acts.appendChild(actBtn(v.pinned?"إلغاء التثبيت":"تثبيت",function(b){busy(b,function(){
         return patch(v,{pinned:{booleanValue:!v.pinned}})},"تم تحديث التثبيت")}));
       acts.appendChild(actBtn("معاينة",function(){preview(v)}));
-      acts.appendChild(actBtn("حذف",function(){confirmBox("حذف الفيديو؟",
+      if(mediaCol1Only(v))acts.appendChild(actBtn("حذف",function(){confirmBox("حذف الفيديو؟",
         "سيُنقل «"+v.title+"» إلى سلة المحذوفات ويمكن استعادته منها.",function(b){
           busy(b,function(){return patch(v,{status:{stringValue:"deleted"},
             deletedAt:{timestampValue:new Date().toISOString()}})},"نُقل إلى سلة المحذوفات")})},true));
+    }else if(!mediaCol1Only(v)){
+      acts.appendChild(el("span","ps-badge","الاستعادة/الحذف النهائي لـCOL1"));
+      acts.appendChild(actBtn("معاينة",function(){preview(v)}));
     }else{
       acts.appendChild(actBtn("استعادة",function(b){busy(b,function(){
         return patch(v,{status:{stringValue:"draft"},deletedAt:{nullValue:null}})},"تمت الاستعادة كمسودة ✓")}));
@@ -33280,6 +33325,7 @@ function preview(v){
 }
 function field(label,input){var w=el("div");w.appendChild(el("label",null,label));w.appendChild(input);return w}
 function openEdit(v){
+  if(!mediaCanEdit(v)){toast("هذا الفيديو منشور/مخفي — تعديله وإخفاؤه وحذفه لـCOL1 فقط.");return}
   sheet.innerHTML="";sheet.appendChild(el("h3",null,"تعديل الفيديو"));
   var title=el("input");title.maxLength=120;title.value=v.title||"";
   var cat=el("select");Object.keys(CATS).forEach(function(k){var o=el("option",null,CATS[k]);
@@ -33293,7 +33339,7 @@ function openEdit(v){
   thumb.addEventListener("input",syncPrev);syncPrev();
   var desc=el("textarea");desc.maxLength=1000;desc.value=v.description||"";
   var status=el("select");[["published","ظاهر"],["pending","بانتظار الموافقة"],["draft","مسودة"],["hidden","مخفي"]].forEach(function(s){
-    var o=el("option",null,s[1]);o.value=s[0];if(s[0]===v.status)o.selected=true;if(s[0]==="published"&&!canPublish())o.disabled=true;status.appendChild(o)});
+    var o=el("option",null,s[1]);o.value=s[0];if(s[0]===v.status)o.selected=true;if(s[0]==="published"&&!canPublish())o.disabled=true;if(s[0]==="hidden"&&!mediaCol1Only(v))o.disabled=true;status.appendChild(o)});
   var pinWrap=el("label","ps-check");var pin=el("input");pin.type="checkbox";pin.checked=!!v.pinned;pin.disabled=currentRole!=="COL1";
   pinWrap.appendChild(pin);pinWrap.appendChild(el("span",null,"تثبيت في أعلى القائمة"));
   var msg=el("p");msg.setAttribute("role","status");
