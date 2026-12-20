@@ -8906,10 +8906,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         <button type="button" class="drawer-item" data-mirror="exportBtn" data-col-only="1" data-group="tools" data-order="80"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> تصدير JSON</button>
         <button type="button" class="drawer-item" data-mirror="importBtn" data-group="danger" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> استيراد JSON</button>
         <button type="button" class="drawer-item hidden" data-mirror="resetBtn" data-col-only="1" data-group="danger" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> إعادة ضبط البيانات</button>
-        <button type="button" class="drawer-item hidden" id="drawerIncompleteBtn" data-col-only="1" data-group="danger" data-order="16"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> <span id="drawerIncompleteLabel">وسم نقص الأسبوع المنشور</span></button>
-        <button type="button" class="drawer-item hidden" id="drawerArchivePublishedBtn" data-col-only="1" data-group="danger" data-order="17"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> أرشفة الأسبوع المنشور</button>
-        <button type="button" class="drawer-item hidden" id="drawerZeroCockpitBtn" data-col-only="1" data-group="danger" data-order="18"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg> تصفير قمرة الأسبوع الحالي بلا أرشفة</button>
-        <button type="button" class="drawer-item hidden" id="drawerWeekPermitBtn" data-col-only="1" data-group="danger" data-order="15"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg> تصحيح رقم الأسبوع (تصريح)</button>
         <button type="button" class="drawer-item hidden" id="drawerFreezeBtn" data-col-only="1" data-group="danger" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg> تجميد الموقع</button>
         <button type="button" class="drawer-item hidden" id="drawerMonitorBtn" data-col-only="1" data-group="tools" data-order="50"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg> لوحة المراقبة</button>
         <button type="button" class="drawer-item hidden" id="drawerAuditLogBtn" data-col-only="1" data-group="tools" data-order="60"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg> سجل التعديلات</button>
@@ -11214,13 +11210,16 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         } catch (_) {}
       }
 
-      function savePublishedSchedule() {
+      async function savePublishedSchedule() {
         try {
           if (!isColRole(currentRole)) { showToast("النشر للعقداء فقط."); return; }
           if (isFrozen()) { showToast("الموقع مجمّد — النشر متوقف مؤقتاً."); return; }
-          // AUDIT92-78: never publish from an incomplete/stale assembly.
-          if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
-            showToast("لا نشر الآن — المزامنة غير مكتملة أو فيها تنبيه. انتظر اكتمال التحميل ثم انشر.");
+          // Completeness gate: never publish from a cache-only or
+          // partial assembly (unread != zero). Waits briefly for
+          // server confirmation, then refuses with zero writes.
+          const _gate = await waitCompleteForWrite(8000);
+          if (!_gate.ok) {
+            showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة.");
             return;
           }
           const items = normalizeScheduleItems(appState.schedule || []);
@@ -11321,36 +11320,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       // v1.3.9 (Phase 3, A13): the parsed archive is cached in memory
       // (loadWeeklyArchive runs on every render and every push) and
       // invalidated on any archive write/adopt.
-      // Stage 89: most complete archive entry per week wins.
-      function archiveEntryScore89(entry) {
-        if (!entry) return -1;
-        let score = 0;
-        (entry.supervisors || []).forEach((s) => {
-          score += (s.periods || []).filter(Boolean).length * 2;
-          score += Number(s.dailyReports) || 0;
-          score += Number(s.taskPerf) || 0;
-        });
-        const offs = entry.officers || {};
-        Object.keys(offs).forEach((div) => (offs[div] || []).forEach((o) => {
-          const att = o.attendance || {};
-          Object.keys(att).forEach((day) => {
-            const els = att[day] || {};
-            Object.keys(els).forEach((el) => { if (els[el]) score += 1; });
-          });
-          if (o.meeting) score += 1;
-        }));
-        const te = entry.teamEvaluations || {};
-        Object.keys(te).forEach((tk) => {
-          const tm = te[tk] || {};
-          [tm.col, tm.col2, (tm.advisors || {}).CMA1, (tm.advisors || {}).CMA2].forEach((b) => {
-            if (b && (Number(b.discipline) > 0 || Number(b.interaction) > 0 || Number(b.tasks) > 0)) score += 10;
-          });
-        });
-        if (entry.id === "week_" + Number(entry.weekNumber)) score += 1; // AUDIT92-79: tiebreak only, never outweighs data
-        const ts = Date.parse(entry.savedAtIso || "");
-        if (Number.isFinite(ts)) score += ts / 1e13;
-        return score;
-      }
       let archiveCache = null;
       let archiveCacheRaw = "";
       let archiveVolatileRaw = "";
@@ -11368,25 +11337,31 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           // entry per week survives (first wins — the list is newest-first).
           const tombWeeks = new Set();
           tombs.forEach((t) => { const w = tombstoneWeekNumber(t); if (w !== null) tombWeeks.add(w); });
-          // Stage 89: one entry per week — the most COMPLETE one,
-          // not the first in list order (legacy default duplicates
-          // for week 6 used to win over the real archived week).
-          const bestByWeek = new Map();
+          // One entry per week: duplicates are merge-filled
+          // section-wise (empty slots only, filled values never
+          // overwritten) instead of a single scalar score discarding
+          // a whole section of the losing entry.
+          const mergedByWeek = new Map();
           list.forEach((x) => {
             const w = Number(x && x.weekNumber);
             if (!Number.isFinite(w)) return;
-            const cur = bestByWeek.get(w);
-            if (!cur || archiveEntryScore89(x) > archiveEntryScore89(cur)) bestByWeek.set(w, x);
-          });
-          const out = list.filter((x) => {
-            if (!x) return false;
-            if (tombs.includes(x.id)) return false;
-            const w = Number(x.weekNumber);
-            if (Number.isFinite(w)) {
-              if (tombWeeks.has(w)) return false;
-              if (bestByWeek.get(w) !== x) return false;
+            const cur = mergedByWeek.get(w);
+            if (!cur) mergedByWeek.set(w, x);
+            else {
+              const merged = mergeArchiveSections(cur, x).merged;
+              merged.id = cur.id;
+              mergedByWeek.set(w, merged);
             }
-            return true;
+          });
+          const seenWeeks = new Set();
+          const out = [];
+          list.forEach((x) => {
+            if (!x || tombs.includes(x.id)) return;
+            const w = Number(x.weekNumber);
+            if (!Number.isFinite(w)) { out.push(x); return; }
+            if (tombWeeks.has(w) || seenWeeks.has(w)) return;
+            seenWeeks.add(w);
+            out.push(mergedByWeek.get(w) || x);
           });
           out.forEach((x) => {
             if (!x || !Array.isArray(x.supervisors)) return;
@@ -11552,41 +11527,73 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       function archiveCurrentResults(autoMode = false) {
         const timeMeta = getUserLocalTimeMeta(new Date());
         const weekNum = Number(appState.currentWeek) || 6;
-        // savefix: the archive takes the LIVE state first — work that was
-        // saved but not yet published must never be lost at rollover. The
-        // published snapshot remains only as a fallback for a live section
-        // that is completely empty (e.g. archiving from a broken device).
+        const existing = loadWeeklyArchive();
+        const sameWeek = existing.find((item) => Number(item.weekNumber) === weekNum) || null;
+        if ((appState.deletedArchiveIds || []).some((t) => t === `week_${weekNum}`)) {
+          try { logAudit("archive_refused_tombstone", `الأسبوع ${weekNum}`); } catch (_) {}
+          return null;
+        }
+        // Section-wise candidate (root fix): each section comes from
+        // the live table when it carries data for THIS week, else from
+        // the published snapshot of the same week, else from the
+        // existing archive entry. No hybrid week mixing, no section
+        // silently zeroed because another section was empty, and the
+        // officers section is never taken from a live table whose
+        // attendance is wholly empty while the published officers of
+        // the same week carry the real attendance.
+        const pubSameWeek = (publishedSnapshot && Number(publishedSnapshot.weekNumber) === weekNum
+          && hasPublishedResults()) ? publishedSnapshot : null;
         const liveSup = Array.isArray(appState.supervisors) ? appState.supervisors : [];
+        const supCellsOf = (list) => (list || []).reduce((n, x) =>
+          n + (x.periods || []).filter(Boolean).length
+            + (Number(x.dailyReports) > 0 ? 1 : 0) + (Number(x.taskPerf) > 0 ? 1 : 0), 0);
+        const sourceSup = (liveSup.length && supCellsOf(liveSup) > 0) ? liveSup
+          : (pubSameWeek && Array.isArray(pubSameWeek.supervisors) && pubSameWeek.supervisors.length)
+            ? pubSameWeek.supervisors
+            : (liveSup.length ? liveSup : ((sameWeek && sameWeek.supervisors) || []));
         const liveTeams = appState.teamEvaluations || {};
-        // AUDIT92-22: one coherent source (live xor published), never hybrid.
-        const usePublished = !(liveSup.length && teamEvaluationsHaveData(liveTeams)) && hasPublishedResults();
-        const sourceSup = usePublished ? publishedSnapshot.supervisors : liveSup;
-        const sourceTeams = usePublished ? publishedSnapshot.teamEvaluations : liveTeams;
+        const sourceTeams = teamEvaluationsHaveData(liveTeams) ? liveTeams
+          : (pubSameWeek && teamEvaluationsHaveData(pubSameWeek.teamEvaluations))
+            ? pubSameWeek.teamEvaluations
+            : (Object.keys(liveTeams).length ? liveTeams : ((sameWeek && sameWeek.teamEvaluations) || {}));
+        const officerRowsOf = (o) => Object.values(o || {}).reduce((n, l) => n + (l || []).length, 0);
+        const officerCellsOf = (o) => archiveSectionCounts({ officers: o || {} }).offCells;
+        const liveOfficers = appState.officers || {};
+        const pubOfficers = pubSameWeek
+          ? ((pubSameWeek.officers && officerRowsOf(pubSameWeek.officers))
+              ? pubSameWeek.officers
+              : (typeof window.__nafCloud?.publishedOfficers === "function"
+                  ? window.__nafCloud.publishedOfficers(weekNum) : null))
+          : null;
+        const sourceOfficers = (officerRowsOf(liveOfficers) && officerCellsOf(liveOfficers) > 0)
+          ? liveOfficers
+          : (pubOfficers && officerRowsOf(pubOfficers) && officerCellsOf(pubOfficers) > 0)
+            ? pubOfficers
+            : (officerRowsOf(liveOfficers) ? liveOfficers
+                : ((sameWeek && sameWeek.officers) || liveOfficers));
         const liveSchedule = Array.isArray(appState.schedule) ? appState.schedule : [];
         const sourceSchedule = liveSchedule.length ? liveSchedule
           : (hasPublishedSchedule() && Array.isArray(publishedSchedule.schedule)
               ? publishedSchedule.schedule
-              : (hasPublishedResults() && Array.isArray(publishedSnapshot.schedule)
-                  ? publishedSnapshot.schedule
+              : (pubSameWeek && Array.isArray(pubSameWeek.schedule)
+                  ? pubSameWeek.schedule
                   : liveSchedule));
+        const liveMeetingDays = appState.officerMeetingDays || {};
+        const sourceMeetingDays = Object.values(liveMeetingDays).some(Boolean)
+          ? liveMeetingDays : ((sameWeek && sameWeek.officerMeetingDays) || liveMeetingDays);
 
-        // Stage 89: refuse to archive an incomplete snapshot — a
-        // default/empty archive must fail loudly (rollover aborts)
-        // instead of replacing the week's real results.
-        const supCells = sourceSup.reduce((n, s) => n + (s.periods || []).filter(Boolean).length, 0);
-        const supReports = sourceSup.reduce((n, s) => n + (Number(s.dailyReports) || 0) + (Number(s.taskPerf) || 0), 0);
-        const liveOfficerCount = Object.values(appState.officers || {}).reduce((n, l) => n + (l || []).length, 0);
-        // Refuse only a wholly empty/default snapshot (the legacy-seed
-        // failure mode); one legitimately empty section must never
-        // block the rollover.
-        if (!sourceSup.length || liveOfficerCount === 0
-            || (supCells === 0 && supReports === 0 && !teamEvaluationsHaveData(sourceTeams))) {
+        // Refuse only a wholly empty/default candidate — one
+        // legitimately empty section never blocks archiving, and the
+        // merge below fills it from the existing entry instead.
+        const supCells = supCellsOf(sourceSup);
+        if (!sourceSup.length || officerRowsOf(sourceOfficers) === 0
+            || (supCells === 0 && !teamEvaluationsHaveData(sourceTeams))) {
           try { logAudit("archive_refused_incomplete", `الأسبوع ${weekNum} — مشرفون ${sourceSup.length}/خلايا ${supCells}`); } catch (_) {}
           return null;
         }
-        const entry = {
-          // v1.3.8 (F16): deterministic id per week — two rollovers of the
-          // same week collapse to one entry in the id-keyed merge.
+        const candidate = {
+          // Deterministic id per week — two archivals of the same week
+          // collapse to one entry in the id-keyed merge.
           id: `week_${weekNum}`,
           weekStartIso: (() => {
             try {
@@ -11606,35 +11613,40 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           supervisors: JSON.parse(JSON.stringify(sourceSup)),
           teamEvaluations: JSON.parse(JSON.stringify(sourceTeams)),
           schedule: JSON.parse(JSON.stringify(normalizeScheduleItems(sourceSchedule || []))),
-          // v1.3.9 (Phase 2): officer attendance for the week that just
-          // ended — the rollover archives BEFORE resetting it.
-          officers: JSON.parse(JSON.stringify(appState.officers || {})),
-          officerMeetingDays: JSON.parse(JSON.stringify(appState.officerMeetingDays || {})),
-          incompleteNotice: (publishedSnapshot && Number(publishedSnapshot.weekNumber) === weekNum) ? normalizeIncompleteNotice(publishedSnapshot.incompleteNotice) : null
+          officers: JSON.parse(JSON.stringify(sourceOfficers || {})),
+          officerMeetingDays: JSON.parse(JSON.stringify(sourceMeetingDays || {})),
+          incompleteNotice: pubSameWeek ? normalizeIncompleteNotice(pubSameWeek.incompleteNotice) : null
         };
 
-        const existing = loadWeeklyArchive();
-        // AUDIT92-22: re-archiving never replaces a more complete entry.
-        const _sameWeek = existing.find((item) => Number(item.weekNumber) === weekNum);
-        if (_sameWeek && window.__nafAudit92Rest.keepMoreComplete(_sameWeek, entry, archiveEntryScore89) === _sameWeek) {
-          if (entry.incompleteNotice && !normalizeIncompleteNotice(_sameWeek.incompleteNotice)) {
-            _sameWeek.incompleteNotice = entry.incompleteNotice;
-            if (!saveWeeklyArchiveList(existing)) return null;
+        if (sameWeek) {
+          // Merge-fill only: empty slots take the candidate, filled
+          // archive values are never overwritten, conflicts keep the
+          // archive value and are counted (never silently dropped,
+          // never decided by a single scalar score).
+          const fill = mergeArchiveSections(sameWeek, candidate);
+          const merged = fill.merged;
+          merged.id = sameWeek.id || candidate.id;
+          // Notice auto-clear: a same-week publish whose COL2 boxes
+          // are actually filled clears the archive notice too; while
+          // they stay empty the recorded notice is preserved.
+          if (pubSameWeek && !candidate.incompleteNotice
+              && Object.values(candidate.teamEvaluations || {}).some((t) => t && !teamBoxEmpty(t.col2))) {
+            merged.incompleteNotice = null;
           }
-          try { logAudit("archive_kept_more_complete", `الأسبوع ${weekNum}`); } catch (_) {}
-          return _sameWeek;
+          if (!Array.isArray(merged.schedule) || !merged.schedule.length) {
+            merged.schedule = candidate.schedule;
+          }
+          const updated = existing.map((item) =>
+            Number(item.weekNumber) === weekNum ? merged : item);
+          if (!saveWeeklyArchiveList(updated)) return null;
+          try {
+            logAudit("archive_merge", `الأسبوع ${weekNum} — ملء ${fill.changes}، تعارض محفوظ ${fill.conflicts.length + fill.keptConflicts.length}`);
+          } catch (_) {}
+          return merged;
         }
-        const filtered = existing.filter((item) => Number(item.weekNumber) !== weekNum);
-        const updated = [entry, ...filtered];
-        // v1.3.9 (Phase 2): officer attendance is kept for the last 5
-        // weeks only — strip it from older entries (supervision, teams
-        // and schedule stay). Weeks 1–5 never had officer data.
-        // AUDIT92-55: officer attendance is never stripped silently (that
-        // deleted it server-side on the next diff). Retention is a policy
-        // decision for COL1, not a side effect of archiving.
-        if (!saveWeeklyArchiveList(updated)) return null;
+        if (!saveWeeklyArchiveList([candidate, ...existing])) return null;
         logAudit("archive", `الأسبوع ${weekNum}`);
-        return entry;
+        return candidate;
       }
 
       // v1.3.8 (F20): delete an archived week with a tombstone, so a stale
@@ -12026,9 +12038,12 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           // (not just its button handler) and refuses while frozen.
           if (!isColRole(currentRole)) { showToast("النشر للعقداء فقط."); return; }
           if (isFrozen()) { showToast("الموقع مجمّد — النشر متوقف مؤقتاً."); return; }
-          // AUDIT92-78: never publish from an incomplete/stale assembly.
-          if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
-            showToast("لا نشر الآن — المزامنة غير مكتملة أو فيها تنبيه. انتظر اكتمال التحميل ثم انشر.");
+          // Completeness gate: never publish from a cache-only or
+          // partial assembly (unread != zero). Waits briefly for
+          // server confirmation, then refuses with zero writes.
+          const _gate = await waitCompleteForWrite(8000);
+          if (!_gate.ok) {
+            showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة.");
             return;
           }
           const timeMeta = getUserLocalTimeMeta(new Date());
@@ -12041,7 +12056,14 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             publishedAtFormatted: timeMeta.formatted,
             timezone: timeMeta.timezone,
             resultsStopped: null,
-            incompleteNotice: (publishedSnapshot && Number(publishedSnapshot.weekNumber) === weekNum) ? normalizeIncompleteNotice(publishedSnapshot.incompleteNotice) : null,
+            incompleteNotice: (() => {
+              if (!publishedSnapshot || Number(publishedSnapshot.weekNumber) !== weekNum) return null;
+              const notice = normalizeIncompleteNotice(publishedSnapshot.incompleteNotice);
+              if (!notice) return null;
+              const col2Filled = Object.values(appState.teamEvaluations || {})
+                .some((t) => t && !teamBoxEmpty(t.col2));
+              return col2Filled ? null : notice;
+            })(),
             supervisors: JSON.parse(JSON.stringify(appState.supervisors)),
             teamEvaluations: JSON.parse(JSON.stringify(appState.teamEvaluations)),
             officers: JSON.parse(JSON.stringify(appState.officers || {})), // AUDIT92-53: snapshot at publish time
@@ -12945,6 +12967,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           // cloud module; routine saves never carry this flag.
           ...(window.__nafBulkIntentAt && Date.now() - window.__nafBulkIntentAt < 120000 ? { __bulkIntent: true } : {}),
           __saveGen: window.__nafSaveGen || 0, // AUDIT92-51r2
+          __explicitClears: freshExplicitClears(),
           state: appState,
           archive: window.__nafAudit92Rest.archiveUnion(loadWeeklyArchive(), (() => { try { return JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY + "__overflow_backup") || "[]"); } catch (_) { return []; } })()).filter((e) => !(e && e.__seedOnly)), // AUDIT92-56 seed never pushed over real data; 79r2 overflow weeks stay in the payload, never diff-deleted
           audit: loadAuditLog(),
@@ -13988,8 +14011,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const _inc = incompleteNoticeNow();
         const _banner = document.getElementById("incompleteNoticeBanner");
         if (_banner) { _banner.textContent = _inc ? `نتائج هذا الأسبوع ${_inc.label}` : ""; _banner.classList.toggle("hidden", !_inc || resultsStoppedNow()); }
-        const _lbl = document.getElementById("drawerIncompleteLabel");
-        if (_lbl) _lbl.textContent = _inc ? "إلغاء وسم نقص الأسبوع المنشور" : "وسم نقص الأسبوع المنشور";
         const badge = document.getElementById("publishBadge");
         if (!badge) return;
         document.body.classList.toggle("results-stopped-viewer", currentRole === "VIEWER" && resultsStoppedNow());
@@ -17664,57 +17685,27 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       // (names, ranks, join dates and nominations are kept) and the
       // next week begins. The shared guards are still stamped, so a
       // device running an older build cannot re-roll the same week.
-      function toggleIncompleteNotice() {
-        if (currentRole !== "COL1") return;
-        if (isFrozen()) { showToast("الموقع مجمّد — الوسم متوقف مؤقتاً."); return; }
-        if (!hasPublishedResults()) { showToast("لا نتائج منشورة لوسمها."); return; }
-        const cur = incompleteNoticeNow();
-        publishedSnapshot.incompleteNotice = cur ? null : { by: "COL1", at: new Date(getSyncedTimeMs()).toISOString(), missing: "COL2_TEAM_EVAL", label: "ناقص — بلا تقييم فرق COL2" };
-        try { localStorage.setItem(PUBLISHED_STORAGE_KEY, JSON.stringify(publishedSnapshot)); } catch (_) {}
-        logAudit(cur ? "incomplete_notice_clear" : "incomplete_notice_set", `الأسبوع ${Number(publishedSnapshot.weekNumber) || 6}`);
-        updatePublishBadge(); renderAll();
-        (async () => {
-          const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
-          showToast(ok === false ? "لم يؤكد الخادم حفظ الوسم — أعد التحميل وتحقق." : (cur ? "أُلغي وسم النقص وحُفظ في السحابة." : "وُسم الأسبوع المنشور ناقصاً وحُفظ في السحابة."));
-        })();
-      }
-
-      // Week-title/archive fix: archive the PUBLISHED snapshot under its
-      // own week number — never the editing cockpit, never advancing the
-      // week, never touching schedule (stamp stays separate) or values.
-      // An existing same-week archive is never overwritten: if it is more
-      // complete (or identical in core), only the incomplete notice is
-      // merged into it; any other difference stops with no write.
-      function archivePublishedCore(entry) {
-        try {
-          const sup = (entry.supervisors || []).map((x) => { const c = { ...x }; delete c.note; delete c.archiveId; return c; });
-          const teams = JSON.parse(JSON.stringify(entry.teamEvaluations || {}));
-          Object.values(teams).forEach((t) => { if (t && typeof t === "object") delete t.__publicAgg; });
-          return JSON.stringify({ sup, teams, officers: entry.officers || {} });
-        } catch (_) { return ""; }
-      }
-
-      // ARCHIVE_FILL_START — pure section-wise fill (committee 2026-12-20):
-      // archive 7 (supervision empty, officers 0, teams present) vs
-      // published 7 (supervision+officers full, one team box missing) are
+      // ROOTFIX_PURE_START — pure section-wise archive merge + guards
+      // an archive entry missing one section vs a candidate
+      // carrying it (and vice versa) are
       // complementary, so a single scalar score must never decide. Fill
-      // only empty slots from the published entry, keep every fuller
+      // only empty slots from the candidate entry, keep every fuller
       // archive value, and report a conflict when both sides hold
       // different non-empty values. No DOM, no Firestore, no values in
       // conflicts (section/key/count only).
-      function archiveFillCanon(v) {
+      function archiveSectionCanon(v) {
         if (v === null || typeof v !== "object") return JSON.stringify(v === undefined ? null : v);
-        if (Array.isArray(v)) return "[" + v.map(archiveFillCanon).join(",") + "]";
-        return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + archiveFillCanon(v[k])).join(",") + "}";
+        if (Array.isArray(v)) return "[" + v.map(archiveSectionCanon).join(",") + "]";
+        return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + archiveSectionCanon(v[k])).join(",") + "}";
       }
-      function archiveFillCore(entry, section) {
+      function archiveSectionCore(entry, section) {
         const e = entry || {};
         if (section === "supervisors") return (e.supervisors || []).map((x) => { const c = { ...x }; delete c.note; delete c.archiveId; return c; }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
         if (section === "officers") { const o = {}; Object.keys(e.officers || {}).sort().forEach((d) => { o[d] = [...(e.officers[d] || [])].sort((a, b) => String(a.id).localeCompare(String(b.id))); }); return o; }
         if (section === "teams") { const t = JSON.parse(JSON.stringify(e.teamEvaluations || {})); Object.values(t).forEach((x) => { if (x && typeof x === "object") delete x.__publicAgg; }); return t; }
-        return { supervisors: archiveFillCore(e, "supervisors"), officers: archiveFillCore(e, "officers"), teams: archiveFillCore(e, "teams"), schedule: e.schedule || [], officerMeetingDays: e.officerMeetingDays || {}, incompleteNotice: e.incompleteNotice || null };
+        return { supervisors: archiveSectionCore(e, "supervisors"), officers: archiveSectionCore(e, "officers"), teams: archiveSectionCore(e, "teams"), schedule: e.schedule || [], officerMeetingDays: e.officerMeetingDays || {}, incompleteNotice: e.incompleteNotice || null };
       }
-      function archiveFillCounts(entry) {
+      function archiveSectionCounts(entry) {
         const e = entry || {};
         const sup = e.supervisors || [];
         const offRows = Object.values(e.officers || {}).reduce((n, l) => n + (l || []).length, 0);
@@ -17736,23 +17727,23 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           notice: e.incompleteNotice ? 1 : 0
         };
       }
-      function archiveTeamBoxEmpty(b) { return !b || (!(Number(b.discipline) > 0) && !(Number(b.interaction) > 0) && !(Number(b.tasks) > 0) && !b.opinion && !b.opinion1 && !b.opinion2); }
+      function teamBoxEmpty(b) { return !b || (!(Number(b.discipline) > 0) && !(Number(b.interaction) > 0) && !(Number(b.tasks) > 0) && !b.opinion && !b.opinion1 && !b.opinion2); }
       // Filled/empty team-box counts per evaluator role. Counts only, never
       // values: a zeroed box with a leftover opinion still counts filled,
-      // which is exactly what the diagnostic strip must expose.
-      function archiveTeamBoxBreakdown(entry) {
+      // which is exactly what the counts must expose.
+      function teamBoxBreakdown(entry) {
         const out = { col: 0, col2: 0, CMA1: 0, CMA2: 0, filled: 0, empty: 0, total: 0 };
         Object.values((entry && entry.teamEvaluations) || {}).forEach((t) => {
           [["col", t && t.col], ["col2", t && t.col2],
            ["CMA1", t && t.advisors && t.advisors.CMA1], ["CMA2", t && t.advisors && t.advisors.CMA2]].forEach(([f, b]) => {
             out.total++;
-            if (archiveTeamBoxEmpty(b)) out.empty++; else { out[f]++; out.filled++; }
+            if (teamBoxEmpty(b)) out.empty++; else { out[f]++; out.filled++; }
           });
         });
         return out;
       }
       // Read-only teams comparator: keys/counts only, never values.
-      function archiveTeamConflicts(archiveEntry, publishedEntry) {
+      function teamSectionConflicts(archiveEntry, publishedEntry) {
         const keptConflicts = [], unmergedFilled = [];
         const at = (archiveEntry && archiveEntry.teamEvaluations) || {}, pt2 = (publishedEntry && publishedEntry.teamEvaluations) || {};
         Object.keys(pt2).forEach((tk) => {
@@ -17760,8 +17751,8 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           [["col", pubT.col, archT.col], ["col2", pubT.col2, archT.col2],
            ["CMA1", pubT.advisors && pubT.advisors.CMA1, archT.advisors && archT.advisors.CMA1],
            ["CMA2", pubT.advisors && pubT.advisors.CMA2, archT.advisors && archT.advisors.CMA2]].forEach(([f, pb, ab]) => {
-            if (!archiveTeamBoxEmpty(ab) && !archiveTeamBoxEmpty(pb) && archiveFillCanon(ab) !== archiveFillCanon(pb)) keptConflicts.push("teams:" + tk + "." + f);
-            else if (archiveTeamBoxEmpty(ab) && !archiveTeamBoxEmpty(pb)) unmergedFilled.push("teams:" + tk + "." + f);
+            if (!teamBoxEmpty(ab) && !teamBoxEmpty(pb) && archiveSectionCanon(ab) !== archiveSectionCanon(pb)) keptConflicts.push("teams:" + tk + "." + f);
+            else if (teamBoxEmpty(ab) && !teamBoxEmpty(pb)) unmergedFilled.push("teams:" + tk + "." + f);
           });
           const ag = archT.generalNote, pg = pubT.generalNote;
           if (ag && pg && ag !== pg) keptConflicts.push("teams:" + tk + ".generalNote");
@@ -17769,10 +17760,10 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         });
         return { keptConflicts, unmergedFilled };
       }
-      // Guard for scoped fill: every FILLED archive team box (and a filled
+      // Guard for scoped merge: every FILLED archive team box (and a filled
       // generalNote) must survive byte-identical in the merged entry; only
       // empty boxes may change. Keys/counts only, never values.
-      function archiveFilledBoxesPreserved(archiveEntry, mergedEntry) {
+      function filledTeamBoxesPreserved(archiveEntry, mergedEntry) {
         const at = (archiveEntry && archiveEntry.teamEvaluations) || {}, mt = (mergedEntry && mergedEntry.teamEvaluations) || {};
         let ok = true;
         Object.keys(at).forEach((tk) => {
@@ -17780,23 +17771,23 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           [[a.col, m.col], [a.col2, m.col2],
            [a.advisors && a.advisors.CMA1, m.advisors && m.advisors.CMA1],
            [a.advisors && a.advisors.CMA2, m.advisors && m.advisors.CMA2]].forEach(([ab, mb]) => {
-            if (!archiveTeamBoxEmpty(ab) && archiveFillCanon(ab) !== archiveFillCanon(mb)) ok = false;
+            if (!teamBoxEmpty(ab) && archiveSectionCanon(ab) !== archiveSectionCanon(mb)) ok = false;
           });
           if (a.generalNote && a.generalNote !== m.generalNote) ok = false;
         });
         return ok;
       }
-      function mergeArchiveFill(archiveEntry, publishedEntry, opts) {
+      function mergeArchiveSections(archiveEntry, publishedEntry, opts) {
         const merged = JSON.parse(JSON.stringify(archiveEntry || {}));
         const pub = publishedEntry || {};
         const conflicts = [];
         let changes = 0;
         const keepTeams = !!(opts && Array.isArray(opts.keepSections) && opts.keepSections.includes("teams"));
-        const teamCmp = keepTeams ? archiveTeamConflicts(archiveEntry, publishedEntry) : { keptConflicts: [], unmergedFilled: [] };
+        const teamCmp = keepTeams ? teamSectionConflicts(archiveEntry, publishedEntry) : { keptConflicts: [], unmergedFilled: [] };
         const empty = (v) => v === undefined || v === null || v === "" || v === 0;
         const conflict = (section, key) => conflicts.push(section + ":" + key);
         // Supervisors by id.
-        const supSectionEmpty = archiveFillCounts(merged).supCells === 0;
+        const supSectionEmpty = archiveSectionCounts(merged).supCells === 0;
         if (!Array.isArray(merged.supervisors)) merged.supervisors = [];
         const supById = new Map(merged.supervisors.map((x) => [String(x.id), x]));
         (pub.supervisors || []).forEach((ps) => {
@@ -17831,7 +17822,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             Object.keys(po).forEach((f) => {
               if (f === "attendance") return;
               if (empty(mo[f]) && !empty(po[f])) { mo[f] = po[f]; changes++; }
-              else if (!empty(mo[f]) && !empty(po[f]) && archiveFillCanon(mo[f]) !== archiveFillCanon(po[f])) conflict("officers", key + "." + f);
+              else if (!empty(mo[f]) && !empty(po[f]) && archiveSectionCanon(mo[f]) !== archiveSectionCanon(po[f])) conflict("officers", key + "." + f);
             });
             if (!mo.attendance || typeof mo.attendance !== "object") mo.attendance = {};
             Object.keys(po.attendance || {}).forEach((day) => {
@@ -17848,13 +17839,11 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         // published box whole; a filled archive box always stays (this
         // protects an archived COL2 box from a COL2-missing publish).
         if (!merged.teamEvaluations || typeof merged.teamEvaluations !== "object") merged.teamEvaluations = {};
-        const boxEmpty = archiveTeamBoxEmpty;
-        // Scoped fill (filled-vs-filled team conflicts exist): filled
-        // archive boxes stay byte-identical and conflicts are recorded,
-        // never merged — but EMPTY archive boxes still fill from the
-        // published entry. Skipping teams wholesale left archive COL1
-        // boxes at zero while published COL1 was full (owner video
-        // 2026-12-20). A zeroed box with a leftover opinion is NOT empty
+        const boxEmpty = teamBoxEmpty;
+        // Filled archive boxes stay byte-identical and conflicts are
+        // recorded, never merged — but EMPTY archive boxes still fill
+        // from the candidate entry. A zeroed box with a leftover
+        // opinion is NOT empty
         // and is never filled over. __publicAgg is dropped only on a
         // team that actually received a box/note (stale aggregate would
         // override the recomputed score); untouched teams keep it.
@@ -17874,7 +17863,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           let touched = false;
           const fillBox = (get, set, f, pb) => {
             if (boxEmpty(get()) && !boxEmpty(pb)) { set(JSON.parse(JSON.stringify(pb))); changes++; touched = true; filledBoxes.push("teams:" + tk + "." + f); }
-            else if (!keepTeams && !boxEmpty(get()) && !boxEmpty(pb) && archiveFillCanon(get()) !== archiveFillCanon(pb)) conflict("teams", tk + "." + f);
+            else if (!keepTeams && !boxEmpty(get()) && !boxEmpty(pb) && archiveSectionCanon(get()) !== archiveSectionCanon(pb)) conflict("teams", tk + "." + f);
           };
           fillBox(() => mt.col, (v) => { mt.col = v; }, "col", pt.col);
           fillBox(() => mt.col2, (v) => { mt.col2 = v; }, "col2", pt.col2);
@@ -17893,214 +17882,185 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         if (!merged.incompleteNotice && pub.incompleteNotice) { merged.incompleteNotice = JSON.parse(JSON.stringify(pub.incompleteNotice)); changes++; }
         return { merged, changes, conflicts, keptConflicts: teamCmp.keptConflicts, unmergedFilled: teamCmp.unmergedFilled, filledBoxes };
       }
-      // ARCHIVE_FILL_END
-      let archivePublishedWaitUntil = 0;
-      // Visible step diagnostic: every stage of archive-published leaves
-      // a persistent on-screen trace, so a stall is located, never silent.
-      const archiveDiagSteps = [];
-      function archiveDiag(step) {
-        archiveDiagSteps.push(step);
-        try { logAudit("archive_published_diag", archiveDiagSteps.join(" ← ").slice(0, 180)); } catch (_) {}
-        let el = document.getElementById("archiveDiagBar");
-        if (!el) {
-          el = document.createElement("div");
-          el.id = "archiveDiagBar";
-          el.setAttribute("role", "status");
-          el.style.cssText = "position:fixed;inset-inline:12px;bottom:84px;z-index:2200;background:#0f1e3d;color:#fff;border:1px solid #c9a227;border-radius:14px;padding:10px 14px;font-size:13px;line-height:1.7;box-shadow:0 10px 30px rgba(0,0,0,.5)";
-          const x = document.createElement("button");
-          x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "إغلاق التشخيص");
-          x.style.cssText = "float:left;background:none;border:none;color:#fff;font-size:16px;cursor:pointer";
-          x.addEventListener("click", () => { el.remove(); archiveDiagSteps.length = 0; });
-          const t = document.createElement("div"); t.id = "archiveDiagText";
-          el.appendChild(x); el.appendChild(t);
-          document.body.appendChild(el);
+      // (pure block continues below)
+
+      // Completeness gate (pure): unread != zero. A write action
+      // (publish / new week / archive) may proceed only when the cloud
+      // assembly is ready, no sync alert is active, and every tracked
+      // non-soft listener section is server-confirmed (not cache-only)
+      // with no pending writes. Anything unknown fails closed.
+      function assertCompleteForWrite(input) {
+        const i = input || {};
+        const missing = [];
+        if (i.cloudReady !== true) missing.push("cloudReady");
+        if (i.syncAlertActive) missing.push("syncAlert");
+        const st = i.sectionState;
+        if (!st || typeof st !== "object" || !st.sections || typeof st.sections !== "object") {
+          missing.push("sectionState");
+          return { ok: false, missing };
         }
-        const t = document.getElementById("archiveDiagText");
-        if (t) t.textContent = "تشخيص أرشفة المنشور [archivefill6]: " + archiveDiagSteps.join(" ← ");
+        if (st.complete !== true) missing.push("complete");
+        const names = Object.keys(st.sections);
+        if (!names.length) missing.push("sections:empty");
+        names.forEach((name) => {
+          const sec = st.sections[name] || {};
+          if (sec.soft) return; // aggregate/flags mirrors never block
+          if (sec.serverConfirmed !== true || sec.fromCache) missing.push(name + ":cache");
+          else if (sec.hasPendingWrites) missing.push(name + ":pending");
+        });
+        return { ok: missing.length === 0, missing };
       }
-      function archivePublishedAlert(msg) {
-        archiveDiag("توقف: " + String(msg).slice(0, 90));
-        // Persistent modal, never a transient toast: a refused or failed
-        // archive fill must be impossible to miss (silent-fill incident).
-        try { logAudit("archive_published_alert", String(msg).slice(0, 180)); } catch (_) {}
-        openConfirm("أرشفة الأسبوع المنشور — توقف", msg, () => {});
-      }
-      function archivePublishedWeek(attempt) {
-        try { archivePublishedWeekInner(attempt || 0); }
-        catch (e) {
-          archivePublishedWaitUntil = 0;
-          archivePublishedAlert("توقف: خطأ غير متوقع أثناء تجهيز أرشفة المنشور (" + ((e && e.name) || "Error") + ") — صفر كتابة. أعد تحميل الصفحة ثم حاول، وإن تكرر أبلغ بهذه الرسالة.");
-        }
-      }
-      function archivePublishedWeekInner(attempt) {
-        if (!attempt) archiveDiag("بدأ فحص الأرشفة بعد تأكيد الهوية");
-        if (currentRole !== "COL1") { archivePublishedAlert("توقف: أرشفة المنشور لCOL1 فقط — صفر كتابة."); return; }
-        if (isFrozen()) { archivePublishedAlert("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; }
-        if (window.__nafCloudReady !== true || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
-          // Re-auth re-signs-in, which resets cloud readiness and rebinds
-          // listeners; the pending action used to die here with only a
-          // transient toast. Wait for readiness, then show the preview.
-          if (attempt < 40) {
-            if (attempt === 0) {
-              if (Date.now() < archivePublishedWaitUntil) { archiveDiag("انتظار مزامنة جارٍ أصلاً"); return; }
-              archiveDiag("بانتظار اكتمال المزامنة (حتى 20 ثانية)");
-            } else if (attempt % 4 === 0) {
-              archiveDiag("ما زال انتظار المزامنة " + Math.round(attempt / 2) + "ث");
-            }
-            archivePublishedWaitUntil = Date.now() + 20000;
-            setTimeout(() => archivePublishedWeek(attempt + 1), 500);
-            return;
-          }
-          archivePublishedWaitUntil = 0;
-          archivePublishedAlert("توقف: لم تكتمل المزامنة خلال 20 ثانية بعد تأكيد الهوية — صفر كتابة ولم تُعرض معاينة. أعد تحميل الصفحة ثم حاول.");
-          return;
-        }
-        archivePublishedWaitUntil = 0;
-        archiveDiag("المزامنة مكتملة — فحص المنشور والأرشيف");
-        if (!hasPublishedResults()) { archivePublishedAlert("توقف: لا نتائج منشورة لأرشفتها — صفر كتابة."); return; }
-        const pub = Number(publishedSnapshot.weekNumber) || 0;
-        const cur = Number(appState.currentWeek) || 0;
-        if (!pub || pub > cur) { archivePublishedAlert(`رفض: المنشور ${pub} بعد أسبوع التحرير ${cur}.`); return; }
-        if ((appState.deletedArchiveIds || []).some((t) => t === `week_${pub}`)) { archivePublishedAlert(`رفض: أرشيف الأسبوع ${pub} محذوف بشاهد قبر — لا إحياء.`); return; }
-        if (!(publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length))
-            && !(typeof window.__nafCloud?.publishedOfficers === "function" && window.__nafCloud.publishedOfficers(pub))) {
-          archivePublishedAlert("توقف: مصدر ضباط المنشور غير مؤكد للأسبوع نفسه — لا أرشفة بضباط صفر."); return;
-        }
-        const _supCells = (publishedSnapshot.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length, 0);
-        if (!_supCells && !teamEvaluationsHaveData(publishedSnapshot.teamEvaluations)) { archivePublishedAlert("رفض: المنشور فارغ — لا أرشفة."); return; }
-        const timeMeta = getUserLocalTimeMeta(new Date());
-        const entry = {
-          id: `week_${pub}`,
-          weekStartIso: (() => {
-            try {
-              const ap = algiersParts(new Date(getSyncedTimeMs()));
-              const todayUtc = Date.UTC(ap.year, ap.month - 1, ap.day);
-              const sinceSaturday = (ap.weekday - 6 + 7) % 7;
-              const sat = todayUtc - sinceSaturday * 86400000 + (pub - cur) * 7 * 86400000;
-              return new Date(sat).toISOString().slice(0, 10);
-            } catch (_) { return null; }
-          })(),
-          weekNumber: pub,
-          weekLabel: `الأسبوع ${pub}`,
-          savedAtIso: timeMeta.iso,
-          savedAtFormatted: timeMeta.formatted,
-          timezone: timeMeta.timezone,
-          supervisors: JSON.parse(JSON.stringify(publishedSnapshot.supervisors || [])),
-          teamEvaluations: JSON.parse(JSON.stringify(publishedSnapshot.teamEvaluations || {})),
-          schedule: [],
-          officers: JSON.parse(JSON.stringify((publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length))
-            ? publishedSnapshot.officers
-            : (typeof window.__nafCloud?.publishedOfficers === "function" ? window.__nafCloud.publishedOfficers(pub) : null) || {})),
-          officerMeetingDays: {},
-          incompleteNotice: normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)
+
+      // Zero-overwrite guard (pure, last defence in the push layer):
+      // a routine (non-bulk) payload must never turn filled cells
+      // empty — team evaluator boxes, supervision periods/reports,
+      // officer attendance — nor mass-delete supervisor/officer
+      // records, nor move the editing week at all (only the confirmed
+      // rollover, carrying bulk intent, advances it by exactly one).
+      // A single-cell clear made deliberately in the editor carries
+      // its key in intent.explicitClears and passes. Published/archive
+      // sections are compared only for the same week and only when
+      // intent.comparePublishedArchive is set (COL1 raw owner).
+      // Violations carry section/key only, never values.
+      function zeroOverwriteGuard(prev, next, intent) {
+        const it = intent || {};
+        if (it.bulkIntent) return { ok: true, violations: [] };
+        const clears = new Set(Array.isArray(it.explicitClears) ? it.explicitClears : []);
+        const violations = [];
+        const filled = (v) => v !== undefined && v !== null && v !== "" && v !== 0;
+        const check = (key, before, after) => {
+          if (filled(before) && !filled(after) && !clears.has(key)) violations.push(key);
         };
-        const existing = loadWeeklyArchive();
-        const same = existing.find((x) => Number(x.weekNumber) === pub);
-        const noticeTxt = entry.incompleteNotice ? " موسوماً ناقصاً — بلا تقييم فرق COL2" : "";
-        if (same && same.id !== `week_${pub}`) { archivePublishedAlert(`توقف: أرشيف سابق للأسبوع ${pub} بمعرّف قديم مختلف — لا كتابة.`); return; }
-        if (same) {
-          // Section-wise fill, never scalar-score winner-takes-all.
-          const _archBd = archiveTeamBoxBreakdown(same), _pubBd = archiveTeamBoxBreakdown(entry);
-          const _archTeamBoxes = _archBd.filled, _pubTeamBoxes = _pubBd.filled;
-          const _teamCmp = archiveTeamConflicts(same, entry);
-          // Scoped fill no longer assumes archive teams are fuller (24>18 was
-          // never verified live and blocked the fill when false): it enters
-          // whenever filled-vs-filled team conflicts exist, keeps filled archive
-          // boxes byte-identical, fills EMPTY boxes only, and the preview
-          // declares counts + keys so COL1 decides with eyes open.
-          const _scoped = _teamCmp.keptConflicts.length > 0;
-          archiveDiag(`صناديق فرق ممتلئة: أرشيف ${_archTeamBoxes}/${_archBd.total} (COL1 ${_archBd.col}، COL2 ${_archBd.col2}، CMA1 ${_archBd.CMA1}، CMA2 ${_archBd.CMA2})، منشور ${_pubTeamBoxes}/${_pubBd.total} (COL1 ${_pubBd.col}، COL2 ${_pubBd.col2}، CMA1 ${_pubBd.CMA1}، CMA2 ${_pubBd.CMA2})، تعارض فرق ${_teamCmp.keptConflicts.length}، وضع مقيّد ملء فارغ فقط: ${_scoped ? "يدخل" : "لا يدخل"}`);
-          const fill = mergeArchiveFill(same, entry, _scoped ? { sections: ["supervisors", "officers"], keepSections: ["teams"] } : undefined);
-          if (fill.conflicts.length) {
-            try { logAudit("archive_fill_refused_conflict", `الأسبوع ${pub} — تعارضات ${fill.conflicts.length}`); } catch (_) {}
-            archivePublishedAlert(`توقف: تعارض حقيقي بين أرشيف الأسبوع ${pub} والمنشور في ${fill.conflicts.length} موضعاً (${[...new Set(fill.conflicts.map((c) => c.split(":")[0]))].join("، ")}) — صفر كتابة. راجع قبل أي دمج.`);
-            return;
-          }
-          const beforeCounts = archiveFillCounts(same);
-          const afterCounts = archiveFillCounts(fill.merged);
-          const monotonic = Object.keys(beforeCounts).every((k) => afterCounts[k] >= beforeCounts[k]);
-          if (!monotonic) { archivePublishedAlert("توقف: عدّ ما بعد الملء أقل من قبله — صفر كتابة."); return; }
-          if (!fill.changes) {
-            archivePublishedAlert(`أرشيف الأسبوع ${pub} مكتمل من المنشور أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""}${fill.keptConflicts.length ? ` — مع بقاء تعارض فرق محفوظ في ${fill.keptConflicts.length} موضعاً لم يُدمج` : ""} — لا كتابة.`);
-            return;
-          }
-          const _archBdAfter = archiveTeamBoxBreakdown(fill.merged);
-          const _bdTxt = `صناديق ممتلئة لكل مقيّم قبل←بعد: COL1 ${_archBd.col}←${_archBdAfter.col}، COL2 ${_archBd.col2}←${_archBdAfter.col2}، CMA1 ${_archBd.CMA1}←${_archBdAfter.CMA1}، CMA2 ${_archBd.CMA2}←${_archBdAfter.CMA2}`;
-          const keptTxt = fill.keptConflicts.length ? ` صناديق فرق الأرشيف الممتلئة (${_archTeamBoxes}/${archiveFillCounts(same).teamTotal} مقابل ${_pubTeamBoxes} في المنشور${_archTeamBoxes > _pubTeamBoxes ? " — الأرشيف أكمل" : " — الأرشيف ليس أكمل عددياً"}) تبقى كما هي؛ تعارض فرق مع المنشور في ${fill.keptConflicts.length} موضعاً لن يُدمج (${fill.keptConflicts.map((c) => c.replace("teams:", "")).join("، ")}) ويُسجَّل عدده وبصمة مفاتيحه فقط.${fill.filledBoxes.length ? ` وستُملأ صناديق فارغة فقط من المنشور: ${fill.filledBoxes.length} (${fill.filledBoxes.map((c) => c.replace("teams:", "")).join("، ")}).` : " ولا صندوق فارغ قابل للملء من المنشور."}` : (fill.filledBoxes.length ? ` ستُملأ صناديق فرق فارغة فقط من المنشور: ${fill.filledBoxes.length} (${fill.filledBoxes.map((c) => c.replace("teams:", "")).join("، ")}).` : "");
-          const countsTxt = `إشراف ${beforeCounts.supRows}←${afterCounts.supRows} صفاً و${beforeCounts.supCells}←${afterCounts.supCells} خانة، ضباط ${beforeCounts.offRows}←${afterCounts.offRows} و${beforeCounts.offCells}←${afterCounts.offCells} خانة، صناديق فرق ${beforeCounts.teamBoxes}←${afterCounts.teamBoxes}/${afterCounts.teamTotal}، ${_bdTxt}`;
-          archiveDiag("تجهيز معاينة العدّ والبصمة");
-          (async () => {
-            const beforeHash = (await sha256Hex(archiveFillCanon(archiveFillCore(same)))).slice(0, 12);
-            const afterHash = (await sha256Hex(archiveFillCanon(archiveFillCore(fill.merged)))).slice(0, 12);
-            const teamsHashBefore = (await sha256Hex(archiveFillCanon(archiveFillCore(same, "teams")))).slice(0, 12);
-            const teamsHashAfter = (await sha256Hex(archiveFillCanon(archiveFillCore(fill.merged, "teams")))).slice(0, 12);
-            if (_scoped && !archiveFilledBoxesPreserved(same, fill.merged)) { archivePublishedAlert("توقف: صندوق فرق ممتلئ في الأرشيف تغيّر في الملء المقيّد — صفر كتابة."); return; }
-            const keptHash = fill.keptConflicts.length ? (await sha256Hex(fill.keptConflicts.join("|"))).slice(0, 12) : "";
-            const pubHash = (await sha256Hex(archiveFillCanon(archiveFillCore(entry)))).slice(0, 12);
-            openConfirm("أرشفة الأسبوع المنشور", `سيُملأ الناقص فقط في أرشيف الأسبوع ${pub} من المنشور${noticeTxt}: ${countsTxt}.${keptTxt} بصمة قبل ${beforeHash} ← بعد ${afterHash}${_scoped ? `، وبصمة الفرق ${teamsHashBefore}←${teamsHashAfter} بتغيّر الصناديق الفارغة المملوءة فقط والممتلئ محفوظ` : ""}. لا دهس لأي قيمة ممتلئة، لا مواعيد، لا انتقال رقم. هل أنت متأكد؟`, async () => {
-              if (currentRole !== "COL1" || isFrozen() || Number(publishedSnapshot.weekNumber) !== pub) { archivePublishedAlert("توقف: تغيّر الدور أو التجميد أو المنشور أثناء التأكيد — صفر كتابة."); return; }
-              const freshList = loadWeeklyArchive();
-              const freshSame = freshList.find((x) => Number(x.weekNumber) === pub);
-              const freshHash = freshSame ? (await sha256Hex(archiveFillCanon(archiveFillCore(freshSame)))).slice(0, 12) : "";
-              if (!freshSame || freshHash !== beforeHash) { archivePublishedAlert("توقف: تغيّر الأرشيف أثناء التأكيد — أعد المعاينة، صفر كتابة."); return; }
-              const pubHashNow = (await sha256Hex(archiveFillCanon(archiveFillCore(entry)))).slice(0, 12);
-              if (pubHashNow !== pubHash) { archivePublishedAlert("توقف: تغيّر المنشور أثناء التأكيد — أعد المعاينة، صفر كتابة."); return; }
-              if (!autoBackup(`قبل ملء أرشيف المنشور ${pub}`)) { archivePublishedAlert("تعذّرت النسخة الاحتياطية — أُلغي الملء."); return; }
-              const before = JSON.parse(JSON.stringify(freshList));
-              const updated = freshList.map((x) => (Number(x.weekNumber) === pub ? fill.merged : x));
-              if (!saveWeeklyArchiveList(updated)) { archivePublishedAlert("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
-              const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
-              if (ok === false) { saveWeeklyArchiveList(before); archivePublishedAlert("لم يؤكد الخادم الملء — أُعيد الأرشيف محلياً؛ قد يكون جزء طبّق على الخادم، فأعد المعاينة قبل أي محاولة."); return; }
-              archiveDiag("كُتب الملء وأكّده الخادم");
-              logAudit("archive_published_fill", `الأسبوع ${pub} — ${countsTxt} — بصمة ${beforeHash}←${afterHash}${fill.keptConflicts.length ? ` — teamsKeptConflicts=${fill.keptConflicts.length} بصمة مفاتيح ${keptHash}` : ""}${fill.filledBoxes.length ? ` — teamsFilledEmpty=${fill.filledBoxes.length}` : ""}`);
-              renderAll();
-              showToast(`مُلئ ناقص أرشيف الأسبوع ${pub} من المنشور وحُفظ في السحابة: ${countsTxt}.`);
+        const checkTeams = (pt, nt) => {
+          Object.keys(pt || {}).forEach((tk) => {
+            const a = pt[tk] || {}, b = (nt || {})[tk] || {};
+            [["col", a.col, b.col], ["col2", a.col2, b.col2],
+             ["CMA1", a.advisors && a.advisors.CMA1, b.advisors && b.advisors.CMA1],
+             ["CMA2", a.advisors && a.advisors.CMA2, b.advisors && b.advisors.CMA2]].forEach(([slot, ab, bb]) => {
+              ["discipline", "interaction", "tasks", "opinion", "opinion1", "opinion2"].forEach((f) => {
+                check("teams:" + tk + "." + slot + "." + f, ab && ab[f], bb && bb[f]);
+              });
             });
-          })().catch((e) => { archivePublishedAlert("توقف: تعذّر تجهيز معاينة ملء الأرشيف (" + ((e && e.name) || "Error") + ") — صفر كتابة."); });
-          return;
+            check("teams:" + tk + ".generalNote", a.generalNote, b.generalNote);
+          });
+        };
+        const checkSupervisors = (pl, nl) => {
+          const nextById = new Map((nl || []).map((x) => [String(x && x.id), x]));
+          (pl || []).forEach((a) => {
+            const b = nextById.get(String(a && a.id));
+            if (!b) return; // deletions counted separately
+            (a.periods || []).forEach((v, i) => check("sup:" + a.id + ".periods." + i, v, b.periods && b.periods[i]));
+            check("sup:" + a.id + ".dailyReports", a.dailyReports, b.dailyReports);
+            check("sup:" + a.id + ".taskPerf", a.taskPerf, b.taskPerf);
+          });
+        };
+        const checkOfficers = (po, no) => {
+          Object.keys(po || {}).forEach((div) => {
+            const nextById = new Map(((no || {})[div] || []).map((x) => [String(x && x.id), x]));
+            (po[div] || []).forEach((a) => {
+              const b = nextById.get(String(a && a.id));
+              if (!b) return;
+              Object.keys(a.attendance || {}).forEach((day) => {
+                Object.keys(a.attendance[day] || {}).forEach((el) => {
+                  check("off:" + div + "/" + a.id + ".attendance." + day + "." + el,
+                    a.attendance[day][el], b.attendance && b.attendance[day] && b.attendance[day][el]);
+                });
+              });
+              check("off:" + div + "/" + a.id + ".meeting", a.meeting, b.meeting);
+            });
+          });
+        };
+        const checkEntry = (pe, ne) => {
+          if (!pe || !ne) return;
+          checkTeams(pe.teamEvaluations, ne.teamEvaluations);
+          checkSupervisors(pe.supervisors, ne.supervisors);
+          checkOfficers(pe.officers, ne.officers);
+        };
+        const ps = (prev && prev.state) || {}, ns = (next && next.state) || {};
+        const prevWeek = Number(ps.currentWeek), nextWeek = Number(ns.currentWeek);
+        if (Number.isFinite(prevWeek) && Number.isFinite(nextWeek) && nextWeek !== prevWeek) {
+          violations.push("week:" + prevWeek + "->" + nextWeek);
         }
-        if (existing.length >= 52) { archivePublishedAlert("توقف: الأرشيف ممتلئ (52) — لا إنشاء يفيض."); return; }
-        openConfirm("أرشفة الأسبوع المنشور", `سيُنشأ أرشيف الأسبوع ${pub} من النتائج المنشورة${noticeTxt}، بلا مواعيد وبلا انتقال رقم التحرير ${cur} وبلا تغيير قيم. هل أنت متأكد؟`, async () => {
-          if (!autoBackup(`قبل أرشفة المنشور ${pub}`)) { archivePublishedAlert("تعذّرت النسخة الاحتياطية — أُلغيت الأرشفة."); return; }
-          const before = JSON.parse(JSON.stringify(existing));
-          if (!saveWeeklyArchiveList([entry, ...existing])) { archivePublishedAlert("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
-          const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
-          if (ok === false) { saveWeeklyArchiveList(before); archivePublishedAlert("لم يؤكد الخادم الأرشفة — أُعيد الأرشيف محلياً، تحقق قبل إعادة المحاولة."); return; }
-          logAudit("archive_published", `الأسبوع ${pub}`);
-          renderAll();
-          showToast(`أُرشف الأسبوع المنشور ${pub}${noticeTxt} وحُفظ في السحابة.`);
-        });
+        if (next && next.state) {
+          checkTeams(ps.teamEvaluations, ns.teamEvaluations);
+          checkSupervisors(ps.supervisors, ns.supervisors);
+          checkOfficers(ps.officers, ns.officers);
+          const removedSup = (ps.supervisors || []).filter((a) =>
+            !(ns.supervisors || []).some((b) => String(b && b.id) === String(a && a.id))).length;
+          let removedOff = 0;
+          Object.keys(ps.officers || {}).forEach((div) => {
+            removedOff += (ps.officers[div] || []).filter((a) =>
+              !((ns.officers || {})[div] || []).some((b) => String(b && b.id) === String(a && a.id))).length;
+          });
+          if (removedSup + removedOff > 3) violations.push("deletions:" + (removedSup + removedOff));
+        }
+        if (it.comparePublishedArchive) {
+          const pp = prev && prev.published, np = next && next.published;
+          if (pp && np && Number(pp.weekNumber) === Number(np.weekNumber)) checkEntry(pp, np);
+          const nextArch = new Map(((next && next.archive) || []).map((e) => [String(e && e.id), e]));
+          ((prev && prev.archive) || []).forEach((pe) => {
+            const ne = nextArch.get(String(pe && pe.id));
+            if (ne && Number(pe.weekNumber) === Number(ne.weekNumber)) checkEntry(pe, ne);
+          });
+        }
+        return { ok: violations.length === 0, violations };
       }
-      function zeroCockpitNoArchive() {
-        if (currentRole !== "COL1") return;
-        if (isFrozen()) { showToast("الموقع مجمّد — التصفير متوقف مؤقتاً."); return; }
-        if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) { showToast("لا تصفير — المزامنة غير مكتملة."); return; }
-        const cur = Number(appState.currentWeek) || 0;
-        const pub = Number(publishedSnapshot && publishedSnapshot.weekNumber) || 0;
-        if (!pub || cur !== pub + 1) { showToast(`رفض: القمرة ${cur} ليست بعد المنشور ${pub} مباشرة.`); return; }
-        const arch = loadWeeklyArchive().find((x) => Number(x.weekNumber) === pub);
-        if (!arch || !normalizeIncompleteNotice(arch.incompleteNotice)) { showToast(`رفض: لا أرشيف موسوم ناقصاً للأسبوع ${pub} بعد.`); return; }
-        const _archCounts = archiveFillCounts(arch);
-        const _pubCounts = archiveFillCounts({ supervisors: publishedSnapshot.supervisors || [], officers: (publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length)) ? publishedSnapshot.officers : ((typeof window.__nafCloud?.publishedOfficers === "function" && window.__nafCloud.publishedOfficers(pub)) || {}), teamEvaluations: publishedSnapshot.teamEvaluations || {} });
-        if (_archCounts.supCells < _pubCounts.supCells || _archCounts.offRows < _pubCounts.offRows) { showToast(`رفض: أرشيف الأسبوع ${pub} ما زال أنقص من المنشور (إشراف ${_archCounts.supCells}/${_pubCounts.supCells}، ضباط ${_archCounts.offRows}/${_pubCounts.offRows}) — املأه بزر أرشفة المنشور أولاً.`); return; }
-        const supCells = (appState.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length + (Number(x.dailyReports)||0) + (Number(x.taskPerf)||0), 0);
-        if (!supCells && !teamEvaluationsHaveData(appState.teamEvaluations)) { showToast("القمرة مصفّرة أصلاً — رفض التكرار."); return; }
-        openConfirm("تصفير قمرة الأسبوع الحالي بلا أرشفة", `سيُصفَّر إشراف وتقييم فرق وحضور ضباط قمرة الأسبوع ${cur} في مكانها، بلا أرشفة وبلا تقدم رقم وبلا مساس بالمنشور ${pub} الموسوم ناقصاً أو المواعيد. الأسماء والرتب تبقى. هل أنت متأكد؟`, async () => {
-          if (!autoBackup(`قبل تصفير قمرة ${cur} بلا أرشفة`)) { showToast("تعذّرت النسخة الاحتياطية — أُلغي التصفير."); return; }
-          const snapshot = JSON.parse(JSON.stringify(appState));
-          appState.supervisors.forEach((sup) => { sup.periods = Array(12).fill(""); sup.dailyReports = 0; sup.taskPerf = 0; sup.weeklyReport = "منجز"; });
-          appState.teamEvaluations = createDefaultTeamEvaluations();
-          OFFICER_DIVISIONS.forEach((div) => { (appState.officers[div] || []).forEach((o) => { o.attendance = createEmptyOfficerAttendance(div); o.meeting = ""; }); });
-          logAudit("zero_cockpit_no_archive", `الأسبوع ${cur}`);
-          saveState(false); renderAll();
-          const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
-          if (ok === false) { appState = snapshot; saveState(false); renderAll(); showToast("لم يؤكد الخادم التصفير — أُعيدت القمرة محلياً، تحقق قبل إعادة المحاولة."); return; }
-          showToast(`صُفّرت قمرة الأسبوع ${cur} وحُفظت في السحابة، بلا أرشفة.`);
-        });
+      // ROOTFIX_PURE_END
+
+      // Explicit single-cell clears from the editor (see guard above):
+      // key -> timestamp; only fresh marks travel with a payload.
+      const explicitClearMarks = new Map();
+      function markExplicitClear(key) {
+        if (key) explicitClearMarks.set(String(key), Date.now());
       }
-      function manualWeeklyRollover() {
+      function freshExplicitClears() {
+        const now = Date.now();
+        const out = [];
+        explicitClearMarks.forEach((ts, key) => {
+          if (now - ts < 600000) out.push(key); else explicitClearMarks.delete(key);
+        });
+        return out.slice(-500);
+      }
+      try {
+        window.__nafRootfix = { mergeArchiveSections, archiveSectionCounts,
+          teamBoxBreakdown, assertCompleteForWrite, zeroOverwriteGuard };
+      } catch (_) {}
+
+      // Completeness gate for write actions: wait briefly for the
+      // server-confirmed assembly (own pending writes ack fast), then
+      // refuse loudly with zero writes — never publish/archive/roll
+      // from a cache-only or partial state.
+      function completeForWriteNow() {
+        try {
+          const st = (window.__nafCloud && typeof window.__nafCloud.sectionState === "function")
+            ? window.__nafCloud.sectionState() : null;
+          return assertCompleteForWrite({
+            cloudReady: window.__nafCloudReady,
+            syncAlertActive: !!(window.__nafSyncAlert && window.__nafSyncAlert.active),
+            sectionState: st
+          });
+        } catch (_) { return { ok: false, missing: ["sectionState"] }; }
+      }
+      async function waitCompleteForWrite(timeoutMs) {
+        const deadline = Date.now() + (timeoutMs || 8000);
+        for (;;) {
+          const r = completeForWriteNow();
+          if (r.ok || Date.now() >= deadline) return r;
+          await new Promise((res) => setTimeout(res, 250));
+        }
+      }
+
+      async function manualWeeklyRollover() {
         if (!isCol1Role(currentRole)) return;
         if (isFrozen()) { showToast("الموقع مجمّد — التصفير متوقف مؤقتاً."); return; }
+        // Completeness gate: archiving + zeroing from a cache-only or
+        // partial assembly is exactly how a week gets wiped. Refuse
+        // loudly with zero writes until the server confirms.
+        const _gate = await waitCompleteForWrite(8000);
+        if (!_gate.ok) {
+          showToast("لا أسبوع جديد الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم حاول، صفر كتابة.");
+          return;
+        }
         const endingWeek = Number(appState.currentWeek) || 6;
         const nextWeek = endingWeek + 1;
         // AUDIT92-24r2: the SERVER guard is read too — another device may
@@ -18117,8 +18077,19 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           try { logAudit("rollover_blocked_repeat", `الأسبوع ${endingWeek}`); } catch (_) {}
           return;
         }
+        const _counts = archiveSectionCounts({
+          supervisors: appState.supervisors || [],
+          officers: appState.officers || {},
+          teamEvaluations: appState.teamEvaluations || {}
+        });
+        const _archState = loadWeeklyArchive().some((x) => Number(x.weekNumber) === endingWeek)
+          ? "يوجد أرشيف لهذا الأسبوع وسيُدمج بملء الفارغ فقط دون دهس"
+          : "لا أرشيف لهذا الأسبوع بعد وسيُنشأ";
+        requireReAuth("تصفير وبدء أسبوع جديد", () => {
         window.__nafBulkIntentAt = Date.now();
-        openConfirm("تصفير وبدء أسبوع جديد", `سيُؤرشف الأسبوع ${endingWeek} بكل بياناته أولاً، ثم تُصفّر جداول الإشراف والتقييمات وحضور الضباط ويبدأ الأسبوع ${nextWeek}. هل أنت متأكد؟`, async () => {
+        openConfirm("تصفير وبدء أسبوع جديد", `سيُؤرشف الأسبوع ${endingWeek} أولاً (${_archState})، ثم تُصفّر جداول الإشراف والتقييمات وحضور الضباط ويبدأ الأسبوع ${nextWeek} بالضبط. العدّ الحالي: خلايا إشراف ${_counts.supCells}، صناديق فرق ممتلئة ${_counts.teamBoxes}/${_counts.teamTotal}، خلايا حضور ضباط ${_counts.offCells}. هل أنت متأكد؟`, async () => {
+          const _gate2 = await waitCompleteForWrite(8000);
+          if (!_gate2.ok) { showToast("توقف: المزامنة لم تعد مؤكدة من الخادم — أُلغي الأسبوع الجديد، صفر كتابة."); return; }
           // AUDIT92-24r2: re-check the server guard at confirm time.
           const _rg2 = (window.__nafCloud && typeof window.__nafCloud.rolloverGuard === "function") ? window.__nafCloud.rolloverGuard() : null;
           if (window.__nafAudit92Rest.remoteRolloverBlocked(_rg2, endingWeek, getLocalDayKey())) {
@@ -18144,6 +18115,8 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
               publishedSchedule: hasPublishedSchedule() ? JSON.parse(JSON.stringify(publishedSchedule)) : null
             });
           } catch (_) {}
+          const _preRolloverState = JSON.parse(JSON.stringify(appState));
+          const _preRolloverArchive = JSON.parse(JSON.stringify(loadWeeklyArchive()));
           const prevRolloverWeek = appState.lastRolloverWeek;
           const prevRolloverDayKey = appState.lastRolloverDayKey;
           appState.lastRolloverWeek = endingWeek;
@@ -18216,9 +18189,17 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
               showToast(`تم بدء الأسبوع ${nextWeek}؛ أُرشف الأسبوع ${endingWeek} وصُفّرت الفترات والتقارير وحضور الضباط وحُفظ الانتقال في السحابة.`);
             } else {
               try { logAudit("rollover_unconfirmed", `الأسبوع ${endingWeek} ← ${nextWeek} — لم يتأكد الحفظ في السحابة`); } catch (_) {}
-              showToast(`تنبيه: صُفّرت الجداول على هذا الجهاز لكن لم يتأكد انتقال الأسبوع ${nextWeek} في السحابة. لا تغلق الموقع؛ تحقق من الاتصال ثم اضغط حفظ/مزامنة، وإن رجعت الجداول أخبر المسؤول.`);
+              // No server confirmation = no rollover: restore the
+              // exact pre-rollover local state and archive so this
+              // device never shows a zeroed week the server rejected.
+              appState = _preRolloverState;
+              saveWeeklyArchiveList(_preRolloverArchive);
+              saveState(false);
+              renderAll();
+              showToast(`لم يؤكد الخادم بدء الأسبوع ${nextWeek} — أُعيدت جداول الأسبوع ${endingWeek} كما كانت على هذا الجهاز. تحقق من الاتصال والمزامنة ثم حاول مجدداً.`);
             }
           })();
+        });
         });
       }
 
@@ -18296,6 +18277,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           const oldV = isMeeting ? (target.meeting || "") : (target.attendance[day] ? target.attendance[day][el] || "" : "");
           const nextV = forcedValue !== undefined ? forcedValue : OFFICER_ATT_CYCLE[(OFFICER_ATT_CYCLE.indexOf(oldV) + 1) % OFFICER_ATT_CYCLE.length];
           if (nextV === oldV) return;
+          if (oldV && !nextV) markExplicitClear(isMeeting
+            ? "off:" + div + "/" + target.id + ".meeting"
+            : "off:" + div + "/" + target.id + ".attendance." + day + "." + el);
           if (isMeeting) target.meeting = nextV;
           else { if (!target.attendance[day]) target.attendance[day] = {}; target.attendance[day][el] = nextV; }
           const fieldLabel = isMeeting ? "اجتماع الفرقة" : officerCellLabel((OFFICER_DAYS.find((d) => d.key === day)?.label || day), el);
@@ -18684,9 +18668,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const auditLogBtn = document.getElementById("drawerAuditLogBtn");
         const backupsBtn = document.getElementById("drawerBackupsBtn");
         if (freezeBtn) freezeBtn.classList.toggle("hidden", !isCol1);
-        const weekPermitBtn = document.getElementById("drawerWeekPermitBtn");
-        if (weekPermitBtn) weekPermitBtn.classList.toggle("hidden", !isCol1);
-        ["drawerIncompleteBtn","drawerZeroCockpitBtn","drawerArchivePublishedBtn"].forEach((id) => { const b = document.getElementById(id); if (b) b.classList.toggle("hidden", !isCol1); });
         if (monitorBtn) monitorBtn.classList.toggle("hidden", !isCol1);
         if (auditLogBtn) auditLogBtn.classList.toggle("hidden", !isCol1);
         if (backupsBtn) backupsBtn.classList.toggle("hidden", !isCol1);
@@ -19145,9 +19126,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           if (currentRole !== "COL1") return;
           requireReAuth("تجميد/إلغاء تجميد الموقع", () => { toggleFreeze(); });
         });
-        document.getElementById("drawerIncompleteBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("وسم نقص الأسبوع المنشور", () => toggleIncompleteNotice()); });
-        document.getElementById("drawerZeroCockpitBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("تصفير قمرة الأسبوع الحالي بلا أرشفة", () => zeroCockpitNoArchive()); });
-        document.getElementById("drawerArchivePublishedBtn")?.addEventListener("click", () => { archiveDiagSteps.length = 0; archiveDiag("ضُغط زر أرشفة الأسبوع المنشور"); closeDrawer(); if (currentRole !== "COL1") { showToast("أرشفة المنشور لCOL1 فقط."); return; } if (isFrozen()) { archivePublishedAlert("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; } if (window.__nafCloudReady !== true || (window.__nafSyncAlert && window.__nafSyncAlert.active)) { archivePublishedAlert("توقف قبل طلب الرمز: المزامنة غير مكتملة — انتظر اكتمالها أو أعد تحميل الصفحة، صفر كتابة."); return; } archiveDiag("الفحص المسبق ناجح — طلب تأكيد الهوية"); requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek(), { fresh: true }); });
         document.getElementById("drawerRolloverBtn")?.addEventListener("click", () => {
           closeDrawer();
           if (currentRole !== "COL1") return;
@@ -23029,17 +23007,11 @@ ${cmaOwnOnly ? othersHtml : `
 
         document.getElementById("addNextWeekBtn")?.addEventListener("click", () => {
           if (currentRole !== "COL1") return;
-          const weeks = appState.availableWeeks || [5, 6];
-          const maxW = Math.max(...weeks, 6);
-          const newW = maxW + 1;
-          weeks.push(newW);
-          appState.availableWeeks = weeks;
-          appState.currentWeek = newW;
-          viewingWeek = null;
-          markDirty();
-          saveState(false);
-          renderAll();
-          showToast(`تمت إضافة وتفعيل الأسبوع ${newW}.`);
+          // One path only: completeness gate + re-auth + confirm with
+          // counts + archive (merge-fill) + zero + exactly +1. The old
+          // bare max+1 jump copied the tables under a new number with
+          // no confirmation — it no longer exists.
+          manualWeeklyRollover();
         });
 
         document.getElementById("addSupervisorBtn")?.addEventListener("click", () => {
@@ -24176,6 +24148,8 @@ ${cmaOwnOnly ? othersHtml : `
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
           const doArchive = async () => {
+            const _gate = await waitCompleteForWrite(8000);
+            if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة."); return; }
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
             let cloudOk = false;
@@ -24193,8 +24167,8 @@ ${cmaOwnOnly ? othersHtml : `
           const existingEntry = (loadWeeklyArchive() || []).find((x) => Number(x.weekNumber) === (Number(appState.currentWeek) || 6));
           if (existingEntry) {
             openConfirm(
-              "استبدال أرشيف الأسبوع",
-              `يوجد أرشيف محفوظ للأسبوع ${Number(appState.currentWeek) || 6} (${existingEntry.savedAtFormatted || ""}). هل تريد استبداله بالأرشيف الجديد؟`,
+              "دمج أرشيف الأسبوع",
+              `يوجد أرشيف محفوظ للأسبوع ${Number(appState.currentWeek) || 6} (${existingEntry.savedAtFormatted || ""}). سيُملأ الفارغ منه فقط من الجداول الحالية دون دهس أي قيمة ممتلئة. هل تريد المتابعة؟`,
               doArchive
             );
           } else {
@@ -24214,6 +24188,8 @@ ${cmaOwnOnly ? othersHtml : `
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
           const doArchive = async () => {
+            const _gate = await waitCompleteForWrite(8000);
+            if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة."); return; }
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
             let cloudOk = false;
@@ -24232,8 +24208,8 @@ ${cmaOwnOnly ? othersHtml : `
           const existingEntry = (loadWeeklyArchive() || []).find((x) => Number(x.weekNumber) === (Number(appState.currentWeek) || 6));
           if (existingEntry) {
             openConfirm(
-              "استبدال أرشيف الأسبوع",
-              `يوجد أرشيف محفوظ للأسبوع ${Number(appState.currentWeek) || 6} (${existingEntry.savedAtFormatted || ""}). هل تريد استبداله بالأرشيف الجديد؟`,
+              "دمج أرشيف الأسبوع",
+              `يوجد أرشيف محفوظ للأسبوع ${Number(appState.currentWeek) || 6} (${existingEntry.savedAtFormatted || ""}). سيُملأ الفارغ منه فقط من الجداول الحالية دون دهس أي قيمة ممتلئة. هل تريد المتابعة؟`,
               doArchive
             );
           } else {
@@ -24566,6 +24542,7 @@ ${cmaOwnOnly ? othersHtml : `
           const cur = sup.periods[pSlot] || "";
           const nextV = forcedValue !== undefined ? forcedValue : PERIOD_CYCLE[(PERIOD_CYCLE.indexOf(cur) + 1) % PERIOD_CYCLE.length];
           if (nextV === cur) return;
+          if (cur && !nextV) markExplicitClear("sup:" + sup.id + ".periods." + pSlot);
           sup.periods[pSlot] = nextV;
           markDirty();
           renderSupervisionTable();
@@ -24716,11 +24693,13 @@ ${cmaOwnOnly ? othersHtml : `
 
             if (target.hasAttribute("data-daily-idx")) {
               const val = clampNum(target.value, 0, 6, 0);
+              if (Number(sup.dailyReports) > 0 && !(val > 0)) markExplicitClear("sup:" + sup.id + ".dailyReports");
               sup.dailyReports = val;
               markDirty();
               if (e.type === "change") renderSupervisionTable();
             } else if (target.hasAttribute("data-task-idx")) {
               const val = clampNum(target.value, 0, 5, 0);
+              if (Number(sup.taskPerf) > 0 && !(val > 0)) markExplicitClear("sup:" + sup.id + ".taskPerf");
               sup.taskPerf = val;
               markDirty();
               if (e.type === "change") renderSupervisionTable();
@@ -24816,6 +24795,24 @@ ${cmaOwnOnly ? othersHtml : `
             const field = target.getAttribute("data-field");
             const tData = appState.teamEvaluations[team];
             if (!tData) return;
+            // Deliberate single-cell clear: mark it so the push-layer
+            // zero-overwrite guard lets exactly this cell through.
+            try {
+              const _slot = { COL: "col", COL2: "col2", CMA1: "CMA1", CMA2: "CMA2" }[actor];
+              const _box = actor === "GEN" ? tData
+                : _slot === "col" ? tData.col
+                : _slot === "col2" ? tData.col2
+                : (tData.advisors && tData.advisors[_slot]);
+              const _old = _box ? _box[field] : undefined;
+              const _new = (field === "discipline" || field === "interaction" || field === "tasks")
+                ? clampNum(target.value, 0, 100, 0) : cleanTextInput(target.value, MAX_NOTE_LEN);
+              const _filled = (v) => v !== undefined && v !== null && v !== "" && v !== 0;
+              if (_filled(_old) && !_filled(_new)) {
+                markExplicitClear(actor === "GEN"
+                  ? "teams:" + team + ".generalNote"
+                  : "teams:" + team + "." + _slot + "." + field);
+              }
+            } catch (_) {}
 
             if (actor === "COL" && currentRole === "COL1") {
               if (field === "discipline" || field === "interaction" || field === "tasks") {
@@ -25127,7 +25124,14 @@ ${cmaOwnOnly ? othersHtml : `
             Array.from(mergedMap.values()).forEach((item) => {
               const w = Number(item.weekNumber);
               const cur = byWeek.get(w);
-              if (!cur || archiveEntryScore89(item) > archiveEntryScore89(cur)) byWeek.set(w, item);
+              if (!cur) byWeek.set(w, item);
+              else {
+                // Section-wise merge-fill: no section of either copy
+                // is discarded by a scalar completeness score.
+                const merged = mergeArchiveSections(cur, item).merged;
+                merged.id = cur.id;
+                byWeek.set(w, merged);
+              }
             });
             const mergedList = Array.from(byWeek.values()).sort(
               (a, b) => new Date(b.savedAtIso || 0) - new Date(a.savedAtIso || 0)
@@ -25587,6 +25591,10 @@ ${cmaOwnOnly ? othersHtml : `
           incompleteNotice,
           supervisors: sortedSupervisors(store.pubSupervisors),
           teamEvaluations: publishedTeamEvaluations(),
+          // Published officers belong to the published snapshot: a
+          // fresh adoption must never hand the app a published week
+          // with officers missing (archive then filled zero officers).
+          officers: groupOfficers(store.pubOfficers),
           schedule: Array.isArray(store.pubMeta.schedule) ? store.pubMeta.schedule : []
         };
         if (store.pubMeta.publishedAtFormatted != null) published.publishedAtFormatted = store.pubMeta.publishedAtFormatted;
@@ -25850,6 +25858,21 @@ ${cmaOwnOnly ? othersHtml : `
 
     // ---------------- listeners -------------------------------------------
     const unsubs = new Map();
+    // Per-listener server confirmation for the completeness gate:
+    // metadata of the latest snapshot, zero extra reads. A section
+    // delivered only from cache is NOT confirmed (unread != zero).
+    const sectionMeta = new Map();
+    function noteSectionMeta(name, snap, soft) {
+      try {
+        const md = (snap && snap.metadata) || {};
+        sectionMeta.set(name, {
+          serverConfirmed: md.fromCache !== true,
+          fromCache: md.fromCache === true,
+          hasPendingWrites: md.hasPendingWrites === true,
+          soft: !!soft
+        });
+      } catch (_) {}
+    }
     // A listener may only (re)attach while the current session is in its
     // scope: a retry timer firing after sign-out / role switch must never
     // resurrect a denied private listener (false banner + quota burn).
@@ -25862,14 +25885,15 @@ ${cmaOwnOnly ? othersHtml : `
     function attach(name, ref, onNext) {
       if (!db || unsubs.has(name)) return;
       try {
-        const un = onSnapshot(ref, (snap) => { readyOnce.add(name); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
-          (err) => { detach(name); readyOnce.delete(name); if (!listenerStillInScope(name)) return; window.__nafCloudReady = false; /* AUDIT92-14: dead listener invalidates completeness and reattaches */ setTimeout(() => { if (listenerStillInScope(name)) attach(name, ref, onNext); }, 5000); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
+        const un = onSnapshot(ref, (snap) => { readyOnce.add(name); noteSectionMeta(name, snap, false); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
+          (err) => { detach(name); readyOnce.delete(name); sectionMeta.delete(name); if (!listenerStillInScope(name)) return; window.__nafCloudReady = false; /* AUDIT92-14: dead listener invalidates completeness and reattaches */ setTimeout(() => { if (listenerStillInScope(name)) attach(name, ref, onNext); }, 5000); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
         unsubs.set(name, un);
       } catch (_) { showSyncAlert("listener", name); }
     }
     function detach(name) {
       const un = unsubs.get(name);
       if (un) { try { un(); } catch (_) {} unsubs.delete(name); }
+      sectionMeta.delete(name);
       clearSyncAlert("listener", name); // a detached listener must not leave a stuck banner
     }
     function colDocs(name) { return collection(db, name); }
@@ -25889,8 +25913,8 @@ ${cmaOwnOnly ? othersHtml : `
     function attachSoft(name, ref, onNext, onAbsent) {
       if (!db || unsubs.has(name)) return;
       try {
-        const un = onSnapshot(ref, (snap) => { readyOnce.add(name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
-          () => { detach(name); readyOnce.add(name); try { onAbsent(); } catch (_) {} scheduleDeliver(false); });
+        const un = onSnapshot(ref, (snap) => { readyOnce.add(name); noteSectionMeta(name, snap, true); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
+          () => { detach(name); readyOnce.add(name); sectionMeta.set(name, { serverConfirmed: false, fromCache: false, hasPendingWrites: false, soft: true }); try { onAbsent(); } catch (_) {} scheduleDeliver(false); });
         unsubs.set(name, un);
       } catch (_) { readyOnce.add(name); try { onAbsent(); } catch (_) {} }
     }
@@ -26792,6 +26816,30 @@ ${cmaOwnOnly ? othersHtml : `
             return false;
           }
         }
+        // Zero-overwrite guard (last defence): a routine payload that
+        // empties filled cells, mass-deletes records, or moves the
+        // editing week without confirmed bulk intent is refused whole
+        // — zero writes, loud failure. Explicit single-cell clears
+        // from the editor pass by key.
+        if (authRole) {
+          const guardFn = window.__nafRootfix && window.__nafRootfix.zeroOverwriteGuard;
+          if (typeof guardFn !== "function") {
+            reportPushFailure("zero-overwrite: guard unavailable, push refused");
+            window.__lastPushWroteChanges = false;
+            return false;
+          }
+          const verdict = guardFn(prev, P, {
+            bulkIntent: !!(P.__bulkIntent && authRole === "COL1"),
+            explicitClears: Array.isArray(P.__explicitClears) ? P.__explicitClears : [],
+            comparePublishedArchive: authRole === "COL1"
+          });
+          if (!verdict.ok) {
+            reportPushFailure("zero-overwrite: refused " + verdict.violations.length +
+              " filled->empty transition(s): " + verdict.violations.slice(0, 8).join(","));
+            window.__lastPushWroteChanges = false;
+            return false;
+          }
+        }
         // Freeze guard (defence in depth — the UI already blocks edits):
         // while frozen, only a payload carrying the frozen flag itself moves.
         const frozenNow = !!(assemble().frozen);
@@ -27147,9 +27195,9 @@ ${cmaOwnOnly ? othersHtml : `
       },
       async signOut() { try { await signOut(auth); } catch (_) {} },
       async reauthFresh(code) {
-        // Week-correction permit flow: rules require auth_time <= 5 min.
-        // reauthenticateWithCredential refreshes auth_time without a
-        // sign-out/sign-in cycle (which would churn every listener).
+        // Fresh re-authentication: reauthenticateWithCredential
+        // refreshes auth_time without a sign-out/sign-in cycle
+        // (which would churn every listener).
         const user = auth.currentUser;
         if (!user || EMAIL_TO_ROLE[user.email || ""] !== "COL1") {
           const e = new Error("reauthFresh: COL1 only"); e.code = "naf/not-col1"; throw e;
@@ -27204,9 +27252,15 @@ ${cmaOwnOnly ? othersHtml : `
       deleteChildren, clearPublished, clearPublishedSchedule,
       stripTeamKeys, restoreTeamKeys,
       // AUDIT92-24r2: live server rollover guard for the rollover flow.
-      // Archive-fill: published officers live in published_officers but
-      // assemble() never puts them on the published snapshot. Narrow
-      // COL1-only accessor, same-week + listener-complete or null.
+      // Narrow COL1-only accessor for published officers of a week,
+      // same-week + listener-complete or null.
+      // Completeness gate source: which listener sections are
+      // server-confirmed right now (see assertCompleteForWrite).
+      sectionState() {
+        const sections = {};
+        sectionMeta.forEach((meta, name) => { if (unsubs.has(name)) sections[name] = { ...meta }; });
+        return { complete: baseComplete(), sections };
+      },
       publishedOfficers(week) {
         if (authRole !== "COL1" || !readyOnce.has("pubOfficers")) return null;
         if (!store.pubMeta || Number(store.pubMeta.weekNumber) !== Number(week)) return null;
@@ -27248,166 +27302,6 @@ ${cmaOwnOnly ? othersHtml : `
       }
     };
 
-    // ---------------- week-correction permit (COL1 cockpit) --------------
-    // Client half of the week monotonicity guard. Rules contract
-    // (weekguard-permit firestore.rules): COL1 creates a permit in a
-    // SEPARATE prior step (scope/fromWeek/toWeek/closed reasonCode,
-    // status unused, actor COL1, createdAt == server time, expiry
-    // <= 1h, fresh auth_time <= 5 min), then ONE batch moves the week
-    // number with weekCorrectionPermit=<id> on the target doc and flips
-    // the permit unused -> used (+consumedAt). The link field is
-    // cleared in a later separate update. No success is reported
-    // before the server ack + a from-server read-back.
-    /*WPL-BEGIN*/
-    const __nafWeekPermitLogic = (() => {
-      const SCOPES = {
-        meta_config_currentWeek: { coll: "meta", id: "config", field: "currentWeek", label: "أسبوع التحرير" },
-        published_meta_current_weekNumber: { coll: "published_meta", id: "current", field: "weekNumber", label: "الأسبوع المنشور" }
-      };
-      const REASONS = ["incident_correction", "data_repair", "owner_decision"];
-      const FRESH_AUTH_MS = 300000;
-      const PERMIT_TTL_MS = 15 * 60000;
-      function validate(input) {
-        const i = input || {};
-        if (!Object.prototype.hasOwnProperty.call(SCOPES, i.scope)) return { ok: false, code: "naf/bad-scope" };
-        if (!REASONS.includes(i.reasonCode)) return { ok: false, code: "naf/bad-reason" };
-        if (!Number.isInteger(i.fromWeek) || i.fromWeek < 1) return { ok: false, code: "naf/bad-from" };
-        if (!Number.isInteger(i.toWeek) || i.toWeek < 1) return { ok: false, code: "naf/bad-to" };
-        if (!(i.toWeek < i.fromWeek || i.toWeek > i.fromWeek + 1)) return { ok: false, code: "naf/not-a-correction" };
-        return { ok: true, value: { scope: i.scope, fromWeek: i.fromWeek, toWeek: i.toWeek, reasonCode: i.reasonCode } };
-      }
-      function buildPermit(value, createdAt, expiresAt) {
-        return { scope: value.scope, fromWeek: value.fromWeek, toWeek: value.toWeek,
-          reasonCode: value.reasonCode, status: "unused", actor: "COL1",
-          createdAt: createdAt, expiresAt: expiresAt };
-      }
-      function isFreshAuth(authTimeMs, nowMs) {
-        return Number.isFinite(authTimeMs) && Number.isFinite(nowMs)
-          && nowMs - authTimeMs <= FRESH_AUTH_MS && authTimeMs <= nowMs + 60000;
-      }
-      function planExecution(value, permitId, consumedAt) {
-        const s = SCOPES[value.scope];
-        const target = {};
-        target[s.field] = value.toWeek;
-        target.weekCorrectionPermit = permitId;
-        return [
-          { path: s.coll + "/" + s.id, fields: target },
-          { path: "week_correction_permits/" + permitId, fields: { status: "used", consumedAt: consumedAt } }
-        ];
-      }
-      return { SCOPES: SCOPES, REASONS: REASONS, FRESH_AUTH_MS: FRESH_AUTH_MS,
-        PERMIT_TTL_MS: PERMIT_TTL_MS, validate: validate, buildPermit: buildPermit,
-        isFreshAuth: isFreshAuth, planExecution: planExecution };
-    })();
-    /*WPL-END*/
-    window.__nafWeekPermitLogic = __nafWeekPermitLogic;
-    window.__nafWeekPermit = (() => {
-      const L = __nafWeekPermitLogic;
-      const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
-      function assertCol1() {
-        if (!db) throw err("naf/no-db", "Firestore غير جاهز بعد");
-        if (authRole !== "COL1" || !auth.currentUser) throw err("naf/not-col1", "هذا الإجراء لـCOL1 فقط");
-      }
-      async function assertFreshAuth() {
-        const res = await auth.currentUser.getIdTokenResult();
-        const raw = res && res.claims ? res.claims.auth_time : null;
-        const ms = typeof raw === "number" ? raw * 1000 : Date.parse((res && res.authTime) || raw || "");
-        if (!L.isFreshAuth(ms, Date.now())) {
-          throw err("naf/stale-auth", "المصادقة ليست حديثة (أكثر من 5 دقائق) — أعد إدخال الرمز");
-        }
-        return ms;
-      }
-      function targetRef(scope) {
-        const s = L.SCOPES[scope];
-        if (!s) throw err("naf/bad-scope", "نطاق غير معروف");
-        return { ref: doc(db, s.coll, s.id), field: s.field };
-      }
-      return {
-        async readTarget(scope) {
-          assertCol1();
-          const t = targetRef(scope);
-          const snap = await getDocFromServer(t.ref);
-          if (!snap.exists()) return { exists: false, value: null, link: null };
-          const d = snap.data() || {};
-          return { exists: true,
-            value: Number.isInteger(d[t.field]) ? d[t.field] : null,
-            link: typeof d.weekCorrectionPermit === "string" ? d.weekCorrectionPermit : null };
-        },
-        async createPermit(input) {
-          assertCol1();
-          const v = L.validate(input);
-          if (!v.ok) throw err(v.code, "مدخلات التصريح غير صالحة");
-          await assertFreshAuth();
-          const t = targetRef(v.value.scope);
-          const cur = await getDocFromServer(t.ref);
-          const curVal = cur.exists() ? (cur.data() || {})[t.field] : null;
-          if (curVal !== v.value.fromWeek) {
-            throw err("naf/current-mismatch",
-              "القيمة الحالية على الخادم (" + String(curVal) + ") لا تطابق «من» (" + v.value.fromWeek + ") — لم يُنشأ تصريح");
-          }
-          const expiresAtMs = Date.now() + L.PERMIT_TTL_MS;
-          const ref = doc(collection(db, "week_correction_permits"));
-          await setDoc(ref, L.buildPermit(v.value, serverTimestamp(), Timestamp.fromMillis(expiresAtMs)));
-          const back = await getDocFromServer(ref);
-          const bd = back.exists() ? (back.data() || {}) : {};
-          if (bd.status !== "unused" || bd.scope !== v.value.scope
-              || bd.fromWeek !== v.value.fromWeek || bd.toWeek !== v.value.toWeek) {
-            throw err("naf/permit-unverified", "أُرسل التصريح لكن قراءة التأكيد من الخادم لا تطابقه — لا تنفّذ، وتحقق قبل أي خطوة");
-          }
-          return { permitId: ref.id, value: v.value, expiresAtMs: expiresAtMs };
-        },
-        async executePermit(input, permitId) {
-          assertCol1();
-          const v = L.validate(input);
-          if (!v.ok) throw err(v.code, "مدخلات التنفيذ غير صالحة");
-          if (typeof permitId !== "string" || !permitId) throw err("naf/no-permit", "لا تصريح");
-          await assertFreshAuth();
-          const pRef = doc(db, "week_correction_permits", permitId);
-          const pSnap = await getDocFromServer(pRef);
-          if (!pSnap.exists()) throw err("naf/permit-missing", "التصريح غير موجود على الخادم");
-          const pd = pSnap.data() || {};
-          if (pd.status !== "unused") throw err("naf/permit-used", "التصريح مستهلَك أو غير صالح (الحالة: " + String(pd.status) + ")");
-          const expMs = pd.expiresAt && typeof pd.expiresAt.toMillis === "function" ? pd.expiresAt.toMillis() : 0;
-          if (!(expMs > Date.now())) throw err("naf/permit-expired", "انتهت صلاحية التصريح — أنشئ تصريحاً جديداً");
-          if (pd.scope !== v.value.scope || pd.fromWeek !== v.value.fromWeek || pd.toWeek !== v.value.toWeek) {
-            throw err("naf/permit-mismatch", "التصريح لا يطابق النطاق/من/إلى المطلوب — لم يُنفَّذ شيء");
-          }
-          const t = targetRef(v.value.scope);
-          const cur = await getDocFromServer(t.ref);
-          const curVal = cur.exists() ? (cur.data() || {})[t.field] : null;
-          if (curVal !== v.value.fromWeek) {
-            throw err("naf/current-mismatch",
-              "القيمة الحالية على الخادم (" + String(curVal) + ") تغيّرت عن «من» (" + v.value.fromWeek + ") — لم يُنفَّذ شيء");
-          }
-          const batch = writeBatch(db);
-          L.planExecution(v.value, permitId, serverTimestamp()).forEach((op) => {
-            const parts = op.path.split("/");
-            batch.update(doc(db, parts[0], parts[1]), op.fields);
-          });
-          await batch.commit();
-          const tBack = await getDocFromServer(t.ref);
-          const pBack = await getDocFromServer(pRef);
-          const tv = tBack.exists() ? (tBack.data() || {})[t.field] : null;
-          const ps = pBack.exists() ? (pBack.data() || {}).status : null;
-          if (tv !== v.value.toWeek || ps !== "used") {
-            throw err("naf/committed-unverified",
-              "وصل تأكيد الـBatch لكن قراءة التحقق لا تطابق المتوقع — لا تعيد التنفيذ، وتحقق من الخادم أولاً");
-          }
-          return { value: v.value, permitId: permitId };
-        },
-        async clearLink(scope) {
-          assertCol1();
-          const t = targetRef(scope);
-          await updateDoc(t.ref, { weekCorrectionPermit: deleteField() });
-          const back = await getDocFromServer(t.ref);
-          const d = back.exists() ? (back.data() || {}) : {};
-          if ("weekCorrectionPermit" in d) {
-            throw err("naf/clear-unverified", "لم يتأكد مسح حقل الربط من الخادم");
-          }
-          return { cleared: true, value: Number.isInteger(d[t.field]) ? d[t.field] : null };
-        }
-      };
-    })();
     window.__lastPushWroteChanges = false;
     window.__pushRefusalReason = "";
 
@@ -27426,7 +27320,7 @@ ${cmaOwnOnly ? othersHtml : `
     // user hunting for a new link. Cache is only an offline fallback.
     try {
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register("sw.js?v=20261220-weekpermit").then((reg) => {
+        navigator.serviceWorker.register("sw.js?v=20261220-cleanup-rootfix").then((reg) => {
           try { reg.update(); } catch (_) {}
           // Cache this exact page URL too, so an offline reload works
           // even on the very first visit (before the SW controls it).
@@ -34509,7 +34403,7 @@ var st=document.createElement("style");st.id="eng-audit-fix-css";st.textContent=
 /* SW registration independent of Firebase CDN module: offline reload
    must work even when the CDN import fails. */
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js?v=20261220-weekpermit").then(function(reg){
+  navigator.serviceWorker.register("sw.js?v=20261220-cleanup-rootfix").then(function(reg){
     try{reg.update()}catch(_){}
   }).catch(function(){});
 }}catch(_){}
@@ -35079,312 +34973,6 @@ body.staff-mode #viewSupervision>.v21-place{display:none!important}
 </style>
 <script id="honor-remove-staff-js">
 (function(){if(/[?&]honor_staff=0\b/.test(location.search)){var s=document.getElementById("honor-remove-staff-css");if(s)s.remove();}})();
-</script>
-<!-- week-correction permit panel (COL1 cockpit only): two-stage
-     create-permit then execute-batch flow over window.__nafWeekPermit.
-     The COL1 code is read from a masked field, cleared immediately,
-     and never stored or logged. No success before server ack. -->
-<style id="week-permit-css">
-#wcpOverlay{position:fixed;inset:0;z-index:12000;background:rgba(4,8,18,.72);display:none;align-items:center;justify-content:center;padding:14px}
-#wcpOverlay.open{display:flex}
-#wcpPanel{background:#101a2e;color:#eef2f8;border:1px solid #31456e;border-radius:16px;max-width:520px;width:100%;max-height:92dvh;overflow-y:auto;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
-#wcpPanel h3{margin:0 0 4px;font-size:19px}
-#wcpPanel .wcp-sub{color:#9fb0c7;font-size:13px;line-height:1.8;margin:0 0 12px}
-#wcpPanel label{display:block;font-weight:800;font-size:13px;margin:12px 0 5px}
-#wcpPanel select,#wcpPanel input[type=number],#wcpPanel input[type=password]{width:100%;min-height:46px;border-radius:10px;border:1px solid #31456e;background:#0a1222;color:#eef2f8;padding:8px 12px;font-size:16px;box-sizing:border-box}
-#wcpPanel .wcp-row{display:flex;gap:10px}#wcpPanel .wcp-row>div{flex:1}
-#wcpPanel .wcp-check{display:flex;gap:9px;align-items:flex-start;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.55);border-radius:12px;padding:11px 12px;margin-top:14px;font-size:14px;line-height:1.8}
-#wcpPanel .wcp-check input{width:22px;height:22px;flex:none;margin-top:2px}
-#wcpPanel .wcp-btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
-#wcpPanel button{min-height:48px;border-radius:11px;border:1px solid #31456e;background:#182338;color:#eef2f8;padding:9px 16px;font-size:15px;font-weight:800;cursor:pointer}
-#wcpPanel button:disabled{opacity:.45;cursor:not-allowed}
-#wcpPanel .wcp-danger{background:#7f1d1d;border-color:#b91c1c;color:#fff}
-#wcpPanel .wcp-primary{background:#0b3d91;border-color:#c0954b;color:#fff}
-#wcpStatus{margin-top:14px;border-radius:12px;padding:11px 12px;font-size:14px;line-height:1.9;display:none;white-space:pre-wrap;word-break:break-word}
-#wcpStatus.err{display:block;background:rgba(185,28,28,.16);border:1px solid #b91c1c;color:#fecaca}
-#wcpStatus.ok{display:block;background:rgba(4,120,87,.18);border:1px solid #047857;color:#a7f3d0}
-#wcpStatus.info{display:block;background:rgba(11,61,145,.25);border:1px solid #2b5cab;color:#bfdbfe}
-#wcpSummary{background:#0a1222;border:1px solid #31456e;border-radius:12px;padding:11px 12px;line-height:2;font-size:14px}
-</style>
-<script id="week-permit-js">
-(function () {
-  "use strict";
-  var REASON_LABELS = {
-    incident_correction: "تصحيح حادث",
-    data_repair: "إصلاح بيانات",
-    owner_decision: "قرار مالك"
-  };
-  var SCOPE_LABELS = {
-    meta_config_currentWeek: "أسبوع التحرير — meta/config.currentWeek",
-    published_meta_current_weekNumber: "الأسبوع المنشور — published_meta/current.weekNumber"
-  };
-  var busy = false, permit = null, authAtMs = 0, serverValues = {}, executed = false;
-
-  function role() {
-    try { return (window.__nafAuth && window.__nafAuth.role && window.__nafAuth.role()) || ""; }
-    catch (e) { return ""; }
-  }
-  function el(id) { return document.getElementById(id); }
-  function logic() { return window.__nafWeekPermitLogic || null; }
-  function bridge() { return window.__nafWeekPermit || null; }
-
-  var overlay = document.createElement("div");
-  overlay.id = "wcpOverlay";
-  overlay.setAttribute("role", "dialog");
-  overlay.setAttribute("aria-modal", "true");
-  overlay.setAttribute("aria-labelledby", "wcpTitle");
-  overlay.innerHTML =
-    '<div id="wcpPanel">' +
-    '<h3 id="wcpTitle">تصحيح رقم الأسبوع بتصريح</h3>' +
-    '<p class="wcp-sub">إجراء حساس لـCOL1 فقط: يُنشأ تصريح أحادي الاستخدام أولاً، ثم يُنفَّذ التصحيح في Batch واحدة تستهلكه. لا يظهر نجاح قبل تأكيد الخادم وقراءة تحقق منه.</p>' +
-    '<div id="wcpStage1">' +
-    '<label for="wcpScope">النطاق</label>' +
-    '<select id="wcpScope">' +
-    '<option value="meta_config_currentWeek"></option>' +
-    '<option value="published_meta_current_weekNumber"></option>' +
-    '</select>' +
-    '<div class="wcp-row"><div><label for="wcpFrom">من (الحالي على الخادم)</label>' +
-    '<input id="wcpFrom" type="number" inputmode="numeric" min="1" step="1"></div>' +
-    '<div><label for="wcpTo">إلى</label>' +
-    '<input id="wcpTo" type="number" inputmode="numeric" min="1" step="1"></div></div>' +
-    '<label for="wcpReason">السبب</label>' +
-    '<select id="wcpReason">' +
-    '<option value="incident_correction"></option>' +
-    '<option value="data_repair"></option>' +
-    '<option value="owner_decision"></option>' +
-    '</select>' +
-    '<label for="wcpCode">رمز COL1 (إعادة إدخال — مصادقة حديثة ≤ 5 دقائق)</label>' +
-    '<input id="wcpCode" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">' +
-    '<label class="wcp-check"><input id="wcpConfirm1" type="checkbox">' +
-    '<span>تأكيد أول: أفهم أن هذا يحرّك رقم الأسبوع خارج المسار الطبيعي (ليس تثبيتاً ولا +1)، وأن التصريح أحادي الاستخدام وينتهي بعد 15 دقيقة.</span></label>' +
-    '<div class="wcp-btns"><button type="button" id="wcpCreateBtn" class="wcp-primary">إنشاء التصريح</button>' +
-    '<button type="button" id="wcpCancel1">إلغاء</button></div>' +
-    '</div>' +
-    '<div id="wcpStage2" style="display:none">' +
-    '<div id="wcpSummary"></div>' +
-    '<div id="wcpCode2Wrap" style="display:none"><label for="wcpCode2">رمز COL1 مجدداً (انقضت المصادقة الحديثة)</label>' +
-    '<input id="wcpCode2" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></div>' +
-    '<label class="wcp-check"><input id="wcpConfirm2" type="checkbox">' +
-    '<span>تأكيد ثانٍ ونهائي: نفّذ التصحيح الآن واستهلك التصريح في نفس الـBatch.</span></label>' +
-    '<div class="wcp-btns"><button type="button" id="wcpExecBtn" class="wcp-danger">تنفيذ التصحيح الآن</button>' +
-    '<button type="button" id="wcpCancel2">إلغاء (يبقى التصريح حتى انتهائه)</button></div>' +
-    '</div>' +
-    '<div id="wcpStage3" style="display:none"><div class="wcp-btns">' +
-    '<button type="button" id="wcpClearBtn" class="wcp-primary" style="display:none">إعادة مسح حقل الربط</button>' +
-    '<button type="button" id="wcpReloadBtn">إعادة تحميل الصفحة الآن</button>' +
-    '<button type="button" id="wcpCloseBtn">إغلاق</button></div></div>' +
-    '<div id="wcpStatus" role="alert"></div>' +
-    '</div>';
-  document.body.appendChild(overlay);
-  Array.prototype.forEach.call(el("wcpScope").options, function (o) { o.textContent = SCOPE_LABELS[o.value]; });
-  Array.prototype.forEach.call(el("wcpReason").options, function (o) {
-    o.textContent = REASON_LABELS[o.value] + " (" + o.value + ")";
-  });
-
-  function setStatus(msg, kind) {
-    var st = el("wcpStatus");
-    st.textContent = msg || "";
-    st.className = msg ? (kind || "info") : "";
-    st.id = "wcpStatus";
-  }
-  function setBusy(on) {
-    busy = on;
-    ["wcpCreateBtn", "wcpExecBtn", "wcpCancel1", "wcpCancel2", "wcpClearBtn", "wcpCloseBtn"]
-      .forEach(function (id) { var b = el(id); if (b) b.disabled = on; });
-  }
-  function errText(e) {
-    var code = (e && e.code) || "";
-    var map = {
-      "auth/wrong-password": "الرمز غير صحيح — لم يُنشأ تصريح ولم يتغير شيء.",
-      "auth/invalid-credential": "الرمز غير صحيح — لم يُنشأ تصريح ولم يتغير شيء.",
-      "auth/too-many-requests": "محاولات كثيرة — انتظر ثم حاول مجدداً. لم يتغير شيء.",
-      "permission-denied": "رفض الخادم العملية (قواعد الأمان). تحقق أن رقعة قواعد التصريح منشورة، وأن القيمة الحالية مطابقة، وأن مصادقتك حديثة. لا نجاح مُدّعى.",
-      "unavailable": "تعذّر الوصول المؤكد إلى الخادم — الحالة غير مؤكدة، فلا تعتبر العملية ناجحة ولا تعيدها قبل التحقق.",
-      "naf/not-col1": "هذا الإجراء لـCOL1 فقط.",
-      "naf/no-db": "وحدة Firebase غير جاهزة بعد — انتظر اكتمال التحميل ثم حاول.",
-      "naf/stale-auth": "المصادقة ليست حديثة (أكثر من 5 دقائق) — أعد إدخال الرمز. تحقق أيضاً من ساعة الجهاز.",
-      "naf/not-a-correction": "«إلى» يساوي «من» أو «من + 1» — هذا مسار طبيعي لا يحتاج تصريحاً ولن تقبله القواعد.",
-      "naf/bad-from": "«من» يجب أن يكون عدداً صحيحاً ≥ 1.",
-      "naf/bad-to": "«إلى» يجب أن يكون عدداً صحيحاً ≥ 1.",
-      "naf/bad-scope": "نطاق غير معروف.",
-      "naf/bad-reason": "سبب خارج القائمة المغلقة."
-    };
-    if (map[code]) return map[code];
-    if (code.indexOf("naf/") === 0 && e && e.message) return e.message;
-    return "فشلت العملية" + (code ? " (" + code + ")" : "") + " — لم يُعرض نجاح، وتحقق من الحالة على الخادم قبل إعادة المحاولة.";
-  }
-  function dirty() {
-    try { return !!(window.__nafAppDirty && window.__nafAppDirty()); } catch (e) { return false; }
-  }
-  function takeCode(id) {
-    var inp = el(id);
-    var v = inp ? inp.value : "";
-    if (inp) inp.value = "";
-    // Same normalization as login (normalizeCodeInput): bidi marks out,
-    // Arabic-Indic digits and dash variants folded, case preserved.
-    return String(v || "")
-      .replace(/[\u200B-\u200F\uFEFF\u00A0\u202A-\u202E\u2066-\u2069\u061C]/g, "")
-      .replace(/[\u2010-\u2014\u2212]/g, "-")
-      .replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
-      .replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); })
-      .trim();
-  }
-  async function reauth(code) {
-    if (!code) { var e = new Error("أدخل رمز COL1"); e.code = "naf/no-code"; throw e; }
-    authAtMs = await window.__nafAuth.reauthFresh(code);
-  }
-  function collect() {
-    return {
-      scope: el("wcpScope").value,
-      fromWeek: Number(el("wcpFrom").value),
-      toWeek: Number(el("wcpTo").value),
-      reasonCode: el("wcpReason").value
-    };
-  }
-  function summaryText(v, permitId, expiresAtMs) {
-    return "النطاق: " + SCOPE_LABELS[v.scope] + "\n" +
-      "الحركة: من " + v.fromWeek + " إلى " + v.toWeek + "\n" +
-      "السبب: " + REASON_LABELS[v.reasonCode] + " (" + v.reasonCode + ")\n" +
-      "التصريح: " + permitId + " (غير مستهلَك بعد)\n" +
-      "ينتهي: " + new Date(expiresAtMs).toLocaleTimeString();
-  }
-
-  async function refreshCurrent() {
-    var b = bridge();
-    if (!b) { setStatus("وحدة Firebase غير جاهزة بعد — أغلق وحاول بعد اكتمال التحميل.", "err"); return; }
-    setBusy(true);
-    setStatus("قراءة القيم الحالية من الخادم…", "info");
-    try {
-      var scopes = Object.keys(SCOPE_LABELS);
-      for (var i = 0; i < scopes.length; i++) {
-        var r = await b.readTarget(scopes[i]);
-        serverValues[scopes[i]] = r.value;
-      }
-      applyScopePrefill();
-      setStatus("القيم الحالية من الخادم — أسبوع التحرير: " + String(serverValues.meta_config_currentWeek) +
-        " • الأسبوع المنشور: " + String(serverValues.published_meta_current_weekNumber) + ".", "info");
-    } catch (e) {
-      setStatus("تعذّرت قراءة القيم الحالية من الخادم: " + errText(e), "err");
-    } finally { setBusy(false); }
-  }
-  function applyScopePrefill() {
-    var v = serverValues[el("wcpScope").value];
-    el("wcpFrom").value = (v === null || v === undefined) ? "" : String(v);
-  }
-
-  function openPanel() {
-    if (role() !== "COL1") return;
-    permit = null; executed = false; authAtMs = 0;
-    el("wcpStage1").style.display = "";
-    el("wcpStage2").style.display = "none";
-    el("wcpStage3").style.display = "none";
-    el("wcpConfirm1").checked = false;
-    el("wcpConfirm2").checked = false;
-    el("wcpCode").value = ""; el("wcpCode2").value = ""; el("wcpTo").value = "";
-    overlay.classList.add("open");
-    if (dirty()) {
-      setStatus("يوجد حفظ غير متزامن بعد — انتظر تأكيد الحفظ أو أعد التحميل قبل أي تصحيح، حتى لا تدهس جلسة قديمة الرقم المصحَّح.", "err");
-      return;
-    }
-    refreshCurrent();
-  }
-  function closePanel() {
-    if (busy) return;
-    el("wcpCode").value = ""; el("wcpCode2").value = "";
-    overlay.classList.remove("open");
-  }
-
-  async function onCreate() {
-    if (busy || role() !== "COL1") return;
-    var L = logic(), b = bridge();
-    if (!L || !b) { setStatus(errText({ code: "naf/no-db" }), "err"); return; }
-    if (dirty()) { setStatus("يوجد حفظ غير متزامن — توقف حتى يتأكد الحفظ.", "err"); return; }
-    if (!el("wcpConfirm1").checked) { setStatus("فعّل التأكيد الأول أولاً.", "err"); return; }
-    var v = L.validate(collect());
-    if (!v.ok) { setStatus(errText({ code: v.code }), "err"); return; }
-    var code = takeCode("wcpCode");
-    setBusy(true);
-    setStatus("إعادة مصادقة ثم إنشاء التصريح — بانتظار تأكيد الخادم، لا تغلق الصفحة…", "info");
-    try {
-      await reauth(code);
-      permit = await b.createPermit(v.value);
-      el("wcpSummary").textContent = summaryText(permit.value, permit.permitId, permit.expiresAtMs);
-      el("wcpStage1").style.display = "none";
-      el("wcpStage2").style.display = "";
-      el("wcpCode2Wrap").style.display = "none";
-      setStatus("أُنشئ التصريح وتأكد من الخادم (غير مستهلَك). راجع الملخص ثم أكّد التنفيذ — لم يتغير رقم الأسبوع بعد.", "ok");
-    } catch (e) {
-      setStatus(errText(e), "err");
-    } finally { code = ""; setBusy(false); }
-  }
-
-  async function onExecute() {
-    if (busy || role() !== "COL1" || !permit || executed) return;
-    var b = bridge();
-    if (!b) { setStatus(errText({ code: "naf/no-db" }), "err"); return; }
-    if (dirty()) { setStatus("يوجد حفظ غير متزامن — توقف حتى يتأكد الحفظ. التصريح باقٍ حتى انتهائه.", "err"); return; }
-    if (!el("wcpConfirm2").checked) { setStatus("فعّل التأكيد الثاني النهائي أولاً.", "err"); return; }
-    var needCode = !(authAtMs && Date.now() - authAtMs <= 240000);
-    if (needCode) el("wcpCode2Wrap").style.display = "";
-    var code = needCode ? takeCode("wcpCode2") : "";
-    if (needCode && !code) { setStatus("انقضت المصادقة الحديثة — أعد إدخال رمز COL1 ثم نفّذ.", "err"); return; }
-    setBusy(true);
-    setStatus("تنفيذ الـBatch واستهلاك التصريح — بانتظار تأكيد الخادم وقراءة التحقق، لا تغلق الصفحة…", "info");
-    try {
-      if (needCode) await reauth(code);
-      var done = await b.executePermit(permit.value, permit.permitId);
-      executed = true;
-      el("wcpStage2").style.display = "none";
-      el("wcpStage3").style.display = "";
-      setStatus("تأكد من الخادم: أصبح الرقم " + done.value.toWeek + " واستهلِك التصريح. جارٍ مسح حقل الربط…", "info");
-      await clearLinkStep(done.value.scope, done.value.toWeek);
-    } catch (e) {
-      setStatus(errText(e) + "\nالتصريح " + permit.permitId + " يبقى صالحاً حتى انتهائه إن لم يُستهلك — يمكنك إعادة المحاولة من هنا.", "err");
-    } finally { code = ""; setBusy(false); }
-  }
-
-  async function clearLinkStep(scope, toWeek) {
-    try {
-      await bridge().clearLink(scope);
-      el("wcpClearBtn").style.display = "none";
-      setStatus("اكتمل التصحيح وتأكد من الخادم: الرقم الآن " + toWeek +
-        "، والتصريح مستهلَك، وحقل الربط ممسوح.\nستُعاد إعادة تحميل الصفحة خلال 3 ثوانٍ حتى لا تكتب الجلسة الحالية الرقم القديم.", "ok");
-      setTimeout(function () { location.reload(); }, 3000);
-    } catch (e) {
-      el("wcpClearBtn").style.display = "";
-      setStatus("نُفّذ التصحيح وتأكد الرقم " + toWeek + " من الخادم، لكن مسح حقل الربط لم يتأكد: " +
-        errText(e) + "\nأعد مسح الحقل الآن، أو أعد التحميل وتحقق لاحقاً — الحقل الباقي لا يحرّك الرقم وحده.", "err");
-    }
-  }
-
-  el("wcpScope").addEventListener("change", applyScopePrefill);
-  el("wcpCreateBtn").addEventListener("click", onCreate);
-  el("wcpExecBtn").addEventListener("click", onExecute);
-  el("wcpCancel1").addEventListener("click", closePanel);
-  el("wcpCancel2").addEventListener("click", closePanel);
-  el("wcpCloseBtn").addEventListener("click", closePanel);
-  el("wcpReloadBtn").addEventListener("click", function () { location.reload(); });
-  el("wcpClearBtn").addEventListener("click", async function () {
-    if (busy || !permit) return;
-    setBusy(true);
-    await clearLinkStep(permit.value.scope, permit.value.toWeek);
-    setBusy(false);
-  });
-  overlay.addEventListener("click", function (e) { if (e.target === overlay) closePanel(); });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && overlay.classList.contains("open")) closePanel();
-  });
-  document.addEventListener("click", function (e) {
-    var t = e.target && e.target.closest ? e.target.closest("#drawerWeekPermitBtn") : null;
-    if (!t) return;
-    if (role() !== "COL1") return;
-    var drawer = el("drawer"), backdrop = el("drawerBackdrop");
-    if (drawer) drawer.classList.remove("open");
-    if (backdrop) backdrop.classList.add("hidden");
-    openPanel();
-  });
-  window.__nafWeekPermitPanel = { open: openPanel };
-})();
 </script>
 </body>
 
