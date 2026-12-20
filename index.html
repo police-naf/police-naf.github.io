@@ -8905,6 +8905,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         <button type="button" class="drawer-item" data-mirror="exportBtn" data-col-only="1" data-group="tools" data-order="80"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> تصدير JSON</button>
         <button type="button" class="drawer-item" data-mirror="importBtn" data-group="danger" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> استيراد JSON</button>
         <button type="button" class="drawer-item hidden" data-mirror="resetBtn" data-col-only="1" data-group="danger" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> إعادة ضبط البيانات</button>
+        <button type="button" class="drawer-item hidden" id="drawerWeekPermitBtn" data-col-only="1" data-group="danger" data-order="15"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg> تصحيح رقم الأسبوع (تصريح)</button>
         <button type="button" class="drawer-item hidden" id="drawerFreezeBtn" data-col-only="1" data-group="danger" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg> تجميد الموقع</button>
         <button type="button" class="drawer-item hidden" id="drawerMonitorBtn" data-col-only="1" data-group="tools" data-order="50"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg> لوحة المراقبة</button>
         <button type="button" class="drawer-item hidden" id="drawerAuditLogBtn" data-col-only="1" data-group="tools" data-order="60"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg> سجل التعديلات</button>
@@ -18225,6 +18226,8 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const auditLogBtn = document.getElementById("drawerAuditLogBtn");
         const backupsBtn = document.getElementById("drawerBackupsBtn");
         if (freezeBtn) freezeBtn.classList.toggle("hidden", !isCol1);
+        const weekPermitBtn = document.getElementById("drawerWeekPermitBtn");
+        if (weekPermitBtn) weekPermitBtn.classList.toggle("hidden", !isCol1);
         if (monitorBtn) monitorBtn.classList.toggle("hidden", !isCol1);
         if (auditLogBtn) auditLogBtn.classList.toggle("hidden", !isCol1);
         if (backupsBtn) backupsBtn.classList.toggle("hidden", !isCol1);
@@ -24709,8 +24712,8 @@ ${cmaOwnOnly ? othersHtml : `
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, where, orderBy, limit, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, signOut, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch, deleteField, query, where, orderBy, limit, runTransaction, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // V2 platform module — Firestore + Firebase Auth adapter.
     // Replaces the RTDB whole-state sync of V1. The main script keeps its
@@ -26645,6 +26648,21 @@ ${cmaOwnOnly ? othersHtml : `
         } catch (_) { return false; }
       },
       async signOut() { try { await signOut(auth); } catch (_) {} },
+      async reauthFresh(code) {
+        // Week-correction permit flow: rules require auth_time <= 5 min.
+        // reauthenticateWithCredential refreshes auth_time without a
+        // sign-out/sign-in cycle (which would churn every listener).
+        const user = auth.currentUser;
+        if (!user || EMAIL_TO_ROLE[user.email || ""] !== "COL1") {
+          const e = new Error("reauthFresh: COL1 only"); e.code = "naf/not-col1"; throw e;
+        }
+        const cred = EmailAuthProvider.credential(user.email, String(code || ""));
+        await reauthenticateWithCredential(user, cred);
+        const res = await user.getIdTokenResult();
+        const raw = res && res.claims ? res.claims.auth_time : null;
+        const ms = typeof raw === "number" ? raw * 1000 : Date.parse((res && res.authTime) || raw || "");
+        return Number.isFinite(ms) ? ms : Date.now();
+      },
       uid() { return auth.currentUser ? auth.currentUser.uid : ""; },
       async token() { try { return auth.currentUser ? await auth.currentUser.getIdToken() : ""; } catch (_) { return ""; } },
       role() { return (auth.currentUser && EMAIL_TO_ROLE[auth.currentUser.email || ""]) || ""; }
@@ -26716,6 +26734,167 @@ ${cmaOwnOnly ? othersHtml : `
         });
       }
     };
+
+    // ---------------- week-correction permit (COL1 cockpit) --------------
+    // Client half of the week monotonicity guard. Rules contract
+    // (weekguard-permit firestore.rules): COL1 creates a permit in a
+    // SEPARATE prior step (scope/fromWeek/toWeek/closed reasonCode,
+    // status unused, actor COL1, createdAt == server time, expiry
+    // <= 1h, fresh auth_time <= 5 min), then ONE batch moves the week
+    // number with weekCorrectionPermit=<id> on the target doc and flips
+    // the permit unused -> used (+consumedAt). The link field is
+    // cleared in a later separate update. No success is reported
+    // before the server ack + a from-server read-back.
+    /*WPL-BEGIN*/
+    const __nafWeekPermitLogic = (() => {
+      const SCOPES = {
+        meta_config_currentWeek: { coll: "meta", id: "config", field: "currentWeek", label: "أسبوع التحرير" },
+        published_meta_current_weekNumber: { coll: "published_meta", id: "current", field: "weekNumber", label: "الأسبوع المنشور" }
+      };
+      const REASONS = ["incident_correction", "data_repair", "owner_decision"];
+      const FRESH_AUTH_MS = 300000;
+      const PERMIT_TTL_MS = 15 * 60000;
+      function validate(input) {
+        const i = input || {};
+        if (!Object.prototype.hasOwnProperty.call(SCOPES, i.scope)) return { ok: false, code: "naf/bad-scope" };
+        if (!REASONS.includes(i.reasonCode)) return { ok: false, code: "naf/bad-reason" };
+        if (!Number.isInteger(i.fromWeek) || i.fromWeek < 1) return { ok: false, code: "naf/bad-from" };
+        if (!Number.isInteger(i.toWeek) || i.toWeek < 1) return { ok: false, code: "naf/bad-to" };
+        if (!(i.toWeek < i.fromWeek || i.toWeek > i.fromWeek + 1)) return { ok: false, code: "naf/not-a-correction" };
+        return { ok: true, value: { scope: i.scope, fromWeek: i.fromWeek, toWeek: i.toWeek, reasonCode: i.reasonCode } };
+      }
+      function buildPermit(value, createdAt, expiresAt) {
+        return { scope: value.scope, fromWeek: value.fromWeek, toWeek: value.toWeek,
+          reasonCode: value.reasonCode, status: "unused", actor: "COL1",
+          createdAt: createdAt, expiresAt: expiresAt };
+      }
+      function isFreshAuth(authTimeMs, nowMs) {
+        return Number.isFinite(authTimeMs) && Number.isFinite(nowMs)
+          && nowMs - authTimeMs <= FRESH_AUTH_MS && authTimeMs <= nowMs + 60000;
+      }
+      function planExecution(value, permitId, consumedAt) {
+        const s = SCOPES[value.scope];
+        const target = {};
+        target[s.field] = value.toWeek;
+        target.weekCorrectionPermit = permitId;
+        return [
+          { path: s.coll + "/" + s.id, fields: target },
+          { path: "week_correction_permits/" + permitId, fields: { status: "used", consumedAt: consumedAt } }
+        ];
+      }
+      return { SCOPES: SCOPES, REASONS: REASONS, FRESH_AUTH_MS: FRESH_AUTH_MS,
+        PERMIT_TTL_MS: PERMIT_TTL_MS, validate: validate, buildPermit: buildPermit,
+        isFreshAuth: isFreshAuth, planExecution: planExecution };
+    })();
+    /*WPL-END*/
+    window.__nafWeekPermitLogic = __nafWeekPermitLogic;
+    window.__nafWeekPermit = (() => {
+      const L = __nafWeekPermitLogic;
+      const err = (code, msg) => { const e = new Error(msg || code); e.code = code; return e; };
+      function assertCol1() {
+        if (!db) throw err("naf/no-db", "Firestore غير جاهز بعد");
+        if (authRole !== "COL1" || !auth.currentUser) throw err("naf/not-col1", "هذا الإجراء لـCOL1 فقط");
+      }
+      async function assertFreshAuth() {
+        const res = await auth.currentUser.getIdTokenResult();
+        const raw = res && res.claims ? res.claims.auth_time : null;
+        const ms = typeof raw === "number" ? raw * 1000 : Date.parse((res && res.authTime) || raw || "");
+        if (!L.isFreshAuth(ms, Date.now())) {
+          throw err("naf/stale-auth", "المصادقة ليست حديثة (أكثر من 5 دقائق) — أعد إدخال الرمز");
+        }
+        return ms;
+      }
+      function targetRef(scope) {
+        const s = L.SCOPES[scope];
+        if (!s) throw err("naf/bad-scope", "نطاق غير معروف");
+        return { ref: doc(db, s.coll, s.id), field: s.field };
+      }
+      return {
+        async readTarget(scope) {
+          assertCol1();
+          const t = targetRef(scope);
+          const snap = await getDocFromServer(t.ref);
+          if (!snap.exists()) return { exists: false, value: null, link: null };
+          const d = snap.data() || {};
+          return { exists: true,
+            value: Number.isInteger(d[t.field]) ? d[t.field] : null,
+            link: typeof d.weekCorrectionPermit === "string" ? d.weekCorrectionPermit : null };
+        },
+        async createPermit(input) {
+          assertCol1();
+          const v = L.validate(input);
+          if (!v.ok) throw err(v.code, "مدخلات التصريح غير صالحة");
+          await assertFreshAuth();
+          const t = targetRef(v.value.scope);
+          const cur = await getDocFromServer(t.ref);
+          const curVal = cur.exists() ? (cur.data() || {})[t.field] : null;
+          if (curVal !== v.value.fromWeek) {
+            throw err("naf/current-mismatch",
+              "القيمة الحالية على الخادم (" + String(curVal) + ") لا تطابق «من» (" + v.value.fromWeek + ") — لم يُنشأ تصريح");
+          }
+          const expiresAtMs = Date.now() + L.PERMIT_TTL_MS;
+          const ref = doc(collection(db, "week_correction_permits"));
+          await setDoc(ref, L.buildPermit(v.value, serverTimestamp(), Timestamp.fromMillis(expiresAtMs)));
+          const back = await getDocFromServer(ref);
+          const bd = back.exists() ? (back.data() || {}) : {};
+          if (bd.status !== "unused" || bd.scope !== v.value.scope
+              || bd.fromWeek !== v.value.fromWeek || bd.toWeek !== v.value.toWeek) {
+            throw err("naf/permit-unverified", "أُرسل التصريح لكن قراءة التأكيد من الخادم لا تطابقه — لا تنفّذ، وتحقق قبل أي خطوة");
+          }
+          return { permitId: ref.id, value: v.value, expiresAtMs: expiresAtMs };
+        },
+        async executePermit(input, permitId) {
+          assertCol1();
+          const v = L.validate(input);
+          if (!v.ok) throw err(v.code, "مدخلات التنفيذ غير صالحة");
+          if (typeof permitId !== "string" || !permitId) throw err("naf/no-permit", "لا تصريح");
+          await assertFreshAuth();
+          const pRef = doc(db, "week_correction_permits", permitId);
+          const pSnap = await getDocFromServer(pRef);
+          if (!pSnap.exists()) throw err("naf/permit-missing", "التصريح غير موجود على الخادم");
+          const pd = pSnap.data() || {};
+          if (pd.status !== "unused") throw err("naf/permit-used", "التصريح مستهلَك أو غير صالح (الحالة: " + String(pd.status) + ")");
+          const expMs = pd.expiresAt && typeof pd.expiresAt.toMillis === "function" ? pd.expiresAt.toMillis() : 0;
+          if (!(expMs > Date.now())) throw err("naf/permit-expired", "انتهت صلاحية التصريح — أنشئ تصريحاً جديداً");
+          if (pd.scope !== v.value.scope || pd.fromWeek !== v.value.fromWeek || pd.toWeek !== v.value.toWeek) {
+            throw err("naf/permit-mismatch", "التصريح لا يطابق النطاق/من/إلى المطلوب — لم يُنفَّذ شيء");
+          }
+          const t = targetRef(v.value.scope);
+          const cur = await getDocFromServer(t.ref);
+          const curVal = cur.exists() ? (cur.data() || {})[t.field] : null;
+          if (curVal !== v.value.fromWeek) {
+            throw err("naf/current-mismatch",
+              "القيمة الحالية على الخادم (" + String(curVal) + ") تغيّرت عن «من» (" + v.value.fromWeek + ") — لم يُنفَّذ شيء");
+          }
+          const batch = writeBatch(db);
+          L.planExecution(v.value, permitId, serverTimestamp()).forEach((op) => {
+            const parts = op.path.split("/");
+            batch.update(doc(db, parts[0], parts[1]), op.fields);
+          });
+          await batch.commit();
+          const tBack = await getDocFromServer(t.ref);
+          const pBack = await getDocFromServer(pRef);
+          const tv = tBack.exists() ? (tBack.data() || {})[t.field] : null;
+          const ps = pBack.exists() ? (pBack.data() || {}).status : null;
+          if (tv !== v.value.toWeek || ps !== "used") {
+            throw err("naf/committed-unverified",
+              "وصل تأكيد الـBatch لكن قراءة التحقق لا تطابق المتوقع — لا تعيد التنفيذ، وتحقق من الخادم أولاً");
+          }
+          return { value: v.value, permitId: permitId };
+        },
+        async clearLink(scope) {
+          assertCol1();
+          const t = targetRef(scope);
+          await updateDoc(t.ref, { weekCorrectionPermit: deleteField() });
+          const back = await getDocFromServer(t.ref);
+          const d = back.exists() ? (back.data() || {}) : {};
+          if ("weekCorrectionPermit" in d) {
+            throw err("naf/clear-unverified", "لم يتأكد مسح حقل الربط من الخادم");
+          }
+          return { cleared: true, value: Number.isInteger(d[t.field]) ? d[t.field] : null };
+        }
+      };
+    })();
     window.__lastPushWroteChanges = false;
     window.__pushRefusalReason = "";
 
@@ -26734,7 +26913,7 @@ ${cmaOwnOnly ? othersHtml : `
     // user hunting for a new link. Cache is only an offline fallback.
     try {
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register("sw.js?v=20261220-flashfix").then((reg) => {
+        navigator.serviceWorker.register("sw.js?v=20261220-weekpermit").then((reg) => {
           try { reg.update(); } catch (_) {}
           // Cache this exact page URL too, so an offline reload works
           // even on the very first visit (before the SW controls it).
@@ -33817,7 +33996,7 @@ var st=document.createElement("style");st.id="eng-audit-fix-css";st.textContent=
 /* SW registration independent of Firebase CDN module: offline reload
    must work even when the CDN import fails. */
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js?v=20261220-flashfix").then(function(reg){
+  navigator.serviceWorker.register("sw.js?v=20261220-weekpermit").then(function(reg){
     try{reg.update()}catch(_){}
   }).catch(function(){});
 }}catch(_){}
@@ -34387,6 +34566,312 @@ body.staff-mode #viewSupervision>.v21-place{display:none!important}
 </style>
 <script id="honor-remove-staff-js">
 (function(){if(/[?&]honor_staff=0\b/.test(location.search)){var s=document.getElementById("honor-remove-staff-css");if(s)s.remove();}})();
+</script>
+<!-- week-correction permit panel (COL1 cockpit only): two-stage
+     create-permit then execute-batch flow over window.__nafWeekPermit.
+     The COL1 code is read from a masked field, cleared immediately,
+     and never stored or logged. No success before server ack. -->
+<style id="week-permit-css">
+#wcpOverlay{position:fixed;inset:0;z-index:12000;background:rgba(4,8,18,.72);display:none;align-items:center;justify-content:center;padding:14px}
+#wcpOverlay.open{display:flex}
+#wcpPanel{background:#101a2e;color:#eef2f8;border:1px solid #31456e;border-radius:16px;max-width:520px;width:100%;max-height:92dvh;overflow-y:auto;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+#wcpPanel h3{margin:0 0 4px;font-size:19px}
+#wcpPanel .wcp-sub{color:#9fb0c7;font-size:13px;line-height:1.8;margin:0 0 12px}
+#wcpPanel label{display:block;font-weight:800;font-size:13px;margin:12px 0 5px}
+#wcpPanel select,#wcpPanel input[type=number],#wcpPanel input[type=password]{width:100%;min-height:46px;border-radius:10px;border:1px solid #31456e;background:#0a1222;color:#eef2f8;padding:8px 12px;font-size:16px;box-sizing:border-box}
+#wcpPanel .wcp-row{display:flex;gap:10px}#wcpPanel .wcp-row>div{flex:1}
+#wcpPanel .wcp-check{display:flex;gap:9px;align-items:flex-start;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.55);border-radius:12px;padding:11px 12px;margin-top:14px;font-size:14px;line-height:1.8}
+#wcpPanel .wcp-check input{width:22px;height:22px;flex:none;margin-top:2px}
+#wcpPanel .wcp-btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#wcpPanel button{min-height:48px;border-radius:11px;border:1px solid #31456e;background:#182338;color:#eef2f8;padding:9px 16px;font-size:15px;font-weight:800;cursor:pointer}
+#wcpPanel button:disabled{opacity:.45;cursor:not-allowed}
+#wcpPanel .wcp-danger{background:#7f1d1d;border-color:#b91c1c;color:#fff}
+#wcpPanel .wcp-primary{background:#0b3d91;border-color:#c0954b;color:#fff}
+#wcpStatus{margin-top:14px;border-radius:12px;padding:11px 12px;font-size:14px;line-height:1.9;display:none;white-space:pre-wrap;word-break:break-word}
+#wcpStatus.err{display:block;background:rgba(185,28,28,.16);border:1px solid #b91c1c;color:#fecaca}
+#wcpStatus.ok{display:block;background:rgba(4,120,87,.18);border:1px solid #047857;color:#a7f3d0}
+#wcpStatus.info{display:block;background:rgba(11,61,145,.25);border:1px solid #2b5cab;color:#bfdbfe}
+#wcpSummary{background:#0a1222;border:1px solid #31456e;border-radius:12px;padding:11px 12px;line-height:2;font-size:14px}
+</style>
+<script id="week-permit-js">
+(function () {
+  "use strict";
+  var REASON_LABELS = {
+    incident_correction: "تصحيح حادث",
+    data_repair: "إصلاح بيانات",
+    owner_decision: "قرار مالك"
+  };
+  var SCOPE_LABELS = {
+    meta_config_currentWeek: "أسبوع التحرير — meta/config.currentWeek",
+    published_meta_current_weekNumber: "الأسبوع المنشور — published_meta/current.weekNumber"
+  };
+  var busy = false, permit = null, authAtMs = 0, serverValues = {}, executed = false;
+
+  function role() {
+    try { return (window.__nafAuth && window.__nafAuth.role && window.__nafAuth.role()) || ""; }
+    catch (e) { return ""; }
+  }
+  function el(id) { return document.getElementById(id); }
+  function logic() { return window.__nafWeekPermitLogic || null; }
+  function bridge() { return window.__nafWeekPermit || null; }
+
+  var overlay = document.createElement("div");
+  overlay.id = "wcpOverlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-labelledby", "wcpTitle");
+  overlay.innerHTML =
+    '<div id="wcpPanel">' +
+    '<h3 id="wcpTitle">تصحيح رقم الأسبوع بتصريح</h3>' +
+    '<p class="wcp-sub">إجراء حساس لـCOL1 فقط: يُنشأ تصريح أحادي الاستخدام أولاً، ثم يُنفَّذ التصحيح في Batch واحدة تستهلكه. لا يظهر نجاح قبل تأكيد الخادم وقراءة تحقق منه.</p>' +
+    '<div id="wcpStage1">' +
+    '<label for="wcpScope">النطاق</label>' +
+    '<select id="wcpScope">' +
+    '<option value="meta_config_currentWeek"></option>' +
+    '<option value="published_meta_current_weekNumber"></option>' +
+    '</select>' +
+    '<div class="wcp-row"><div><label for="wcpFrom">من (الحالي على الخادم)</label>' +
+    '<input id="wcpFrom" type="number" inputmode="numeric" min="1" step="1"></div>' +
+    '<div><label for="wcpTo">إلى</label>' +
+    '<input id="wcpTo" type="number" inputmode="numeric" min="1" step="1"></div></div>' +
+    '<label for="wcpReason">السبب</label>' +
+    '<select id="wcpReason">' +
+    '<option value="incident_correction"></option>' +
+    '<option value="data_repair"></option>' +
+    '<option value="owner_decision"></option>' +
+    '</select>' +
+    '<label for="wcpCode">رمز COL1 (إعادة إدخال — مصادقة حديثة ≤ 5 دقائق)</label>' +
+    '<input id="wcpCode" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">' +
+    '<label class="wcp-check"><input id="wcpConfirm1" type="checkbox">' +
+    '<span>تأكيد أول: أفهم أن هذا يحرّك رقم الأسبوع خارج المسار الطبيعي (ليس تثبيتاً ولا +1)، وأن التصريح أحادي الاستخدام وينتهي بعد 15 دقيقة.</span></label>' +
+    '<div class="wcp-btns"><button type="button" id="wcpCreateBtn" class="wcp-primary">إنشاء التصريح</button>' +
+    '<button type="button" id="wcpCancel1">إلغاء</button></div>' +
+    '</div>' +
+    '<div id="wcpStage2" style="display:none">' +
+    '<div id="wcpSummary"></div>' +
+    '<div id="wcpCode2Wrap" style="display:none"><label for="wcpCode2">رمز COL1 مجدداً (انقضت المصادقة الحديثة)</label>' +
+    '<input id="wcpCode2" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></div>' +
+    '<label class="wcp-check"><input id="wcpConfirm2" type="checkbox">' +
+    '<span>تأكيد ثانٍ ونهائي: نفّذ التصحيح الآن واستهلك التصريح في نفس الـBatch.</span></label>' +
+    '<div class="wcp-btns"><button type="button" id="wcpExecBtn" class="wcp-danger">تنفيذ التصحيح الآن</button>' +
+    '<button type="button" id="wcpCancel2">إلغاء (يبقى التصريح حتى انتهائه)</button></div>' +
+    '</div>' +
+    '<div id="wcpStage3" style="display:none"><div class="wcp-btns">' +
+    '<button type="button" id="wcpClearBtn" class="wcp-primary" style="display:none">إعادة مسح حقل الربط</button>' +
+    '<button type="button" id="wcpReloadBtn">إعادة تحميل الصفحة الآن</button>' +
+    '<button type="button" id="wcpCloseBtn">إغلاق</button></div></div>' +
+    '<div id="wcpStatus" role="alert"></div>' +
+    '</div>';
+  document.body.appendChild(overlay);
+  Array.prototype.forEach.call(el("wcpScope").options, function (o) { o.textContent = SCOPE_LABELS[o.value]; });
+  Array.prototype.forEach.call(el("wcpReason").options, function (o) {
+    o.textContent = REASON_LABELS[o.value] + " (" + o.value + ")";
+  });
+
+  function setStatus(msg, kind) {
+    var st = el("wcpStatus");
+    st.textContent = msg || "";
+    st.className = msg ? (kind || "info") : "";
+    st.id = "wcpStatus";
+  }
+  function setBusy(on) {
+    busy = on;
+    ["wcpCreateBtn", "wcpExecBtn", "wcpCancel1", "wcpCancel2", "wcpClearBtn", "wcpCloseBtn"]
+      .forEach(function (id) { var b = el(id); if (b) b.disabled = on; });
+  }
+  function errText(e) {
+    var code = (e && e.code) || "";
+    var map = {
+      "auth/wrong-password": "الرمز غير صحيح — لم يُنشأ تصريح ولم يتغير شيء.",
+      "auth/invalid-credential": "الرمز غير صحيح — لم يُنشأ تصريح ولم يتغير شيء.",
+      "auth/too-many-requests": "محاولات كثيرة — انتظر ثم حاول مجدداً. لم يتغير شيء.",
+      "permission-denied": "رفض الخادم العملية (قواعد الأمان). تحقق أن رقعة قواعد التصريح منشورة، وأن القيمة الحالية مطابقة، وأن مصادقتك حديثة. لا نجاح مُدّعى.",
+      "unavailable": "تعذّر الوصول المؤكد إلى الخادم — الحالة غير مؤكدة، فلا تعتبر العملية ناجحة ولا تعيدها قبل التحقق.",
+      "naf/not-col1": "هذا الإجراء لـCOL1 فقط.",
+      "naf/no-db": "وحدة Firebase غير جاهزة بعد — انتظر اكتمال التحميل ثم حاول.",
+      "naf/stale-auth": "المصادقة ليست حديثة (أكثر من 5 دقائق) — أعد إدخال الرمز. تحقق أيضاً من ساعة الجهاز.",
+      "naf/not-a-correction": "«إلى» يساوي «من» أو «من + 1» — هذا مسار طبيعي لا يحتاج تصريحاً ولن تقبله القواعد.",
+      "naf/bad-from": "«من» يجب أن يكون عدداً صحيحاً ≥ 1.",
+      "naf/bad-to": "«إلى» يجب أن يكون عدداً صحيحاً ≥ 1.",
+      "naf/bad-scope": "نطاق غير معروف.",
+      "naf/bad-reason": "سبب خارج القائمة المغلقة."
+    };
+    if (map[code]) return map[code];
+    if (code.indexOf("naf/") === 0 && e && e.message) return e.message;
+    return "فشلت العملية" + (code ? " (" + code + ")" : "") + " — لم يُعرض نجاح، وتحقق من الحالة على الخادم قبل إعادة المحاولة.";
+  }
+  function dirty() {
+    try { return !!(window.__nafAppDirty && window.__nafAppDirty()); } catch (e) { return false; }
+  }
+  function takeCode(id) {
+    var inp = el(id);
+    var v = inp ? inp.value : "";
+    if (inp) inp.value = "";
+    // Same normalization as login (normalizeCodeInput): bidi marks out,
+    // Arabic-Indic digits and dash variants folded, case preserved.
+    return String(v || "")
+      .replace(/[\u200B-\u200F\uFEFF\u00A0\u202A-\u202E\u2066-\u2069\u061C]/g, "")
+      .replace(/[\u2010-\u2014\u2212]/g, "-")
+      .replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+      .replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); })
+      .trim();
+  }
+  async function reauth(code) {
+    if (!code) { var e = new Error("أدخل رمز COL1"); e.code = "naf/no-code"; throw e; }
+    authAtMs = await window.__nafAuth.reauthFresh(code);
+  }
+  function collect() {
+    return {
+      scope: el("wcpScope").value,
+      fromWeek: Number(el("wcpFrom").value),
+      toWeek: Number(el("wcpTo").value),
+      reasonCode: el("wcpReason").value
+    };
+  }
+  function summaryText(v, permitId, expiresAtMs) {
+    return "النطاق: " + SCOPE_LABELS[v.scope] + "\n" +
+      "الحركة: من " + v.fromWeek + " إلى " + v.toWeek + "\n" +
+      "السبب: " + REASON_LABELS[v.reasonCode] + " (" + v.reasonCode + ")\n" +
+      "التصريح: " + permitId + " (غير مستهلَك بعد)\n" +
+      "ينتهي: " + new Date(expiresAtMs).toLocaleTimeString();
+  }
+
+  async function refreshCurrent() {
+    var b = bridge();
+    if (!b) { setStatus("وحدة Firebase غير جاهزة بعد — أغلق وحاول بعد اكتمال التحميل.", "err"); return; }
+    setBusy(true);
+    setStatus("قراءة القيم الحالية من الخادم…", "info");
+    try {
+      var scopes = Object.keys(SCOPE_LABELS);
+      for (var i = 0; i < scopes.length; i++) {
+        var r = await b.readTarget(scopes[i]);
+        serverValues[scopes[i]] = r.value;
+      }
+      applyScopePrefill();
+      setStatus("القيم الحالية من الخادم — أسبوع التحرير: " + String(serverValues.meta_config_currentWeek) +
+        " • الأسبوع المنشور: " + String(serverValues.published_meta_current_weekNumber) + ".", "info");
+    } catch (e) {
+      setStatus("تعذّرت قراءة القيم الحالية من الخادم: " + errText(e), "err");
+    } finally { setBusy(false); }
+  }
+  function applyScopePrefill() {
+    var v = serverValues[el("wcpScope").value];
+    el("wcpFrom").value = (v === null || v === undefined) ? "" : String(v);
+  }
+
+  function openPanel() {
+    if (role() !== "COL1") return;
+    permit = null; executed = false; authAtMs = 0;
+    el("wcpStage1").style.display = "";
+    el("wcpStage2").style.display = "none";
+    el("wcpStage3").style.display = "none";
+    el("wcpConfirm1").checked = false;
+    el("wcpConfirm2").checked = false;
+    el("wcpCode").value = ""; el("wcpCode2").value = ""; el("wcpTo").value = "";
+    overlay.classList.add("open");
+    if (dirty()) {
+      setStatus("يوجد حفظ غير متزامن بعد — انتظر تأكيد الحفظ أو أعد التحميل قبل أي تصحيح، حتى لا تدهس جلسة قديمة الرقم المصحَّح.", "err");
+      return;
+    }
+    refreshCurrent();
+  }
+  function closePanel() {
+    if (busy) return;
+    el("wcpCode").value = ""; el("wcpCode2").value = "";
+    overlay.classList.remove("open");
+  }
+
+  async function onCreate() {
+    if (busy || role() !== "COL1") return;
+    var L = logic(), b = bridge();
+    if (!L || !b) { setStatus(errText({ code: "naf/no-db" }), "err"); return; }
+    if (dirty()) { setStatus("يوجد حفظ غير متزامن — توقف حتى يتأكد الحفظ.", "err"); return; }
+    if (!el("wcpConfirm1").checked) { setStatus("فعّل التأكيد الأول أولاً.", "err"); return; }
+    var v = L.validate(collect());
+    if (!v.ok) { setStatus(errText({ code: v.code }), "err"); return; }
+    var code = takeCode("wcpCode");
+    setBusy(true);
+    setStatus("إعادة مصادقة ثم إنشاء التصريح — بانتظار تأكيد الخادم، لا تغلق الصفحة…", "info");
+    try {
+      await reauth(code);
+      permit = await b.createPermit(v.value);
+      el("wcpSummary").textContent = summaryText(permit.value, permit.permitId, permit.expiresAtMs);
+      el("wcpStage1").style.display = "none";
+      el("wcpStage2").style.display = "";
+      el("wcpCode2Wrap").style.display = "none";
+      setStatus("أُنشئ التصريح وتأكد من الخادم (غير مستهلَك). راجع الملخص ثم أكّد التنفيذ — لم يتغير رقم الأسبوع بعد.", "ok");
+    } catch (e) {
+      setStatus(errText(e), "err");
+    } finally { code = ""; setBusy(false); }
+  }
+
+  async function onExecute() {
+    if (busy || role() !== "COL1" || !permit || executed) return;
+    var b = bridge();
+    if (!b) { setStatus(errText({ code: "naf/no-db" }), "err"); return; }
+    if (dirty()) { setStatus("يوجد حفظ غير متزامن — توقف حتى يتأكد الحفظ. التصريح باقٍ حتى انتهائه.", "err"); return; }
+    if (!el("wcpConfirm2").checked) { setStatus("فعّل التأكيد الثاني النهائي أولاً.", "err"); return; }
+    var needCode = !(authAtMs && Date.now() - authAtMs <= 240000);
+    if (needCode) el("wcpCode2Wrap").style.display = "";
+    var code = needCode ? takeCode("wcpCode2") : "";
+    if (needCode && !code) { setStatus("انقضت المصادقة الحديثة — أعد إدخال رمز COL1 ثم نفّذ.", "err"); return; }
+    setBusy(true);
+    setStatus("تنفيذ الـBatch واستهلاك التصريح — بانتظار تأكيد الخادم وقراءة التحقق، لا تغلق الصفحة…", "info");
+    try {
+      if (needCode) await reauth(code);
+      var done = await b.executePermit(permit.value, permit.permitId);
+      executed = true;
+      el("wcpStage2").style.display = "none";
+      el("wcpStage3").style.display = "";
+      setStatus("تأكد من الخادم: أصبح الرقم " + done.value.toWeek + " واستهلِك التصريح. جارٍ مسح حقل الربط…", "info");
+      await clearLinkStep(done.value.scope, done.value.toWeek);
+    } catch (e) {
+      setStatus(errText(e) + "\nالتصريح " + permit.permitId + " يبقى صالحاً حتى انتهائه إن لم يُستهلك — يمكنك إعادة المحاولة من هنا.", "err");
+    } finally { code = ""; setBusy(false); }
+  }
+
+  async function clearLinkStep(scope, toWeek) {
+    try {
+      await bridge().clearLink(scope);
+      el("wcpClearBtn").style.display = "none";
+      setStatus("اكتمل التصحيح وتأكد من الخادم: الرقم الآن " + toWeek +
+        "، والتصريح مستهلَك، وحقل الربط ممسوح.\nستُعاد إعادة تحميل الصفحة خلال 3 ثوانٍ حتى لا تكتب الجلسة الحالية الرقم القديم.", "ok");
+      setTimeout(function () { location.reload(); }, 3000);
+    } catch (e) {
+      el("wcpClearBtn").style.display = "";
+      setStatus("نُفّذ التصحيح وتأكد الرقم " + toWeek + " من الخادم، لكن مسح حقل الربط لم يتأكد: " +
+        errText(e) + "\nأعد مسح الحقل الآن، أو أعد التحميل وتحقق لاحقاً — الحقل الباقي لا يحرّك الرقم وحده.", "err");
+    }
+  }
+
+  el("wcpScope").addEventListener("change", applyScopePrefill);
+  el("wcpCreateBtn").addEventListener("click", onCreate);
+  el("wcpExecBtn").addEventListener("click", onExecute);
+  el("wcpCancel1").addEventListener("click", closePanel);
+  el("wcpCancel2").addEventListener("click", closePanel);
+  el("wcpCloseBtn").addEventListener("click", closePanel);
+  el("wcpReloadBtn").addEventListener("click", function () { location.reload(); });
+  el("wcpClearBtn").addEventListener("click", async function () {
+    if (busy || !permit) return;
+    setBusy(true);
+    await clearLinkStep(permit.value.scope, permit.value.toWeek);
+    setBusy(false);
+  });
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closePanel(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && overlay.classList.contains("open")) closePanel();
+  });
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("#drawerWeekPermitBtn") : null;
+    if (!t) return;
+    if (role() !== "COL1") return;
+    var drawer = el("drawer"), backdrop = el("drawerBackdrop");
+    if (drawer) drawer.classList.remove("open");
+    if (backdrop) backdrop.classList.add("hidden");
+    openPanel();
+  });
+  window.__nafWeekPermitPanel = { open: openPanel };
+})();
 </script>
 </body>
 
