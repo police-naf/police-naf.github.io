@@ -1,0 +1,44 @@
+import { readFileSync } from "node:fs";
+let pass=0,fail=0; const ok=(c,n)=>{if(c)pass++;else{fail++;console.log("FAIL:",n);}};
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
+// title separates published from editing
+ok(html.includes('id="heroWeekSuffix"'),"hero suffix span");
+ok(html.includes('` المنشورة — تحرير ${_curW}`'),"staff title published vs editing");
+ok(html.includes('_heroSuffix = " المنشورة"'),"viewer/same title published");
+ok(html.includes('_heroSuffix = " (أرشيف)"'),"archive view title");
+ok(!html.includes('const digits = wb ? (wb.textContent.match'),"hero no longer copies badge digits");
+ok(html.includes("hasPublishedResults() ? (Number(publishedSnapshot.weekNumber)"),"hero reads published week");
+// drawer button COL1 only
+ok(html.includes('id="drawerArchivePublishedBtn"'),"archive published button");
+ok(html.includes('id="drawerArchivePublishedBtn" data-col-only="1" data-group="danger" data-order="17"'),"button col-only danger");
+ok(html.includes('"drawerArchivePublishedBtn"]'),"button visibility COL1 list");
+ok(html.includes('requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek())'),"reauth handler");
+// function guards
+const f=html.slice(html.indexOf("function archivePublishedWeek()"),html.indexOf("function zeroCockpitNoArchive()"));
+ok(f.includes('currentRole !== "COL1"'),"COL1 guard");
+ok(f.includes("isFrozen()"),"freeze guard");
+ok(f.includes("__nafCloudReady === false"),"sync guard");
+ok(f.includes("pub > cur"),"published not after editing");
+ok(f.includes("publishedSnapshot.supervisors"),"source published supervisors");
+ok(f.includes("publishedSnapshot.teamEvaluations"),"source published teams");
+ok(!f.includes("appState.supervisors")&&!f.includes("appState.teamEvaluations"),"never cockpit values");
+ok(f.includes("schedule: []"),"no schedule copied");
+ok(!f.includes("publishedSchedule")&&!f.includes("appState.schedule"),"schedule stamp untouched");
+ok(!f.includes("currentWeek ="),"no week advance");
+ok(f.includes("archiveEntryScore89(same) > archiveEntryScore89(entry)"),"more-complete compare");
+ok(f.includes("archivePublishedCore(same) === archivePublishedCore(entry)"),"identical core compare");
+ok(f.includes("لا دهس"),"diff stops no overwrite");
+ok(f.includes("same.incompleteNotice = entry.incompleteNotice"),"notice-only merge");
+ok(f.includes("saveWeeklyArchiveList(before)"),"rollback on unconfirmed push");
+ok(f.includes("autoBackup"),"backup before create");
+ok(f.includes("normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)"),"notice carried normalized");
+ok(sw.includes("weektitlenarch-20261220"),"sw cache bumped");
+ok(html.includes("تحرير الأسبوع ${wNum}"),"staff badge labelled editing");
+ok(f.includes("deletedArchiveIds"),"tombstone guard");
+ok(f.includes("المنشور فارغ"),"empty candidate refused");
+ok(f.includes("بمعرّف قديم مختلف"),"prior id mismatch stops");
+ok(f.includes("existing.length >= 52"),"archive full stops create");
+ok(f.includes("pushDiff({ archive: loadWeeklyArchive() })"),"archive-only push");
+ok(!f.includes("buildPortalPayload"),"no full payload rides along");
+console.log(`week-title-archive: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);

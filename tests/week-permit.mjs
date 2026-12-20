@@ -121,7 +121,7 @@ ok(bridge.includes("deleteField()") && bridge.includes("clearLink"),
 ok(!/console\./.test(bridge), "bridge logs nothing");
 ok(bridge.indexOf("createPermit") < bridge.indexOf("executePermit"),
    "create precedes execute in bridge");
-ok(sw.includes('const CACHE = "glendale-naf-official-week7incomplete-20261220"'), "SW cache bumped");
+ok(sw.includes('const CACHE = "glendale-naf-official-weektitlenarch-20261220"'), "SW cache bumped");
 ok((html.match(/sw\.js\?v=20261220-weekpermit/g) || []).length === 2,
    "both SW registrations bumped");
 

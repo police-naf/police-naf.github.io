@@ -8786,7 +8786,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         <div class="hero-crumb"><span class="live-dot"></span><span>الرئيسية</span><i>/</i><span>النتائج الأسبوعية</span><i>/</i><span>الأسبوع <span id="heroCrumbWeek">—</span></span></div>
         <div class="hero-clock" id="heroClock">--:--:--</div>
         <div class="hero-date"><span id="heroDateline">—</span></div>
-        <h1 class="hero-h1">نتائج الأسبوع <span class="wk" id="heroWeekNum">—</span> — Police Glendale NAF</h1>
+        <h1 class="hero-h1">نتائج الأسبوع <span class="wk" id="heroWeekNum">—</span><span id="heroWeekSuffix"></span> — Police Glendale NAF</h1>
         <div id="incompleteNoticeBanner" class="hidden" role="note" style="margin:8px auto;max-width:640px;padding:8px 12px;border:1px solid rgba(245,197,66,.55);border-radius:10px;color:#f5c542;font-weight:700;text-align:center"></div>
         <p class="hero-sub">المواعيد والتدريبات، رتب الإشراف، تقييم الفرق ومتابعة الضباط — منشورة ومحفوظة في مكان واحد، وتُحدَّث مباشرة. الساعة أعلاه متزامنة دائماً مع خادم Firebase.</p>
         <div class="hero-pubrow"><span id="heroPublishChip" class="pill pub-chip"><span class="dot pulse"></span><span id="heroPublishTxt">—</span></span></div>
@@ -8907,6 +8907,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         <button type="button" class="drawer-item" data-mirror="importBtn" data-group="danger" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> استيراد JSON</button>
         <button type="button" class="drawer-item hidden" data-mirror="resetBtn" data-col-only="1" data-group="danger" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> إعادة ضبط البيانات</button>
         <button type="button" class="drawer-item hidden" id="drawerIncompleteBtn" data-col-only="1" data-group="danger" data-order="16"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> <span id="drawerIncompleteLabel">وسم نقص الأسبوع المنشور</span></button>
+        <button type="button" class="drawer-item hidden" id="drawerArchivePublishedBtn" data-col-only="1" data-group="danger" data-order="17"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> أرشفة الأسبوع المنشور</button>
         <button type="button" class="drawer-item hidden" id="drawerZeroCockpitBtn" data-col-only="1" data-group="danger" data-order="18"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg> تصفير قمرة الأسبوع الحالي بلا أرشفة</button>
         <button type="button" class="drawer-item hidden" id="drawerWeekPermitBtn" data-col-only="1" data-group="danger" data-order="15"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg> تصحيح رقم الأسبوع (تصريح)</button>
         <button type="button" class="drawer-item hidden" id="drawerFreezeBtn" data-col-only="1" data-group="danger" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg> تجميد الموقع</button>
@@ -17675,6 +17676,96 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           showToast(ok === false ? "لم يؤكد الخادم حفظ الوسم — أعد التحميل وتحقق." : (cur ? "أُلغي وسم النقص وحُفظ في السحابة." : "وُسم الأسبوع المنشور ناقصاً وحُفظ في السحابة."));
         })();
       }
+
+      // Week-title/archive fix: archive the PUBLISHED snapshot under its
+      // own week number — never the editing cockpit, never advancing the
+      // week, never touching schedule (stamp stays separate) or values.
+      // An existing same-week archive is never overwritten: if it is more
+      // complete (or identical in core), only the incomplete notice is
+      // merged into it; any other difference stops with no write.
+      function archivePublishedCore(entry) {
+        try {
+          const sup = (entry.supervisors || []).map((x) => { const c = { ...x }; delete c.note; delete c.archiveId; return c; });
+          const teams = JSON.parse(JSON.stringify(entry.teamEvaluations || {}));
+          Object.values(teams).forEach((t) => { if (t && typeof t === "object") delete t.__publicAgg; });
+          return JSON.stringify({ sup, teams, officers: entry.officers || {} });
+        } catch (_) { return ""; }
+      }
+      function archivePublishedWeek() {
+        if (currentRole !== "COL1") return;
+        if (isFrozen()) { showToast("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; }
+        if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) { showToast("لا أرشفة — المزامنة غير مكتملة."); return; }
+        if (!hasPublishedResults()) { showToast("لا نتائج منشورة لأرشفتها."); return; }
+        const pub = Number(publishedSnapshot.weekNumber) || 0;
+        const cur = Number(appState.currentWeek) || 0;
+        if (!pub || pub > cur) { showToast(`رفض: المنشور ${pub} بعد أسبوع التحرير ${cur}.`); return; }
+        if ((appState.deletedArchiveIds || []).some((t) => t === `week_${pub}`)) { showToast(`رفض: أرشيف الأسبوع ${pub} محذوف بشاهد قبر — لا إحياء.`); return; }
+        const _supCells = (publishedSnapshot.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length, 0);
+        if (!_supCells && !teamEvaluationsHaveData(publishedSnapshot.teamEvaluations)) { showToast("رفض: المنشور فارغ — لا أرشفة."); return; }
+        const timeMeta = getUserLocalTimeMeta(new Date());
+        const entry = {
+          id: `week_${pub}`,
+          weekStartIso: (() => {
+            try {
+              const ap = algiersParts(new Date(getSyncedTimeMs()));
+              const todayUtc = Date.UTC(ap.year, ap.month - 1, ap.day);
+              const sinceSaturday = (ap.weekday - 6 + 7) % 7;
+              const sat = todayUtc - sinceSaturday * 86400000 + (pub - cur) * 7 * 86400000;
+              return new Date(sat).toISOString().slice(0, 10);
+            } catch (_) { return null; }
+          })(),
+          weekNumber: pub,
+          weekLabel: `الأسبوع ${pub}`,
+          savedAtIso: timeMeta.iso,
+          savedAtFormatted: timeMeta.formatted,
+          timezone: timeMeta.timezone,
+          supervisors: JSON.parse(JSON.stringify(publishedSnapshot.supervisors || [])),
+          teamEvaluations: JSON.parse(JSON.stringify(publishedSnapshot.teamEvaluations || {})),
+          schedule: [],
+          officers: JSON.parse(JSON.stringify(publishedSnapshot.officers || {})),
+          officerMeetingDays: {},
+          incompleteNotice: normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)
+        };
+        const existing = loadWeeklyArchive();
+        const same = existing.find((x) => Number(x.weekNumber) === pub);
+        const noticeTxt = entry.incompleteNotice ? " موسوماً ناقصاً — بلا تقييم فرق COL2" : "";
+        if (same && same.id !== `week_${pub}`) { showToast(`توقف: أرشيف سابق للأسبوع ${pub} بمعرّف قديم مختلف — لا كتابة.`); return; }
+        if (same) {
+          const moreComplete = archiveEntryScore89(same) > archiveEntryScore89(entry);
+          const identical = archivePublishedCore(same) === archivePublishedCore(entry);
+          if (!moreComplete && !identical) {
+            try { logAudit("archive_published_refused_diff", `الأسبوع ${pub}`); } catch (_) {}
+            showToast(`توقف: أرشيف سابق للأسبوع ${pub} مختلف عن المنشور وليس أكمل — لا دهس. راجع قبل أي كتابة.`);
+            return;
+          }
+          if (!entry.incompleteNotice || normalizeIncompleteNotice(same.incompleteNotice)) {
+            showToast(`أرشيف الأسبوع ${pub} موجود أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""} — لا كتابة.`);
+            return;
+          }
+          openConfirm("أرشفة الأسبوع المنشور", `يوجد أرشيف سابق أكمل للأسبوع ${pub}. سيُدمج فيه وسم النقص فقط، بلا تغيير أي قيمة أو موعد وبلا انتقال رقم. هل أنت متأكد؟`, async () => {
+            const before = JSON.parse(JSON.stringify(existing));
+            same.incompleteNotice = entry.incompleteNotice;
+            if (!saveWeeklyArchiveList(existing)) { showToast("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
+            const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
+            if (ok === false) { saveWeeklyArchiveList(before); showToast("لم يؤكد الخادم دمج الوسم — أُعيد الأرشيف محلياً، تحقق قبل إعادة المحاولة."); return; }
+            logAudit("archive_published_notice_merge", `الأسبوع ${pub}`);
+            renderAll();
+            showToast(`دُمج وسم النقص في أرشيف الأسبوع ${pub} الأكمل وحُفظ في السحابة، بلا دهس قيم.`);
+          });
+          return;
+        }
+        if (existing.length >= 52) { showToast("توقف: الأرشيف ممتلئ (52) — لا إنشاء يفيض."); return; }
+        openConfirm("أرشفة الأسبوع المنشور", `سيُنشأ أرشيف الأسبوع ${pub} من النتائج المنشورة${noticeTxt}، بلا مواعيد وبلا انتقال رقم التحرير ${cur} وبلا تغيير قيم. هل أنت متأكد؟`, async () => {
+          if (!autoBackup(`قبل أرشفة المنشور ${pub}`)) { showToast("تعذّرت النسخة الاحتياطية — أُلغيت الأرشفة."); return; }
+          const before = JSON.parse(JSON.stringify(existing));
+          if (!saveWeeklyArchiveList([entry, ...existing])) { showToast("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
+          const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
+          if (ok === false) { saveWeeklyArchiveList(before); showToast("لم يؤكد الخادم الأرشفة — أُعيد الأرشيف محلياً، تحقق قبل إعادة المحاولة."); return; }
+          logAudit("archive_published", `الأسبوع ${pub}`);
+          renderAll();
+          showToast(`أُرشف الأسبوع المنشور ${pub}${noticeTxt} وحُفظ في السحابة.`);
+        });
+      }
       function zeroCockpitNoArchive() {
         if (currentRole !== "COL1") return;
         if (isFrozen()) { showToast("الموقع مجمّد — التصفير متوقف مؤقتاً."); return; }
@@ -17831,8 +17922,8 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
 
         if (badge) badge.textContent = currentRole === "VIEWER" && !isViewingArchive()
           ? `نتائج الأسبوع ${wNum} المنشورة ▾`
-          : `الأسبوع ${wNum}${isViewingArchive() ? " (أرشيف)" : ""} ▾`;
-        if (heading) heading.textContent = `جدول متابعة مهام رتب الإشراف — الأسبوع ${wNum}`;
+          : isViewingArchive() ? `الأسبوع ${wNum} (أرشيف) ▾` : `تحرير الأسبوع ${wNum} ▾`;
+        if (heading) heading.textContent = `جدول متابعة مهام رتب الإشراف — ${currentRole !== "VIEWER" && !isViewingArchive() ? "تحرير " : ""}الأسبوع ${wNum}`;
         if (sel) {
           // v1.3.9 (Phase 3, A28): options are availableWeeks ∪ archive
           // week numbers, so weeks 1–4 (archive-only) are reachable.
@@ -18287,7 +18378,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         if (freezeBtn) freezeBtn.classList.toggle("hidden", !isCol1);
         const weekPermitBtn = document.getElementById("drawerWeekPermitBtn");
         if (weekPermitBtn) weekPermitBtn.classList.toggle("hidden", !isCol1);
-        ["drawerIncompleteBtn","drawerZeroCockpitBtn"].forEach((id) => { const b = document.getElementById(id); if (b) b.classList.toggle("hidden", !isCol1); });
+        ["drawerIncompleteBtn","drawerZeroCockpitBtn","drawerArchivePublishedBtn"].forEach((id) => { const b = document.getElementById(id); if (b) b.classList.toggle("hidden", !isCol1); });
         if (monitorBtn) monitorBtn.classList.toggle("hidden", !isCol1);
         if (auditLogBtn) auditLogBtn.classList.toggle("hidden", !isCol1);
         if (backupsBtn) backupsBtn.classList.toggle("hidden", !isCol1);
@@ -18748,6 +18839,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         });
         document.getElementById("drawerIncompleteBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("وسم نقص الأسبوع المنشور", () => toggleIncompleteNotice()); });
         document.getElementById("drawerZeroCockpitBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("تصفير قمرة الأسبوع الحالي بلا أرشفة", () => zeroCockpitNoArchive()); });
+        document.getElementById("drawerArchivePublishedBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek()); });
         document.getElementById("drawerRolloverBtn")?.addEventListener("click", () => {
           closeDrawer();
           if (currentRole !== "COL1") return;
@@ -18922,10 +19014,16 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           const _hd = document.getElementById("heroDiscord");
           if (_hd) _hd.addEventListener("click", () => { const b = document.getElementById("honorDiscordBtn"); if (b) b.click(); });
           setInterval(() => {
-            const wb = document.getElementById("weekNumberBadge");
-            const digits = wb ? (wb.textContent.match(/\d+/) || ["—"])[0] : "—";
-            const cw = document.getElementById("heroCrumbWeek"); if (cw) cw.textContent = digits;
-            const wn = document.getElementById("heroWeekNum"); if (wn) wn.textContent = digits;
+            const _pubW = hasPublishedResults() ? (Number(publishedSnapshot.weekNumber) || 0) : 0;
+            const _curW = Number(appState.currentWeek) || 0;
+            let _heroW = _curW || "—", _heroSuffix = _curW ? " (تحرير)" : "";
+            if (viewingWeek != null) { _heroW = viewingWeek; _heroSuffix = " (أرشيف)"; }
+            else if (_pubW && currentRole === "VIEWER") { _heroW = _pubW; _heroSuffix = " المنشورة"; }
+            else if (_pubW && _curW && _pubW !== _curW) { _heroW = _pubW; _heroSuffix = ` المنشورة — تحرير ${_curW}`; }
+            else if (_pubW) { _heroW = _pubW; _heroSuffix = " المنشورة"; }
+            const cw = document.getElementById("heroCrumbWeek"); if (cw) cw.textContent = _heroW;
+            const wn = document.getElementById("heroWeekNum"); if (wn) wn.textContent = _heroW;
+            const ws = document.getElementById("heroWeekSuffix"); if (ws) ws.textContent = _heroSuffix;
             renderSyncStatusBar();
             document.querySelectorAll(".table-wrap").forEach((w) => {
               const c = w.scrollWidth > w.clientWidth + 4;
