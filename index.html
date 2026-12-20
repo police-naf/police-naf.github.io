@@ -8338,9 +8338,10 @@ html body{padding-top:0 !important}
 /* Audit92 stages 2-6 client overlay, merged into production client.
    Pure helpers + guards. Wired below: csvSafe in escapeCsvCell,
    rankDateLabel for the 2001 placeholder, badgeShouldPoll policy
-   (complaints fetch COL1-only). Deliberately NOT wired:
-   clearSensitiveLocal (broad key sweep could delete an unsaved
-   draft) and setDirty (existing isDirty/beforeunload owns it). */
+   (complaints fetch COL1-only). clearSensitiveLocal is wired to
+   logout (P51) behind an unsynced-changes confirm, so an unsaved
+   draft is never swept silently. setDirty stays unwired (existing
+   isDirty/beforeunload owns it). */
 (function (g) {
   'use strict';
   var diag = [];
@@ -8380,12 +8381,28 @@ html body{padding-top:0 !important}
   if (g.addEventListener) g.addEventListener('beforeunload', function (e) {
     if (dirty) { e.preventDefault(); e.returnValue = ''; } // 50
   });
-  // 39/84: logout clears sensitive local keys (caller also signOut+IDB)
+  // P51 (committee 2026-12-20): logout clears sensitive local state.
+  // Allowlist = viewer-comfort prefs + public published copies + login
+  // lockout/attempts (clearing those would be a lockout bypass) +
+  // complaint rate-limit stamps. Everything else under the app
+  // prefixes (one_state_naf_*, glendale_*, naf_*) is removed: live
+  // state, archive, audit, backups, frozen, remembered/session role,
+  // studio flag. Caller awaits signOut first (Auth IDB) and reloads,
+  // so in-memory staff state cannot re-save itself after the sweep.
+  var LOGOUT_KEEP = {
+    'glendale_theme_pref_v1': 1, 'naf_page_v21': 1, 'naf_perf_choice': 1,
+    'naf_scroll_v21': 1, 'naf_complaint_times': 1,
+    'one_state_naf_officer_names_pinned_v1': 1,
+    'one_state_naf_login_lock_v1': 1, 'one_state_naf_login_attempts_v1': 1,
+    'one_state_naf_week_results_published_v1': 1,
+    'one_state_naf_week_results_published_schedule_v1': 1
+  };
   function clearSensitiveLocal(storage) {
     var n = 0;
     try {
       Object.keys(storage).forEach(function (k) {
-        if (/naf|glendale|session|role|officer|supervisor/i.test(k)) { storage.removeItem(k); n++; }
+        if (LOGOUT_KEEP[k]) return;
+        if (/^(one_state_naf_|glendale_|naf_)/.test(k)) { storage.removeItem(k); n++; }
       });
     } catch (e) { reportError('clearSensitiveLocal', e); }
     return n;
@@ -23464,15 +23481,50 @@ ${cmaOwnOnly ? othersHtml : `
           btn.textContent = show ? "إخفاء الرمز" : "إظهار الرمز";
         });
 
-        document.getElementById("logoutBtn")?.addEventListener("click", () => {
+        document.getElementById("logoutBtn")?.addEventListener("click", async () => {
+          // P51: never sweep an unsynced draft silently — the leader
+          // decides; cancelling keeps the session and the local state.
+          if (isDirty || hasUnsyncedChanges || pendingCloudSync) {
+            const ok = window.confirm("توجد تغييرات لم يؤكدها الخادم بعد. الخروج الآن سيمسح الحالة المحلية على هذا الجهاز وقد تضيع. متابعة الخروج؟");
+            if (!ok) return;
+          }
           currentRole = "VIEWER";
-          saveSessionRole("VIEWER");
-          try { if (window.__nafAuth && typeof window.__nafAuth.signOut === "function") window.__nafAuth.signOut(); } catch (_) {}
+          // Wait for signOut and verify it actually landed before
+          // claiming logout (P25/P51); offline failure is announced,
+          // local state is still swept either way.
+          let signedOut = true;
+          try {
+            if (window.__nafAuth && typeof window.__nafAuth.signOut === "function") {
+              await window.__nafAuth.signOut();
+              const uid = (typeof window.__nafAuth.uid === "function") ? window.__nafAuth.uid() : "";
+              if (uid) signedOut = false;
+            }
+          } catch (_) { signedOut = false; }
           clearRememberedSession();
-          if (activeTab === "officers") { activeTab = "schedule"; saveSessionTab("schedule"); }
-          renderAll();
-          showToast("تم الرجوع إلى وضع المشاهد.");
+          try {
+            if (window.__audit92 && typeof window.__audit92.clearSensitiveLocal === "function") {
+              window.__audit92.clearSensitiveLocal(localStorage);
+              window.__audit92.clearSensitiveLocal(sessionStorage);
+            }
+          } catch (_) {}
+          saveSessionRole("VIEWER");
+          if (activeTab === "officers") { activeTab = "schedule"; }
+          saveSessionTab(activeTab);
+          try { localStorage.setItem("naf_page_v21", activeTab); } catch (_) {}
+          isDirty = false; hasUnsyncedChanges = false; pendingCloudSync = false;
+          if (!signedOut) {
+            try { sessionStorage.setItem("naf_logout_unconfirmed", "1"); } catch (_) {}
+          }
+          // Reload so no in-memory staff state survives into the
+          // viewer session or re-saves itself after the sweep.
+          location.reload();
         });
+        try {
+          if (sessionStorage.getItem("naf_logout_unconfirmed") === "1") {
+            sessionStorage.removeItem("naf_logout_unconfirmed");
+            setTimeout(() => showToast("مُسحت الحالة المحلية، لكن تعذّر تأكيد تسجيل الخروج من الخادم — تحقق من الاتصال."), 600);
+          }
+        } catch (_) {}
         // v6.11.0: the header icon-only logout runs the same logout.
         document.getElementById("headerLogoutBtn")?.addEventListener("click", () => {
           document.getElementById("logoutBtn")?.click();
@@ -26881,47 +26933,77 @@ ${cmaOwnOnly ? othersHtml : `
     } catch (_) { /* rules may not be published yet — stay quiet */ }
   }
   const statusLbl = (s) => s === "resolved" ? "تم الحل" : (s === "read" ? "مقروءة" : "جديدة");
+  // P50 (committee 2026-12-20): every complaint field is untrusted
+  // text in COL1's persistent session. Cards are built with DOM +
+  // textContent only — no innerHTML interpolation of name/role/
+  // category/status/time/text/id, links in text never activate,
+  // and status is whitelisted before it reaches a class name.
+  const safeStatus = (s) => (s === "read" || s === "resolved") ? s : "new";
+  const txt = (v) => (v == null ? "" : String(v));
+  function complaintCard(r) {
+    const st = safeStatus(r && r.status);
+    const card = document.createElement("div");
+    card.className = "naf-complaint";
+    card.dataset.id = txt(r && r.id);
+    const meta = document.createElement("div"); meta.className = "naf-meta";
+    const chipSt = document.createElement("span");
+    chipSt.className = "naf-chip st-" + st; chipSt.textContent = statusLbl(st);
+    const chipCat = document.createElement("span");
+    chipCat.className = "naf-chip"; chipCat.textContent = txt(r && r.category) || "أخرى";
+    const who = document.createElement("span");
+    who.textContent = (txt(r && r.name) || "بدون اسم") + " • " + (txt(r && r.role) || "VIEWER");
+    const when = document.createElement("span");
+    when.setAttribute("dir", "auto"); when.style.unicodeBidi = "isolate";
+    when.textContent = txt(r && r.createdAtIso).slice(0, 16).replace("T", " ");
+    meta.append(chipSt, chipCat, who, when);
+    const body = document.createElement("div");
+    body.className = "naf-text"; body.textContent = txt(r && r.text);
+    const row = document.createElement("div"); row.className = "naf-row";
+    const acts = [];
+    if (st === "new") acts.push(["read", "تعليم كمقروءة"]);
+    if (st !== "resolved") acts.push(["resolved", "تم الحل"]);
+    if (role() === "COL1") acts.push(["delete", "حذف"]);
+    acts.forEach(([act, label]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.dataset.act = act; b.textContent = label;
+      b.addEventListener("click", async () => {
+        const id = card.dataset.id;
+        b.disabled = true;
+        try {
+          const { db, fs } = await cloud();
+          if (act === "delete") await fs.deleteDoc(fs.doc(db, "complaints", id));
+          else await fs.updateDoc(fs.doc(db, "complaints", id), { status: act });
+          await renderInbox(); refreshBadge();
+        } catch (e) {
+          const err = $("nafInboxErr");
+          err.textContent = "تعذّر تنفيذ الإجراء — تحقق من الصلاحية والاتصال.";
+          err.classList.add("show"); b.disabled = false;
+        }
+      });
+      row.appendChild(b);
+    });
+    card.append(meta, body, row);
+    return card;
+  }
   async function renderInbox() {
     const list = $("nafInboxList"), err = $("nafInboxErr");
     err.classList.remove("show");
-    list.innerHTML = '<div class="naf-empty">جاري التحميل…</div>';
+    const empty = (t) => {
+      const d = document.createElement("div");
+      d.className = "naf-empty"; d.textContent = t;
+      list.replaceChildren(d);
+    };
+    empty("جاري التحميل…");
     let rows;
     try { rows = await fetchComplaints(); }
     catch (e) {
-      list.innerHTML = "";
+      list.replaceChildren();
       err.textContent = "تعذّر تحميل الشكاوى — قد لا تكون قواعد الوصول منشورة بعد.";
       err.classList.add("show");
       return;
     }
-    if (!rows.length) { list.innerHTML = '<div class="naf-empty">لا شكاوى واردة بعد.</div>'; return; }
-    list.innerHTML = rows.map((r) => `
-      <div class="naf-complaint" data-id="${esc(r.id)}">
-        <div class="naf-meta">
-          <span class="naf-chip st-${esc(r.status || "new")}">${statusLbl(r.status)}</span>
-          <span class="naf-chip">${esc(r.category || "أخرى")}</span>
-          <span>${esc(r.name || "بدون اسم")} • ${esc(r.role || "VIEWER")}</span>
-          <span dir="auto" style="unicode-bidi:isolate;">${esc(String(r.createdAtIso || "").slice(0, 16).replace("T", " "))}</span>
-        </div>
-        <div class="naf-text">${esc(r.text || "")}</div>
-        <div class="naf-row">
-          ${r.status === "new" ? '<button type="button" data-act="read">تعليم كمقروءة</button>' : ""}
-          ${r.status !== "resolved" ? '<button type="button" data-act="resolved">تم الحل</button>' : ""}
-          ${role() === "COL1" ? '<button type="button" data-act="delete">حذف</button>' : ""}
-        </div>
-      </div>`).join("");
-    list.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", async () => {
-      const id = b.closest(".naf-complaint").dataset.id;
-      b.disabled = true;
-      try {
-        const { db, fs } = await cloud();
-        if (b.dataset.act === "delete") await fs.deleteDoc(fs.doc(db, "complaints", id));
-        else await fs.updateDoc(fs.doc(db, "complaints", id), { status: b.dataset.act });
-        await renderInbox(); refreshBadge();
-      } catch (e) {
-        err.textContent = "تعذّر تنفيذ الإجراء — تحقق من الصلاحية والاتصال.";
-        err.classList.add("show"); b.disabled = false;
-      }
-    }));
+    if (!rows.length) { empty("لا شكاوى واردة بعد."); return; }
+    list.replaceChildren(...rows.map(complaintCard));
   }
   inboxFab.addEventListener("click", () => { openBack(inboxBack); renderInbox(); });
   refreshBadge();
