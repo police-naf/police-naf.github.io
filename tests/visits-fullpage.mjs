@@ -1,0 +1,15 @@
+import fs from 'fs';
+const s=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+let p=0,f=0;const ok=(c,n)=>{c?p++:f++;console.log((c?'PASS ':'FAIL ')+n)};
+ok(s.includes('nvp-exit')&&s.includes('>خروج</button>'),'exit button labeled خروج');
+ok(!s.includes('إحصاء البلدان بدأ'),'no start-date explanation');
+ok(!s.includes('البلد تقريبي من المنطقة الزمنية'),'no approximate-country explanation');
+ok(s.includes('height:100dvh'),'full page height');
+ok(s.includes('.nvp-body{flex:1;overflow-y:auto'),'single scroll body');
+ok(s.includes("document.body.style.overflow = 'hidden'"),'body scroll locked');
+ok(s.includes('prevBodyOverflow'),'scroll restored on exit');
+ok(s.includes("if (role() !== 'COL1') return;\n    var p = ensurePanel();"),'COL1 only open');
+ok(s.includes('آخر 7 أيام')&&s.includes('البلدان — منذ التفعيل')&&s.includes('البلدان — اليوم'),'sections kept');
+ok(s.includes('المجموع الكلي')&&s.includes('اليوم (بتوقيت الجزائر)'),'total+today kept');
+ok((s.match(/>تحديث<\/button>/g)||[]).length===1,'one refresh button');
+console.log(`RESULT ${p}/${p+f}`);process.exit(f?1:0);

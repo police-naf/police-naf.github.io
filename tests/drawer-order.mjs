@@ -34,7 +34,7 @@ t('click opens panel', html.includes("if (role() === 'COL1') openVisitsPanel()")
 t('panel COL1 only', html.includes("function openVisitsPanel() {\n    if (role() !== 'COL1') return;"));
 t('panel 7 days + countries', html.includes('آخر 7 أيام') && html.includes('البلدان — منذ التفعيل')
   && html.includes('البلدان — اليوم'));
-t('no backfill declared', html.includes('لا تُوزَّع رجعياً'));
+t('no explanation note', !html.includes('إحصاء البلدان بدأ'));
 t('timezone country, no IP API', html.includes('TZ_COUNTRY')
   && !html.includes('ipwho.is') && !html.includes('ipapi.co'));
 t('geo kill switch', html.includes("get('visit_geo') === '0'"));
