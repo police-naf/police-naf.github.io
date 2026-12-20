@@ -4965,13 +4965,18 @@ body.theme-dark td.naf-hl-cell { background:rgba(247,164,29,.28) !important; }
 </style>
 <style id="sup-date-header-v13">
 /* single clean rank date under supervisor name: no label, no frame */
-body .sup-rankdate{display:block;width:100%;box-sizing:border-box;background:none;border:none;
-  padding:1px 2px;margin:0;font:inherit;font-size:.72rem;font-weight:700;color:var(--text-muted);
-  text-align:start;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
-body button.sup-rankdate{cursor:pointer;border-radius:6px}
-body button.sup-rankdate:hover,body button.sup-rankdate:focus-visible{color:var(--accent);background:var(--accent-soft);outline:none}
+body .sup-rankdate{position:relative;display:block;width:100%;box-sizing:border-box;background:none;border:none;
+  padding:2px;margin:0;font:inherit;font-size:.78rem;font-weight:800;
+  text-align:center;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.02em}
+body label.sup-rankdate{cursor:pointer;border-radius:6px;min-height:24px}
+body .sup-rankdate.is-empty{color:#dc2626}
+body .sup-rankdate.is-set{color:#16a34a}
+body.theme-dark .sup-rankdate.is-empty{color:#f87171}
+body.theme-dark .sup-rankdate.is-set{color:#4ade80}
+body .sup-rankdate-ro{color:#9aa3ad}
+body label.sup-rankdate:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 body .sup-addedat{font-size:.64rem;color:var(--text-muted);font-weight:600;padding:0 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
-body .sup-rankdate-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:none;padding:0;margin:0}
+body .sup-rankdate-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;padding:0;margin:0;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent;color:transparent;font-size:16px}
 body table.sup-table td.sticky-name-col{position:relative;overflow:hidden}
 /* header strip: fully opaque, one solid band, strong bottom edge */
 body .table-wrap table.sup-table thead th,body .table-wrap table.off-table thead th{
@@ -19986,9 +19991,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
                     style="width:104px;min-width:96px;max-width:116px;padding:4px 6px;min-height:30px;font-size:0.76rem;font-weight:800;"
                   />
                 ` : escapeHtml(row.name)}
-                ${(() => { const _rd = /^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? row.rankDate : "2001-01-01"; const _disp = (_rd === "2001-01-01" && window.__audit92) ? window.__audit92.rankDateLabel("01-01-2001") : (_rd.slice(8,10) + "-" + _rd.slice(5,7) + "-" + _rd.slice(0,4)); const _ad = /^\d{4}-\d{2}-\d{2}$/.test(row.addedAt || "") ? row.addedAt.slice(8,10) + "-" + row.addedAt.slice(5,7) + "-" + row.addedAt.slice(0,4) : ""; return (editable
-                  ? `<button type="button" class="sup-rankdate" data-rankdate-btn="${row.origIdx}" title="اضغط لتعديل تاريخ الرتبة" aria-label="تاريخ الرتبة ${escapeAttr(_disp)} — اضغط للتعديل">${escapeHtml(_disp)}</button><input type="date" class="sup-rankdate-input" data-rankdate-idx="${row.origIdx}" data-sup-id="${escapeAttr(row.id)}" value="${escapeAttr(_rd)}" title="تاريخ الرتبة" aria-label="تاريخ الرتبة" tabindex="-1" aria-hidden="true" />`
-                  : `<div class="sup-rankdate sup-rankdate-ro">${escapeHtml(_disp)}</div>`)
+                ${(() => { const _rd = /^\d{4}-\d{2}-\d{2}$/.test(row.rankDate || "") ? row.rankDate : "2001-01-01"; const _empty = (_rd === "2001-01-01"); const _disp = _empty ? "..-..-...." : (_rd.slice(8,10) + "-" + _rd.slice(5,7) + "-" + _rd.slice(0,4)); const _ad = /^\d{4}-\d{2}-\d{2}$/.test(row.addedAt || "") ? row.addedAt.slice(8,10) + "-" + row.addedAt.slice(5,7) + "-" + row.addedAt.slice(0,4) : ""; return (editable
+                  ? `<label class="sup-rankdate ${_empty ? "is-empty" : "is-set"}" title="اضغط التاريخ لاختياره"><span aria-hidden="true">${escapeHtml(_disp)}</span><input type="date" class="sup-rankdate-input" data-rankdate-idx="${row.origIdx}" data-sup-id="${escapeAttr(row.id)}" value="${_empty ? "" : escapeAttr(_rd)}" aria-label="تاريخ الرتبة ${_empty ? "غير محدد" : escapeAttr(_disp)} — اضغط للاختيار" /></label>`
+                  : `<div class="sup-rankdate sup-rankdate-ro ${_empty ? "is-empty" : ""}">${escapeHtml(_disp)}</div>`)
                   ; })()}
               </td>
               <td>${teamTransferSelect}</td>
@@ -24719,7 +24724,7 @@ ${cmaOwnOnly ? othersHtml : `
                 if (e.type === "change") renderSupervisionTable();
               }
             } else if (target.hasAttribute("data-rankdate-idx")) {
-              if (target.value) sup.rankDate = target.value; else delete sup.rankDate;
+              if (target.value) sup.rankDate = target.value; /* empty change = picker cancel: never erase recorded date */
               markDirty();
               if (e.type === "change") renderSupervisionTable();
             } else if (target.hasAttribute("data-transfer-team-idx")) {
@@ -27784,17 +27789,6 @@ ${cmaOwnOnly ? othersHtml : `
   });
   window.__nafEnh = { hl, placeShare };
 })();
-</script>
-<script id="sup-date-tap-js">
-/* Tap the clean rank date -> native date picker (editable roles only;
-   button is only rendered for them). Change handling stays with the
-   existing data-rankdate-idx branch (autosave). */
-document.addEventListener('click',(e)=>{
-  const b=e.target.closest&&e.target.closest('[data-rankdate-btn]'); if(!b)return;
-  const inp=b.parentElement&&b.parentElement.querySelector('input[data-rankdate-idx]'); if(!inp)return;
-  try{ if(inp.showPicker){inp.showPicker();return;} }catch(_){}
-  inp.style.pointerEvents='auto'; inp.focus(); inp.click();
-},true);
 </script>
 <script id="exciting-empty-v25-js">
 (function(){
@@ -34974,6 +34968,21 @@ body.staff-mode #viewSupervision>.v21-place{display:none!important}
 <script id="honor-remove-staff-js">
 (function(){if(/[?&]honor_staff=0\b/.test(location.search)){var s=document.getElementById("honor-remove-staff-css");if(s)s.remove();}})();
 </script>
+<style id="sup-table-ios-v1">
+/* iPhone/Android supervision table: one scroll box, opaque sticky name+header, no ghost overlap */
+body .table-wrap:has(> table.sup-table){overflow:auto !important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y;max-height:min(78dvh,900px);position:relative;isolation:isolate}
+body table.sup-table{border-collapse:separate;border-spacing:0}
+body table.sup-table thead th{position:sticky;top:0;z-index:6;background:var(--bg-elevated) !important;opacity:1;white-space:normal;overflow-wrap:anywhere}
+body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col{position:sticky;inset-inline-start:0;z-index:5;background:var(--bg-elevated) !important;opacity:1;box-shadow:-6px 0 10px -6px rgba(0,0,0,.45);overflow:hidden}
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col{z-index:7}
+body table.sup-table td.sticky-name-col input[data-name-idx]{max-width:100%;box-sizing:border-box}
+@media(max-width:820px){body table.sup-table td.sticky-name-col,body table.sup-table th.sticky-name-col{min-width:118px;max-width:132px}}
+body .table-wrap:not(.sticky-names-enabled) table.sup-table th.sticky-name-col,
+body .table-wrap:not(.sticky-names-enabled) table.sup-table td.sticky-name-col{position:static !important;box-shadow:none !important}
+html.naf-ios body table.sup-table th.sticky-name-col,
+html.naf-ios body table.sup-table td.sticky-name-col{position:static !important;box-shadow:none !important}
+</style>
 </body>
 
 
