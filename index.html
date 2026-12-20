@@ -7873,6 +7873,29 @@ body.theme-light .muted-text{
 #drawerVisitsCount{margin-inline-start:auto;font-weight:800;font-variant-numeric:tabular-nums;}
 #drawerVisitsToday{display:block;font-size:.72rem;opacity:.75;font-weight:600;}
 @media print{#drawerVisitsBtn{display:none !important;}}
+#drawerVisitsToday bdi{font-variant-numeric:tabular-nums}
+.naf-visits-panel{position:fixed;inset:0;z-index:220;display:flex;align-items:flex-end;justify-content:center;background:rgba(4,5,9,.62);padding:12px}
+.naf-visits-panel.hidden{display:none}
+.nvp-box{background:var(--v-bar,#fff);color:var(--v-text,#0f1628);border-radius:18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+.nvp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nvp-head h2{margin:0;font-size:1.1rem}
+.nvp-close{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:1.1rem;cursor:pointer}
+.nvp-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.nvp-card{border:1px solid rgba(128,128,128,.35);border-radius:14px;padding:12px;text-align:center}
+.nvp-card span{display:block;font-size:.8rem;opacity:.75}
+.nvp-card bdi{font-size:1.5rem;font-weight:900;font-variant-numeric:tabular-nums}
+.nvp-body h3{margin:18px 0 8px;font-size:.95rem}
+.nvp-row{display:flex;align-items:center;gap:10px;min-height:36px}
+.nvp-row>span:first-child{min-width:118px}
+.nvp-bar{flex:1;height:8px;border-radius:99px;background:rgba(128,128,128,.18);overflow:hidden}
+.nvp-bar i{display:block;height:100%;background:#184abe;border-radius:99px}
+.nvp-row bdi{font-variant-numeric:tabular-nums;font-weight:800}
+.nvp-note{font-size:.82rem;line-height:1.8;opacity:.8}
+.nvp-foot{display:flex;align-items:center;gap:12px;margin-top:16px}
+.nvp-refresh{min-height:44px;padding:8px 18px;border-radius:12px;border:1px solid rgba(128,128,128,.4);background:none;color:inherit;font:inherit;font-weight:800;cursor:pointer}
+.nvp-updated{font-size:.78rem;opacity:.7}
+@media print{.naf-visits-panel{display:none !important}}
+
 </style>
 
 <style id="stage94-banner-fix-r1">
@@ -8840,44 +8863,44 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       </div>
       <div class="drawer-group-label">التصفح</div>
       <nav class="drawer-nav">
-        <button type="button" class="drawer-item" data-goto-tab="schedule"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> المواعيد والتدريبات</button>
-        <button type="button" class="drawer-item" data-goto-tab="supervision"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg> رتب الإشراف</button>
-        <button type="button" class="drawer-item" data-goto-tab="teams"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3"/></svg> تقييم الفرق</button>
-        <button type="button" class="drawer-item" data-goto-tab="officers"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4"/></svg> متابعة الضباط</button>
-        <button type="button" class="drawer-item" data-goto-tab="academy"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg> أكاديمية الشرطة</button>
+        <button type="button" class="drawer-item" data-goto-tab="schedule" data-group="browse" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> المواعيد والتدريبات</button>
+        <button type="button" class="drawer-item" data-goto-tab="supervision" data-group="browse" data-order="20"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg> رتب الإشراف</button>
+        <button type="button" class="drawer-item" data-goto-tab="teams" data-group="browse" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3"/></svg> تقييم الفرق</button>
+        <button type="button" class="drawer-item" data-goto-tab="officers" data-group="browse" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4"/></svg> متابعة الضباط</button>
+        <button type="button" class="drawer-item" data-goto-tab="academy" data-group="browse" data-order="50"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg> أكاديمية الشرطة</button>
       </nav>
       <div class="drawer-sep"></div>
       <div class="drawer-group-label">الحساب والطباعة</div>
       <nav class="drawer-nav">
-        <button type="button" class="drawer-item" data-mirror="loginBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 10-10M16 2l3 3"/></svg> تسجيل الدخول</button>
-        <button type="button" class="drawer-item" id="drawerLeaderLoginBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 17c.6-1.7 1.7-2.5 3-2.5s2.4.8 3 2.5M13.5 9h5M13.5 13h5"/></svg> دخول قادة الفرق</button>
-        <button type="button" class="drawer-item" data-mirror="logoutBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg> خروج إلى المشاهد</button>
-        <button type="button" class="drawer-item" data-mirror="printSectionBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> طباعة القسم الحالي</button>
-        <button type="button" class="drawer-item" data-mirror="printBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> طباعة</button>
-        <button type="button" class="drawer-item" data-mirror="archiveBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> الأرشيف والتحميل</button>
-        <button type="button" class="drawer-item" data-mirror="saveBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> حفظ التغييرات</button>
+        <button type="button" class="drawer-item" data-mirror="loginBtn" data-group="account" data-order="20"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 10-10M16 2l3 3"/></svg> تسجيل الدخول</button>
+        <button type="button" class="drawer-item" id="drawerLeaderLoginBtn" data-group="account" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 17c.6-1.7 1.7-2.5 3-2.5s2.4.8 3 2.5M13.5 9h5M13.5 13h5"/></svg> دخول قادة الفرق</button>
+        <button type="button" class="drawer-item" data-mirror="logoutBtn" data-group="account" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg> خروج إلى المشاهد</button>
+        <button type="button" class="drawer-item" data-mirror="printSectionBtn" data-group="tools" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> طباعة القسم الحالي</button>
+        <button type="button" class="drawer-item" data-mirror="printBtn" data-group="tools" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> طباعة</button>
+        <button type="button" class="drawer-item" data-mirror="archiveBtn" data-group="browse" data-order="60"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> الأرشيف والتحميل</button>
+        <button type="button" class="drawer-item" data-mirror="saveBtn" data-group="publish" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> حفظ التغييرات</button>
       </nav>
       <div class="drawer-sep"></div>
       <div class="drawer-group-label">النشر والإجراءات</div>
       <nav class="drawer-nav">
-        <button type="button" class="drawer-item hidden" data-mirror="publishResultsBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg> نشر النتائج الآن</button>
-        <button type="button" class="drawer-item hidden" data-mirror="hideResultsBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 8 10 8a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg> إخفاء النتائج</button>
-        <button type="button" class="drawer-item hidden" data-mirror="stopResultsBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 8h8v8H8z"/></svg> <span id="drawerStopResultsLabel">إيقاف عرض النتائج عن المشاهد</span></button>
-        <button type="button" class="drawer-item hidden" data-mirror="saveWeekArchiveBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> أرشفة الأسبوع الحالي</button>
-        <button type="button" class="drawer-item hidden" id="drawerStudioBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10M8 9l4 4 4-4M5 17h14v4H5z"/></svg> استوديو الإعلام</button>
+        <button type="button" class="drawer-item hidden" data-mirror="publishResultsBtn" data-col-only="1" data-group="publish" data-order="20"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg> نشر النتائج الآن</button>
+        <button type="button" class="drawer-item hidden" data-mirror="hideResultsBtn" data-col-only="1" data-group="publish" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.53 13.53 0 0 0 2 12s3 8 10 8a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20M9.88 9.88a3 3 0 1 0 4.24 4.24"/></svg> إخفاء النتائج</button>
+        <button type="button" class="drawer-item hidden" data-mirror="stopResultsBtn" data-col-only="1" data-group="publish" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 8h8v8H8z"/></svg> <span id="drawerStopResultsLabel">إيقاف عرض النتائج عن المشاهد</span></button>
+        <button type="button" class="drawer-item hidden" data-mirror="saveWeekArchiveBtn" data-col-only="1" data-group="publish" data-order="50"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg> أرشفة الأسبوع الحالي</button>
+        <button type="button" class="drawer-item hidden" id="drawerStudioBtn" data-col-only="1" data-group="publish" data-order="60"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v10M8 9l4 4 4-4M5 17h14v4H5z"/></svg> استوديو الإعلام</button>
       </nav>
       <div class="drawer-sep"></div>
       <button type="button" class="drawer-group-label drawer-adv-toggle" id="drawerAdvToggle" data-col-only="1" aria-expanded="false" aria-controls="drawerAdvNav">أدوات متقدمة <svg class="icon drawer-adv-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <nav class="drawer-nav drawer-adv-nav hidden" id="drawerAdvNav" aria-label="أدوات متقدمة">
-        <button type="button" class="drawer-item hidden" id="drawerRolloverBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> تصفير وبدء أسبوع جديد</button>
-        <button type="button" class="drawer-item" data-mirror="codesBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> إدارة الرموز</button>
-        <button type="button" class="drawer-item" data-mirror="exportBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> تصدير JSON</button>
-        <button type="button" class="drawer-item" data-mirror="importBtn"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> استيراد JSON</button>
-        <button type="button" class="drawer-item hidden" data-mirror="resetBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> إعادة ضبط البيانات</button>
-        <button type="button" class="drawer-item hidden" id="drawerFreezeBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg> تجميد الموقع</button>
-        <button type="button" class="drawer-item hidden" id="drawerMonitorBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg> لوحة المراقبة</button>
-        <button type="button" class="drawer-item hidden" id="drawerAuditLogBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg> سجل التعديلات</button>
-        <button type="button" class="drawer-item hidden" id="drawerBackupsBtn" data-col-only="1"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> مركز الاسترجاع</button>
+        <button type="button" class="drawer-item hidden" id="drawerRolloverBtn" data-col-only="1" data-group="danger" data-order="20"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> تصفير وبدء أسبوع جديد</button>
+        <button type="button" class="drawer-item" data-mirror="codesBtn" data-group="tools" data-order="90"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> إدارة الرموز</button>
+        <button type="button" class="drawer-item" data-mirror="exportBtn" data-col-only="1" data-group="tools" data-order="80"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> تصدير JSON</button>
+        <button type="button" class="drawer-item" data-mirror="importBtn" data-group="danger" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> استيراد JSON</button>
+        <button type="button" class="drawer-item hidden" data-mirror="resetBtn" data-col-only="1" data-group="danger" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> إعادة ضبط البيانات</button>
+        <button type="button" class="drawer-item hidden" id="drawerFreezeBtn" data-col-only="1" data-group="danger" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg> تجميد الموقع</button>
+        <button type="button" class="drawer-item hidden" id="drawerMonitorBtn" data-col-only="1" data-group="tools" data-order="50"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg> لوحة المراقبة</button>
+        <button type="button" class="drawer-item hidden" id="drawerAuditLogBtn" data-col-only="1" data-group="tools" data-order="60"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg> سجل التعديلات</button>
+        <button type="button" class="drawer-item hidden" id="drawerBackupsBtn" data-col-only="1" data-group="tools" data-order="70"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> مركز الاسترجاع</button>
       </nav>
       <div class="drawer-foot">One State • GLENDALE NAF<br />v2.1.0</div>
     </aside>
@@ -28774,7 +28797,7 @@ window.__stage82ComplaintRebuild=true;
     if(!nav)return null;
     btn=document.createElement('button');
     btn.type='button';btn.className='drawer-item';btn.id='drawerComplaintsBtnV2';
-    btn.setAttribute('data-col-only','1');
+    btn.setAttribute('data-col-only','1');btn.setAttribute('data-group','tools');btn.setAttribute('data-order','10');
     btn.innerHTML='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg> الشكاوى الواردة <span id="drawerComplaintsBadgeV2"></span>';
     btn.addEventListener('click',function(){
       if(role()!=='COL1')return;
@@ -28916,7 +28939,7 @@ window.__stage85NameColOnly=true;
 window.__stage87VisitCounter = true;
 (function () {
   var ALLOWED = { COL1: 1, COL2: 1, CMA1: 1, CMA2: 1, FBI1: 1, FBI2: 1, SOF1: 1, SOF2: 1, SWAT1: 1, SWAT2: 1, FTO1: 1, FTO2: 1 };
-  var authFired = false, authRole = null, counted = false, lastFetch = 0, drawerWasOpen = false;
+  var authFired = false, authRole = null, counted = false, lastFetch = 0, drawerWasOpen = false, lastCounts = null;
 
   function dayId(d) {
     try {
@@ -28962,6 +28985,46 @@ window.__stage87VisitCounter = true;
     return cloudP;
   }
 
+
+  /* Country detail (owner order 2026-12-20): approximate country from
+     the device time zone only. No IP leaves the device, no third
+     party, no stored identifier: two aggregate counters per opening
+     (all-time + today) in site_visits_geo, read by COL1 only.
+     Countries start at activation; earlier visits have no country
+     and are never back-filled. ?visit_geo=0 stops geo writes. */
+  var GEO_SINCE = '2026-12-20';
+  var TZ_COUNTRY = {
+    'Africa/Algiers':'DZ','Africa/Tunis':'TN','Africa/Casablanca':'MA','Africa/Tripoli':'LY',
+    'Africa/Cairo':'EG','Africa/Khartoum':'SD','Africa/Nouakchott':'MR','Africa/Lagos':'NG',
+    'Africa/Accra':'GH','Africa/Dakar':'SN','Africa/Abidjan':'CI','Africa/Bamako':'ML',
+    'Asia/Riyadh':'SA','Asia/Dubai':'AE','Asia/Qatar':'QA','Asia/Kuwait':'KW','Asia/Muscat':'OM',
+    'Asia/Bahrain':'BH','Asia/Baghdad':'IQ','Asia/Beirut':'LB','Asia/Damascus':'SY',
+    'Asia/Amman':'JO','Asia/Jerusalem':'PS','Asia/Hebron':'PS','Asia/Aden':'YE','Asia/Istanbul':'TR',
+    'Europe/Istanbul':'TR','Asia/Tehran':'IR','Asia/Karachi':'PK','Asia/Kolkata':'IN',
+    'Asia/Dhaka':'BD','Asia/Jakarta':'ID','Asia/Kuala_Lumpur':'MY','Asia/Singapore':'SG',
+    'Asia/Shanghai':'CN','Asia/Tokyo':'JP','Asia/Seoul':'KR',
+    'Europe/Paris':'FR','Europe/Brussels':'BE','Europe/Madrid':'ES','Europe/Rome':'IT',
+    'Europe/Berlin':'DE','Europe/Amsterdam':'NL','Europe/London':'GB','Europe/Dublin':'IE',
+    'Europe/Lisbon':'PT','Europe/Zurich':'CH','Europe/Vienna':'AT','Europe/Stockholm':'SE',
+    'Europe/Oslo':'NO','Europe/Copenhagen':'DK','Europe/Helsinki':'FI','Europe/Warsaw':'PL',
+    'Europe/Prague':'CZ','Europe/Budapest':'HU','Europe/Bucharest':'RO','Europe/Sofia':'BG',
+    'Europe/Athens':'GR','Europe/Moscow':'RU','Europe/Kyiv':'UA','Europe/Kiev':'UA',
+    'America/New_York':'US','America/Chicago':'US','America/Denver':'US','America/Phoenix':'US',
+    'America/Los_Angeles':'US','America/Anchorage':'US','Pacific/Honolulu':'US',
+    'America/Toronto':'CA','America/Vancouver':'CA','America/Mexico_City':'MX',
+    'America/Bogota':'CO','America/Lima':'PE','America/Santiago':'CL',
+    'America/Argentina/Buenos_Aires':'AR','America/Sao_Paulo':'BR',
+    'Australia/Sydney':'AU','Australia/Perth':'AU','Pacific/Auckland':'NZ','Africa/Johannesburg':'ZA'
+  };
+  function countryCode() {
+    try {
+      if (new URLSearchParams(location.search).get('visit_geo') === '0') return null;
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      return TZ_COUNTRY[tz] || 'ZZ';
+    } catch (e) { return 'ZZ'; }
+  }
+  window.__stage87CountryCode = countryCode;
+
   /* count this opening exactly once (official host only) */
   async function countVisit() {
     if (counted) return; counted = true;
@@ -28973,6 +29036,13 @@ window.__stage87VisitCounter = true;
         { count: fs.increment(1), updatedAt: now }, { merge: true });
       batch.set(fs.doc(c.db, 'site_visits', dayId()),
         { count: fs.increment(1), updatedAt: now }, { merge: true });
+      var cc = countryCode();
+      if (cc) {
+        batch.set(fs.doc(c.db, 'site_visits_geo', 'all_' + cc),
+          { scope: 'all', cc: cc, day: dayId(), count: fs.increment(1), updatedAt: now }, { merge: true });
+        batch.set(fs.doc(c.db, 'site_visits_geo', dayId() + '_' + cc),
+          { scope: 'day', cc: cc, day: dayId(), count: fs.increment(1), updatedAt: now }, { merge: true });
+      }
       await batch.commit();
       lastFetch = 0; /* COL1 sees his own opening included */
     } catch (e) { /* silent: counting must never disturb the site */ }
@@ -28990,11 +29060,12 @@ window.__stage87VisitCounter = true;
     btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'drawer-item'; btn.id = 'drawerVisitsBtn';
     btn.setAttribute('data-col-only', '1');
+    btn.setAttribute('data-group', 'tools'); btn.setAttribute('data-order', '20');
     btn.title = 'عدد مرات فتح الموقع — يظهر لك وحدك، اضغط للتحديث';
     btn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
-      + '<span>زيارات الموقع<span id="drawerVisitsToday"></span></span>'
-      + '<span id="drawerVisitsCount">…</span>';
-    btn.addEventListener('click', function () { if (role() === 'COL1') fetchCounts(true); });
+      + '<span class="visits-label">زيارات الموقع'
+      + '<span id="drawerVisitsToday">المجموع <bdi dir="ltr" id="drawerVisitsCount">…</bdi> • اليوم <bdi dir="ltr" id="drawerVisitsTodayCount">…</bdi></span></span>';
+    btn.addEventListener('click', function () { if (role() === 'COL1') openVisitsPanel(); });
     var inbox = document.getElementById('drawerComplaintsBtnV2');
     if (inbox && inbox.parentElement === nav) nav.insertBefore(btn, inbox.nextSibling);
     else nav.insertBefore(btn, nav.firstChild);
@@ -29014,13 +29085,144 @@ window.__stage87VisitCounter = true;
       var total = snaps[0].exists() ? (snaps[0].data().count || 0) : 0;
       var today = snaps[1].exists() ? (snaps[1].data().count || 0) : 0;
       var el = document.getElementById('drawerVisitsCount');
-      var td = document.getElementById('drawerVisitsToday');
-      if (el) el.textContent = String(total);
-      if (td) td.textContent = 'اليوم: ' + today;
+      var td = document.getElementById('drawerVisitsTodayCount');
+      if (el) el.textContent = total.toLocaleString('en-US');
+      if (td) td.textContent = today.toLocaleString('en-US');
+      lastCounts = { total: total, today: today };
+      try { document.dispatchEvent(new CustomEvent('naf-visits-updated', { detail: lastCounts })); } catch (e) {}
     } catch (e) {
       var el2 = document.getElementById('drawerVisitsCount');
       if (el2 && el2.textContent === '…') el2.textContent = '—';
     }
+  }
+
+  /* ---- visits detail panel (COL1 only, on click) ---- */
+  var panelCache = null, panelCacheAt = 0;
+  function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function countryName(cc) {
+    if (cc === 'ZZ') return 'غير معروف / أخرى';
+    try { return new Intl.DisplayNames(['ar'], { type: 'region' }).of(cc) || cc; }
+    catch (e) { return cc; }
+  }
+  function flagEmoji(cc) {
+    if (!/^[A-Z]{2}$/.test(cc) || cc === 'ZZ') return '';
+    return String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
+  }
+  function ensurePanel() {
+    var p = document.getElementById('nafVisitsPanel');
+    if (p) return p;
+    p = document.createElement('div');
+    p.id = 'nafVisitsPanel'; p.className = 'naf-visits-panel hidden';
+    p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
+    p.setAttribute('aria-label', 'تفاصيل زيارات الموقع');
+    p.innerHTML = '<div class="nvp-box">'
+      + '<div class="nvp-head"><h2>زيارات الموقع — التفاصيل</h2>'
+      + '<button type="button" class="nvp-close" aria-label="إغلاق">✕</button></div>'
+      + '<div class="nvp-body"><p class="nvp-note">جاري التحميل…</p></div>'
+      + '<div class="nvp-foot"><button type="button" class="nvp-refresh">تحديث</button>'
+      + '<span class="nvp-updated"></span></div></div>';
+    document.body.appendChild(p);
+    p.querySelector('.nvp-close').addEventListener('click', closeVisitsPanel);
+    p.addEventListener('click', function (e) { if (e.target === p) closeVisitsPanel(); });
+    p.querySelector('.nvp-refresh').addEventListener('click', function () { loadPanel(true); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !p.classList.contains('hidden')) closeVisitsPanel();
+    });
+    return p;
+  }
+  function closeVisitsPanel() {
+    var p = document.getElementById('nafVisitsPanel');
+    if (p) p.classList.add('hidden');
+  }
+  function openVisitsPanel() {
+    if (role() !== 'COL1') return;
+    var p = ensurePanel();
+    p.classList.remove('hidden');
+    var c = p.querySelector('.nvp-close'); if (c) c.focus();
+    loadPanel(false);
+  }
+  window.__stage87OpenVisitsPanel = openVisitsPanel;
+  function dayOffset(n) {
+    var d = new Date(); d.setDate(d.getDate() - n); return dayId(d);
+  }
+  async function loadPanel(force) {
+    var p = ensurePanel(), body = p.querySelector('.nvp-body');
+    if (!force && panelCache && Date.now() - panelCacheAt < 300000) { renderPanel(panelCache); return; }
+    if (force && panelCache && Date.now() - panelCacheAt < 60000) { renderPanel(panelCache); return; }
+    body.innerHTML = '<p class="nvp-note">جاري التحميل…</p>';
+    try {
+      var c = await cloud(), fs = c.fs;
+      var days = [0,1,2,3,4,5,6].map(dayOffset);
+      var reads = [fs.getDoc(fs.doc(c.db, 'site_visits', 'counter'))]
+        .concat(days.map(function (d) { return fs.getDoc(fs.doc(c.db, 'site_visits', d)); }));
+      var snaps = await Promise.all(reads);
+      var geoAll = [], geoToday = [];
+      try {
+        var qAll = await fs.getDocs(fs.query(fs.collection(c.db, 'site_visits_geo'),
+          fs.where('scope', '==', 'all')));
+        qAll.forEach(function (d) { geoAll.push(d.data()); });
+        var qDay = await fs.getDocs(fs.query(fs.collection(c.db, 'site_visits_geo'),
+          fs.where('day', '==', days[0]), fs.where('scope', '==', 'day')));
+        qDay.forEach(function (d) { geoToday.push(d.data()); });
+      } catch (e) { /* geo rules not live yet: panel still shows totals */ }
+      panelCache = {
+        total: snaps[0].exists() ? (snaps[0].data().count || 0) : 0,
+        days: days.map(function (d, i) {
+          return { day: d, count: snaps[i + 1].exists() ? (snaps[i + 1].data().count || 0) : null };
+        }),
+        geoAll: geoAll, geoToday: geoToday, at: new Date()
+      };
+      panelCacheAt = Date.now();
+      renderPanel(panelCache);
+    } catch (e) {
+      body.innerHTML = '<p class="nvp-note">تعذّر تحميل التفاصيل الآن. حاول لاحقاً.</p>';
+    }
+  }
+  function geoList(rows) {
+    var sorted = rows.slice().sort(function (a, b) { return (b.count || 0) - (a.count || 0); });
+    var sum = sorted.reduce(function (a, r) { return a + (r.count || 0); }, 0);
+    if (!sum) return '<p class="nvp-note">لا بيانات بلدان بعد.</p>';
+    var top = sorted.slice(0, 10), rest = sorted.slice(10)
+      .reduce(function (a, r) { return a + (r.count || 0); }, 0);
+    var html = top.map(function (r) {
+      var pct = Math.round((r.count || 0) * 1000 / sum) / 10;
+      return '<div class="nvp-row"><span>' + flagEmoji(r.cc) + ' ' + countryName(r.cc)
+        + ' <small>(' + r.cc + ')</small></span>'
+        + '<span class="nvp-bar"><i style="width:' + Math.max(2, pct) + '%"></i></span>'
+        + '<bdi dir="ltr">' + fmt(r.count) + '</bdi><small>' + pct + '٪</small></div>';
+    }).join('');
+    if (rest) html += '<div class="nvp-row"><span>بلدان أخرى</span><span class="nvp-bar"></span>'
+      + '<bdi dir="ltr">' + fmt(rest) + '</bdi><small>'
+      + (Math.round(rest * 1000 / sum) / 10) + '٪</small></div>';
+    return html;
+  }
+  function renderPanel(d) {
+    var p = ensurePanel(), body = p.querySelector('.nvp-body');
+    var today = d.days[0].count;
+    var maxDay = Math.max.apply(null, d.days.map(function (x) { return x.count || 0; }).concat([1]));
+    var knownAll = d.geoAll.reduce(function (a, r) { return a + (r.count || 0); }, 0);
+    body.innerHTML =
+      '<div class="nvp-cards">'
+      + '<div class="nvp-card"><span>المجموع الكلي</span><bdi dir="ltr">' + fmt(d.total) + '</bdi></div>'
+      + '<div class="nvp-card"><span>اليوم (بتوقيت الجزائر)</span><bdi dir="ltr">'
+      + (today === null ? '—' : fmt(today)) + '</bdi></div></div>'
+      + '<h3>آخر 7 أيام</h3>'
+      + d.days.map(function (x) {
+          return '<div class="nvp-row"><span><bdi dir="ltr">' + x.day + '</bdi></span>'
+            + '<span class="nvp-bar"><i style="width:'
+            + (x.count === null ? 0 : Math.max(2, x.count * 100 / maxDay)) + '%"></i></span>'
+            + (x.count === null ? '<small>لم يُسجَّل</small>' : '<bdi dir="ltr">' + fmt(x.count) + '</bdi>')
+            + '</div>';
+        }).join('')
+      + '<h3>البلدان — منذ التفعيل</h3>'
+      + '<p class="nvp-note">إحصاء البلدان بدأ في ' + GEO_SINCE
+      + '؛ الزيارات قبله بلا بلد ولا تُوزَّع رجعياً. معروف البلد: <bdi dir="ltr">'
+      + fmt(knownAll) + '</bdi> زيارة. البلد تقريبي من المنطقة الزمنية للجهاز، '
+      + 'لا جنسية ولا إقامة مؤكدة.</p>'
+      + geoList(d.geoAll)
+      + '<h3>البلدان — اليوم</h3>' + geoList(d.geoToday);
+    var up = p.querySelector('.nvp-updated');
+    if (up) up.textContent = 'آخر تحديث: ' + d.at.toLocaleTimeString('ar-DZ');
   }
 
   function sync() {
@@ -30150,32 +30352,52 @@ function sheetItem(label,iconSvg,onClick){
  return b;
 }
 function buildSheet(){
- var body=$(".v230-sheet-body",sheet);body.innerHTML="";
- var browse=[],tools=[],seen={};
+ var body=$(".nu-sheet-body",sheet);body.innerHTML="";
+ var r=role();
+ $(".nu-sheet-sub",sheet).textContent=r?("أنت مسجّل دخولك بصلاحية "+r):"القائمة";
+ /* Owner order 2026-12-20: professional grouping, one source of
+    order (data-group/data-order on the drawer items). No button or
+    permission removed; visibility rules unchanged. */
+ var groups={browse:[],publish:[],tools:[],account:[],danger:[]},seen={};
+ function push(group,order,item){(groups[group]||groups.tools).push({o:order||999,i:item})}
  $$("#drawer .drawer-item").forEach(function(el){
   var goto=el.getAttribute("data-goto-tab");
-  if(goto&&{schedule:1,teams:1,academy:1}[goto])return; /* 154: no repeat of bottom bar */
+  if(goto&&{schedule:1,teams:1,academy:1}[goto])return; /* in bottom bar */
+  if(splitRole()&&goto&&{supervision:1,officers:1}[goto])return;
   if(el.hasAttribute("data-goto-home"))return;
-  if(!visibleInDrawer(el))return;
-  var label=(el.textContent||"").replace(/\s+/g," ").trim();if(!label||seen[label])return;seen[label]=1;
+  if(!itemVisible(el))return;
+  var key=el.id||el.getAttribute("data-mirror")||goto||(el.textContent||"").trim();
+  if(!key||seen[key])return;seen[key]=1;
+  var label=(el.textContent||"").replace(/\s+/g," ").trim();
+  if(el.id==="drawerVisitsBtn"){
+   var tc=document.getElementById("drawerVisitsCount"),td=document.getElementById("drawerVisitsTodayCount");
+   label="زيارات الموقع — المجموع "+(tc?tc.textContent:"…")+" • اليوم "+(td?td.textContent:"…");
+  }
+  if(el.id==="drawerComplaintsBtnV2"){
+   var bd=document.getElementById("drawerComplaintsBadgeV2");
+   label="الشكاوى الواردة"+(bd&&bd.textContent.trim()?" ("+bd.textContent.trim()+")":"");
+  }
+  if(!label)return;
   var ic=el.querySelector("svg");var clone=ic?ic.cloneNode(true):null;
   if(clone){clone.setAttribute("width","24");clone.setAttribute("height","24")}
   var item=sheetItem(label,clone,function(){el.click()});
-  (goto||/أرشيف|أسابيع/.test(label)?browse:tools).push(item);
+  item.dataset.sheetKey=key;
+  push(el.getAttribute("data-group"),parseInt(el.getAttribute("data-order"),10),item);
  });
- /* extras only when the underlying control exists (155) */
- var extra=[["themeToggleBtn","المظهر: فاتح / داكن"],["printBtn","طباعة"],["nafShareBtn","مشاركة ملخص الأسبوع"],["loginBtn","تسجيل الدخول"]];
- extra.forEach(function(x){
-  var el=document.getElementById(x[0]);if(!el||seen[x[1]])return;
-  if(el.classList.contains("hidden")&&x[0]!=="nafShareBtn")return;
-  seen[x[1]]=1;tools.push(sheetItem(x[1],null,function(){el.click()}));
+ [["themeToggleBtn","المظهر: فاتح / داكن","account",10],
+  ["nafShareBtn","مشاركة ملخص الأسبوع","publish",70]].forEach(function(x){
+  var el=document.getElementById(x[0]);if(!el||seen[x[0]]||el.classList.contains("hidden"))return;
+  seen[x[0]]=1;var it=sheetItem(x[1],null,function(){el.click()});it.dataset.sheetKey=x[0];
+  push(x[2],x[3],it);
  });
- [["التصفح والأسابيع",browse],["الحساب والأدوات",tools]].forEach(function(g){
-  if(!g[1].length)return;
-  var h=document.createElement("div");h.className="v230-sheet-group";h.textContent=g[0];body.appendChild(h);
-  g[1].forEach(function(i){body.appendChild(i)});
+ [["browse","التصفح والأسابيع"],["publish","النشر والنتائج"],["tools","الأدوات"],
+  ["account","الحساب"],["danger",null]].forEach(function(g){
+  var list=groups[g[0]].sort(function(a,b){return a.o-b.o});
+  if(!list.length)return;
+  if(g[1]){var h=document.createElement("div");h.className="nu-sheet-group";h.textContent=g[1];body.appendChild(h)}
+  list.forEach(function(x){body.appendChild(x.i)});
  });
- if(!browse.length&&!tools.length)body.innerHTML='<div class="v230-empty">لا عناصر إضافية متاحة للمشاهد حالياً.</div>';
+
 }
 function openSheet(from){
  if(!viewer())return;
@@ -31123,7 +31345,8 @@ body.viewer-mode .btn[data-export-image]:hover{
 </style>
 <script id="owner-fix-75001-js">
 (function(){"use strict";
-var DANGER={"إعادة ضبط البيانات":"سيُعاد ضبط بيانات الأسبوع الحالي إلى الافتراضي. ستُطلب إعادة تأكيد الهوية أولاً، وتُحفظ نسخة احتياطية قبل التنفيذ.",
+var DANGER={"تصفير وبدء أسبوع جديد":"سيُصفَّر جدول الأسبوع الحالي ويبدأ أسبوع جديد. تأكد أن الأسبوع الحالي مؤرشف قبل المتابعة.",
+ "إعادة ضبط البيانات":"سيُعاد ضبط بيانات الأسبوع الحالي إلى الافتراضي. ستُطلب إعادة تأكيد الهوية أولاً، وتُحفظ نسخة احتياطية قبل التنفيذ.",
  "استيراد JSON":"سيُستبدل محتوى البيانات الحالي بمحتوى ملف JSON الذي تختاره. تحقق من الملف قبل المتابعة.",
  "تجميد الموقع":"سيتوقف الحفظ والنشر على الموقع حتى إلغاء التجميد. لن تُحذف أي بيانات.",
  "إلغاء تجميد الموقع":"سيعود الحفظ والنشر على الموقع فوراً."};
