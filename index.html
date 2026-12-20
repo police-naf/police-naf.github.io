@@ -17769,6 +17769,23 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         });
         return { keptConflicts, unmergedFilled };
       }
+      // Guard for scoped fill: every FILLED archive team box (and a filled
+      // generalNote) must survive byte-identical in the merged entry; only
+      // empty boxes may change. Keys/counts only, never values.
+      function archiveFilledBoxesPreserved(archiveEntry, mergedEntry) {
+        const at = (archiveEntry && archiveEntry.teamEvaluations) || {}, mt = (mergedEntry && mergedEntry.teamEvaluations) || {};
+        let ok = true;
+        Object.keys(at).forEach((tk) => {
+          const a = at[tk] || {}, m = mt[tk] || {};
+          [[a.col, m.col], [a.col2, m.col2],
+           [a.advisors && a.advisors.CMA1, m.advisors && m.advisors.CMA1],
+           [a.advisors && a.advisors.CMA2, m.advisors && m.advisors.CMA2]].forEach(([ab, mb]) => {
+            if (!archiveTeamBoxEmpty(ab) && archiveFillCanon(ab) !== archiveFillCanon(mb)) ok = false;
+          });
+          if (a.generalNote && a.generalNote !== m.generalNote) ok = false;
+        });
+        return ok;
+      }
       function mergeArchiveFill(archiveEntry, publishedEntry, opts) {
         const merged = JSON.parse(JSON.stringify(archiveEntry || {}));
         const pub = publishedEntry || {};
@@ -17832,26 +17849,40 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         // protects an archived COL2 box from a COL2-missing publish).
         if (!merged.teamEvaluations || typeof merged.teamEvaluations !== "object") merged.teamEvaluations = {};
         const boxEmpty = archiveTeamBoxEmpty;
-        // Scoped fill (archive teams fuller, e.g. COL2 present): the teams
-        // loop does not run at all — archive teams stay byte-identical
-        // (incl. __publicAgg), conflicts are recorded, never merged.
-        if (!keepTeams) Object.keys(pub.teamEvaluations || {}).forEach((tk) => {
+        // Scoped fill (filled-vs-filled team conflicts exist): filled
+        // archive boxes stay byte-identical and conflicts are recorded,
+        // never merged — but EMPTY archive boxes still fill from the
+        // published entry. Skipping teams wholesale left archive COL1
+        // boxes at zero while published COL1 was full (owner video
+        // 2026-12-20). A zeroed box with a leftover opinion is NOT empty
+        // and is never filled over. __publicAgg is dropped only on a
+        // team that actually received a box/note (stale aggregate would
+        // override the recomputed score); untouched teams keep it.
+        const filledBoxes = [];
+        Object.keys(pub.teamEvaluations || {}).forEach((tk) => {
           const pt = pub.teamEvaluations[tk] || {};
-          if (!merged.teamEvaluations[tk]) { const c = JSON.parse(JSON.stringify(pt)); delete c.__publicAgg; merged.teamEvaluations[tk] = c; changes++; return; }
+          if (!merged.teamEvaluations[tk]) {
+            const c = JSON.parse(JSON.stringify(pt)); delete c.__publicAgg;
+            merged.teamEvaluations[tk] = c; changes++;
+            [["col", pt.col], ["col2", pt.col2],
+             ["CMA1", pt.advisors && pt.advisors.CMA1], ["CMA2", pt.advisors && pt.advisors.CMA2]]
+              .forEach(([f, pb]) => { if (!boxEmpty(pb)) filledBoxes.push("teams:" + tk + "." + f); });
+            if (!empty(pt.generalNote)) filledBoxes.push("teams:" + tk + ".generalNote");
+            return;
+          }
           const mt = merged.teamEvaluations[tk];
-          [["col", pt.col], ["col2", pt.col2]].forEach(([f, pb]) => {
-            if (boxEmpty(mt[f]) && !boxEmpty(pb)) { mt[f] = JSON.parse(JSON.stringify(pb)); changes++; }
-            else if (!boxEmpty(mt[f]) && !boxEmpty(pb) && archiveFillCanon(mt[f]) !== archiveFillCanon(pb)) conflict("teams", tk + "." + f);
-          });
+          let touched = false;
+          const fillBox = (get, set, f, pb) => {
+            if (boxEmpty(get()) && !boxEmpty(pb)) { set(JSON.parse(JSON.stringify(pb))); changes++; touched = true; filledBoxes.push("teams:" + tk + "." + f); }
+            else if (!keepTeams && !boxEmpty(get()) && !boxEmpty(pb) && archiveFillCanon(get()) !== archiveFillCanon(pb)) conflict("teams", tk + "." + f);
+          };
+          fillBox(() => mt.col, (v) => { mt.col = v; }, "col", pt.col);
+          fillBox(() => mt.col2, (v) => { mt.col2 = v; }, "col2", pt.col2);
           if (!mt.advisors || typeof mt.advisors !== "object") mt.advisors = {};
-          ["CMA1", "CMA2"].forEach((f) => {
-            const pb = pt.advisors && pt.advisors[f];
-            if (boxEmpty(mt.advisors[f]) && !boxEmpty(pb)) { mt.advisors[f] = JSON.parse(JSON.stringify(pb)); changes++; }
-            else if (!boxEmpty(mt.advisors[f]) && !boxEmpty(pb) && archiveFillCanon(mt.advisors[f]) !== archiveFillCanon(pb)) conflict("teams", tk + "." + f);
-          });
-          if (empty(mt.generalNote) && !empty(pt.generalNote)) { mt.generalNote = pt.generalNote; changes++; }
-          else if (!empty(mt.generalNote) && !empty(pt.generalNote) && mt.generalNote !== pt.generalNote) conflict("teams", tk + ".generalNote");
-          delete mt.__publicAgg;
+          ["CMA1", "CMA2"].forEach((f) => fillBox(() => mt.advisors[f], (v) => { mt.advisors[f] = v; }, f, pt.advisors && pt.advisors[f]));
+          if (empty(mt.generalNote) && !empty(pt.generalNote)) { mt.generalNote = pt.generalNote; changes++; touched = true; filledBoxes.push("teams:" + tk + ".generalNote"); }
+          else if (!keepTeams && !empty(mt.generalNote) && !empty(pt.generalNote) && mt.generalNote !== pt.generalNote) conflict("teams", tk + ".generalNote");
+          if (!keepTeams || touched) delete mt.__publicAgg;
         });
         // Meeting days fill missing keys only; schedule is never touched.
         if (!merged.officerMeetingDays || typeof merged.officerMeetingDays !== "object") merged.officerMeetingDays = {};
@@ -17860,7 +17891,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           else if (!empty(merged.officerMeetingDays[k]) && !empty(pub.officerMeetingDays[k]) && merged.officerMeetingDays[k] !== pub.officerMeetingDays[k]) conflict("officerMeetingDays", k);
         });
         if (!merged.incompleteNotice && pub.incompleteNotice) { merged.incompleteNotice = JSON.parse(JSON.stringify(pub.incompleteNotice)); changes++; }
-        return { merged, changes, conflicts, keptConflicts: teamCmp.keptConflicts, unmergedFilled: teamCmp.unmergedFilled };
+        return { merged, changes, conflicts, keptConflicts: teamCmp.keptConflicts, unmergedFilled: teamCmp.unmergedFilled, filledBoxes };
       }
       // ARCHIVE_FILL_END
       let archivePublishedWaitUntil = 0;
@@ -17885,7 +17916,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           document.body.appendChild(el);
         }
         const t = document.getElementById("archiveDiagText");
-        if (t) t.textContent = "تشخيص أرشفة المنشور [archivefill5]: " + archiveDiagSteps.join(" ← ");
+        if (t) t.textContent = "تشخيص أرشفة المنشور [archivefill6]: " + archiveDiagSteps.join(" ← ");
       }
       function archivePublishedAlert(msg) {
         archiveDiag("توقف: " + String(msg).slice(0, 90));
@@ -17974,11 +18005,11 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           const _teamCmp = archiveTeamConflicts(same, entry);
           // Scoped fill no longer assumes archive teams are fuller (24>18 was
           // never verified live and blocked the fill when false): it enters
-          // whenever filled-vs-filled team conflicts exist, keeps archive
-          // teams byte-identical, and the preview declares counts + keys so
-          // COL1 decides with eyes open. No team box is ever merged here.
+          // whenever filled-vs-filled team conflicts exist, keeps filled archive
+          // boxes byte-identical, fills EMPTY boxes only, and the preview
+          // declares counts + keys so COL1 decides with eyes open.
           const _scoped = _teamCmp.keptConflicts.length > 0;
-          archiveDiag(`صناديق فرق ممتلئة: أرشيف ${_archTeamBoxes}/${_archBd.total} (COL1 ${_archBd.col}، COL2 ${_archBd.col2}، CMA1 ${_archBd.CMA1}، CMA2 ${_archBd.CMA2})، منشور ${_pubTeamBoxes}/${_pubBd.total} (COL1 ${_pubBd.col}، COL2 ${_pubBd.col2}، CMA1 ${_pubBd.CMA1}، CMA2 ${_pubBd.CMA2})، تعارض فرق ${_teamCmp.keptConflicts.length}، وضع مقيّد إشراف/ضباط فقط: ${_scoped ? "يدخل" : "لا يدخل"}`);
+          archiveDiag(`صناديق فرق ممتلئة: أرشيف ${_archTeamBoxes}/${_archBd.total} (COL1 ${_archBd.col}، COL2 ${_archBd.col2}، CMA1 ${_archBd.CMA1}، CMA2 ${_archBd.CMA2})، منشور ${_pubTeamBoxes}/${_pubBd.total} (COL1 ${_pubBd.col}، COL2 ${_pubBd.col2}، CMA1 ${_pubBd.CMA1}، CMA2 ${_pubBd.CMA2})، تعارض فرق ${_teamCmp.keptConflicts.length}، وضع مقيّد ملء فارغ فقط: ${_scoped ? "يدخل" : "لا يدخل"}`);
           const fill = mergeArchiveFill(same, entry, _scoped ? { sections: ["supervisors", "officers"], keepSections: ["teams"] } : undefined);
           if (fill.conflicts.length) {
             try { logAudit("archive_fill_refused_conflict", `الأسبوع ${pub} — تعارضات ${fill.conflicts.length}`); } catch (_) {}
@@ -17993,18 +18024,20 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             archivePublishedAlert(`أرشيف الأسبوع ${pub} مكتمل من المنشور أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""}${fill.keptConflicts.length ? ` — مع بقاء تعارض فرق محفوظ في ${fill.keptConflicts.length} موضعاً لم يُدمج` : ""} — لا كتابة.`);
             return;
           }
-          const keptTxt = fill.keptConflicts.length ? ` فرق الأرشيف (${_archTeamBoxes}/${archiveFillCounts(same).teamTotal} صندوقاً ممتلئاً مقابل ${_pubTeamBoxes} في المنشور${_archTeamBoxes > _pubTeamBoxes ? " — الأرشيف أكمل" : " — الأرشيف ليس أكمل عددياً، وتأكيدك يعني اعتماد فرق الأرشيف كما هي"}) تبقى كما هي بلا دمج أي صندوق فرق؛ تعارض فرق مع المنشور في ${fill.keptConflicts.length} موضعاً لن يُدمج (${fill.keptConflicts.map((c) => c.replace("teams:", "")).join("، ")}) ويُسجَّل عدده وبصمة مفاتيحه فقط.${fill.unmergedFilled.length ? ` صناديق منشور ممتلئة فارغة أرشيفياً لن تُدمج في هذا الوضع: ${fill.unmergedFilled.length} (${fill.unmergedFilled.map((c) => c.replace("teams:", "")).join("، ")}).` : ""}` : "";
-          const countsTxt = `إشراف ${beforeCounts.supRows}←${afterCounts.supRows} صفاً و${beforeCounts.supCells}←${afterCounts.supCells} خانة، ضباط ${beforeCounts.offRows}←${afterCounts.offRows} و${beforeCounts.offCells}←${afterCounts.offCells} خانة، صناديق فرق ${beforeCounts.teamBoxes}←${afterCounts.teamBoxes}/${afterCounts.teamTotal}`;
+          const _archBdAfter = archiveTeamBoxBreakdown(fill.merged);
+          const _bdTxt = `صناديق ممتلئة لكل مقيّم قبل←بعد: COL1 ${_archBd.col}←${_archBdAfter.col}، COL2 ${_archBd.col2}←${_archBdAfter.col2}، CMA1 ${_archBd.CMA1}←${_archBdAfter.CMA1}، CMA2 ${_archBd.CMA2}←${_archBdAfter.CMA2}`;
+          const keptTxt = fill.keptConflicts.length ? ` صناديق فرق الأرشيف الممتلئة (${_archTeamBoxes}/${archiveFillCounts(same).teamTotal} مقابل ${_pubTeamBoxes} في المنشور${_archTeamBoxes > _pubTeamBoxes ? " — الأرشيف أكمل" : " — الأرشيف ليس أكمل عددياً"}) تبقى كما هي؛ تعارض فرق مع المنشور في ${fill.keptConflicts.length} موضعاً لن يُدمج (${fill.keptConflicts.map((c) => c.replace("teams:", "")).join("، ")}) ويُسجَّل عدده وبصمة مفاتيحه فقط.${fill.filledBoxes.length ? ` وستُملأ صناديق فارغة فقط من المنشور: ${fill.filledBoxes.length} (${fill.filledBoxes.map((c) => c.replace("teams:", "")).join("، ")}).` : " ولا صندوق فارغ قابل للملء من المنشور."}` : (fill.filledBoxes.length ? ` ستُملأ صناديق فرق فارغة فقط من المنشور: ${fill.filledBoxes.length} (${fill.filledBoxes.map((c) => c.replace("teams:", "")).join("، ")}).` : "");
+          const countsTxt = `إشراف ${beforeCounts.supRows}←${afterCounts.supRows} صفاً و${beforeCounts.supCells}←${afterCounts.supCells} خانة، ضباط ${beforeCounts.offRows}←${afterCounts.offRows} و${beforeCounts.offCells}←${afterCounts.offCells} خانة، صناديق فرق ${beforeCounts.teamBoxes}←${afterCounts.teamBoxes}/${afterCounts.teamTotal}، ${_bdTxt}`;
           archiveDiag("تجهيز معاينة العدّ والبصمة");
           (async () => {
             const beforeHash = (await sha256Hex(archiveFillCanon(archiveFillCore(same)))).slice(0, 12);
             const afterHash = (await sha256Hex(archiveFillCanon(archiveFillCore(fill.merged)))).slice(0, 12);
             const teamsHashBefore = (await sha256Hex(archiveFillCanon(archiveFillCore(same, "teams")))).slice(0, 12);
             const teamsHashAfter = (await sha256Hex(archiveFillCanon(archiveFillCore(fill.merged, "teams")))).slice(0, 12);
-            if (_scoped && teamsHashBefore !== teamsHashAfter) { archivePublishedAlert("توقف: بصمة فرق الأرشيف تغيّرت في الملء المقيّد — صفر كتابة."); return; }
+            if (_scoped && !archiveFilledBoxesPreserved(same, fill.merged)) { archivePublishedAlert("توقف: صندوق فرق ممتلئ في الأرشيف تغيّر في الملء المقيّد — صفر كتابة."); return; }
             const keptHash = fill.keptConflicts.length ? (await sha256Hex(fill.keptConflicts.join("|"))).slice(0, 12) : "";
             const pubHash = (await sha256Hex(archiveFillCanon(archiveFillCore(entry)))).slice(0, 12);
-            openConfirm("أرشفة الأسبوع المنشور", `سيُملأ الناقص فقط في أرشيف الأسبوع ${pub} من المنشور${noticeTxt}: ${countsTxt}.${keptTxt} بصمة قبل ${beforeHash} ← بعد ${afterHash}${_scoped ? `، وبصمة الفرق ثابتة ${teamsHashBefore}` : ""}. لا دهس لأي قيمة ممتلئة، لا مواعيد، لا انتقال رقم. هل أنت متأكد؟`, async () => {
+            openConfirm("أرشفة الأسبوع المنشور", `سيُملأ الناقص فقط في أرشيف الأسبوع ${pub} من المنشور${noticeTxt}: ${countsTxt}.${keptTxt} بصمة قبل ${beforeHash} ← بعد ${afterHash}${_scoped ? `، وبصمة الفرق ${teamsHashBefore}←${teamsHashAfter} بتغيّر الصناديق الفارغة المملوءة فقط والممتلئ محفوظ` : ""}. لا دهس لأي قيمة ممتلئة، لا مواعيد، لا انتقال رقم. هل أنت متأكد؟`, async () => {
               if (currentRole !== "COL1" || isFrozen() || Number(publishedSnapshot.weekNumber) !== pub) { archivePublishedAlert("توقف: تغيّر الدور أو التجميد أو المنشور أثناء التأكيد — صفر كتابة."); return; }
               const freshList = loadWeeklyArchive();
               const freshSame = freshList.find((x) => Number(x.weekNumber) === pub);
@@ -18019,7 +18052,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
               const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
               if (ok === false) { saveWeeklyArchiveList(before); archivePublishedAlert("لم يؤكد الخادم الملء — أُعيد الأرشيف محلياً؛ قد يكون جزء طبّق على الخادم، فأعد المعاينة قبل أي محاولة."); return; }
               archiveDiag("كُتب الملء وأكّده الخادم");
-              logAudit("archive_published_fill", `الأسبوع ${pub} — ${countsTxt} — بصمة ${beforeHash}←${afterHash}${fill.keptConflicts.length ? ` — teamsKeptConflicts=${fill.keptConflicts.length} بصمة مفاتيح ${keptHash}` : ""}`);
+              logAudit("archive_published_fill", `الأسبوع ${pub} — ${countsTxt} — بصمة ${beforeHash}←${afterHash}${fill.keptConflicts.length ? ` — teamsKeptConflicts=${fill.keptConflicts.length} بصمة مفاتيح ${keptHash}` : ""}${fill.filledBoxes.length ? ` — teamsFilledEmpty=${fill.filledBoxes.length}` : ""}`);
               renderAll();
               showToast(`مُلئ ناقص أرشيف الأسبوع ${pub} من المنشور وحُفظ في السحابة: ${countsTxt}.`);
             });
