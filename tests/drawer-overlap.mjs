@@ -1,0 +1,13 @@
+import fs from 'fs';
+const s=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+let p=0,f=0;const ok=(c,n)=>{c?p++:f++;console.log((c?'PASS ':'FAIL ')+n)};
+ok(s.includes('$(".v230-sheet-body",sheet)'),'viewer sheet body selector correct');
+ok(s.indexOf('v230-sheet-body')<s.indexOf('nav-unified-js'),'viewer selector before staff script');
+const staff=s.slice(s.indexOf('nav-unified-js'));
+ok(staff.includes('groups={browse:[],publish:[],tools:[],account:[],danger:[]}'),'staff sheet grouped');
+ok(staff.includes('label="زيارات الموقع — المجموع "'),'staff visits label separated');
+ok(staff.includes('منطقة الخطر — إجراءات حساسة'),'danger heading staff');
+ok(staff.includes('item.dataset.sheetKey=key'),'dedupe by key staff');
+ok(s.includes('.nu-sheet-head{position:sticky'),'sticky opaque head');
+ok(s.includes('flex:1 1 auto;min-width:0'),'item span flex no clip');
+console.log(`RESULT ${p}/${p+f}`);process.exit(f?1:0);
