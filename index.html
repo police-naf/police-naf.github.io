@@ -30352,52 +30352,32 @@ function sheetItem(label,iconSvg,onClick){
  return b;
 }
 function buildSheet(){
- var body=$(".nu-sheet-body",sheet);body.innerHTML="";
- var r=role();
- $(".nu-sheet-sub",sheet).textContent=r?("أنت مسجّل دخولك بصلاحية "+r):"القائمة";
- /* Owner order 2026-12-20: professional grouping, one source of
-    order (data-group/data-order on the drawer items). No button or
-    permission removed; visibility rules unchanged. */
- var groups={browse:[],publish:[],tools:[],account:[],danger:[]},seen={};
- function push(group,order,item){(groups[group]||groups.tools).push({o:order||999,i:item})}
+ var body=$(".v230-sheet-body",sheet);body.innerHTML="";
+ var browse=[],tools=[],seen={};
  $$("#drawer .drawer-item").forEach(function(el){
   var goto=el.getAttribute("data-goto-tab");
-  if(goto&&{schedule:1,teams:1,academy:1}[goto])return; /* in bottom bar */
-  if(splitRole()&&goto&&{supervision:1,officers:1}[goto])return;
+  if(goto&&{schedule:1,teams:1,academy:1}[goto])return; /* 154: no repeat of bottom bar */
   if(el.hasAttribute("data-goto-home"))return;
-  if(!itemVisible(el))return;
-  var key=el.id||el.getAttribute("data-mirror")||goto||(el.textContent||"").trim();
-  if(!key||seen[key])return;seen[key]=1;
-  var label=(el.textContent||"").replace(/\s+/g," ").trim();
-  if(el.id==="drawerVisitsBtn"){
-   var tc=document.getElementById("drawerVisitsCount"),td=document.getElementById("drawerVisitsTodayCount");
-   label="زيارات الموقع — المجموع "+(tc?tc.textContent:"…")+" • اليوم "+(td?td.textContent:"…");
-  }
-  if(el.id==="drawerComplaintsBtnV2"){
-   var bd=document.getElementById("drawerComplaintsBadgeV2");
-   label="الشكاوى الواردة"+(bd&&bd.textContent.trim()?" ("+bd.textContent.trim()+")":"");
-  }
-  if(!label)return;
+  if(!visibleInDrawer(el))return;
+  var label=(el.textContent||"").replace(/\s+/g," ").trim();if(!label||seen[label])return;seen[label]=1;
   var ic=el.querySelector("svg");var clone=ic?ic.cloneNode(true):null;
   if(clone){clone.setAttribute("width","24");clone.setAttribute("height","24")}
   var item=sheetItem(label,clone,function(){el.click()});
-  item.dataset.sheetKey=key;
-  push(el.getAttribute("data-group"),parseInt(el.getAttribute("data-order"),10),item);
+  (goto||/أرشيف|أسابيع/.test(label)?browse:tools).push(item);
  });
- [["themeToggleBtn","المظهر: فاتح / داكن","account",10],
-  ["nafShareBtn","مشاركة ملخص الأسبوع","publish",70]].forEach(function(x){
-  var el=document.getElementById(x[0]);if(!el||seen[x[0]]||el.classList.contains("hidden"))return;
-  seen[x[0]]=1;var it=sheetItem(x[1],null,function(){el.click()});it.dataset.sheetKey=x[0];
-  push(x[2],x[3],it);
+ /* extras only when the underlying control exists (155) */
+ var extra=[["themeToggleBtn","المظهر: فاتح / داكن"],["printBtn","طباعة"],["nafShareBtn","مشاركة ملخص الأسبوع"],["loginBtn","تسجيل الدخول"]];
+ extra.forEach(function(x){
+  var el=document.getElementById(x[0]);if(!el||seen[x[1]])return;
+  if(el.classList.contains("hidden")&&x[0]!=="nafShareBtn")return;
+  seen[x[1]]=1;tools.push(sheetItem(x[1],null,function(){el.click()}));
  });
- [["browse","التصفح والأسابيع"],["publish","النشر والنتائج"],["tools","الأدوات"],
-  ["account","الحساب"],["danger",null]].forEach(function(g){
-  var list=groups[g[0]].sort(function(a,b){return a.o-b.o});
-  if(!list.length)return;
-  if(g[1]){var h=document.createElement("div");h.className="nu-sheet-group";h.textContent=g[1];body.appendChild(h)}
-  list.forEach(function(x){body.appendChild(x.i)});
+ [["التصفح والأسابيع",browse],["الحساب والأدوات",tools]].forEach(function(g){
+  if(!g[1].length)return;
+  var h=document.createElement("div");h.className="v230-sheet-group";h.textContent=g[0];body.appendChild(h);
+  g[1].forEach(function(i){body.appendChild(i)});
  });
-
+ if(!browse.length&&!tools.length)body.innerHTML='<div class="v230-empty">لا عناصر إضافية متاحة للمشاهد حالياً.</div>';
 }
 function openSheet(from){
  if(!viewer())return;
@@ -31112,27 +31092,48 @@ function buildSheet(){
  var body=$(".nu-sheet-body",sheet);body.innerHTML="";
  var r=role();
  $(".nu-sheet-sub",sheet).textContent=r?("أنت مسجّل دخولك بصلاحية "+r):"القائمة";
- var browse=[],tools=[],seen={};
+ /* Owner video 2026-12-20: PR #5 grouped the viewer (v230) sheet,
+    but staff COL1 opens THIS nu sheet, which still flattened items,
+    concatenated the visits label and mixed danger into tools.
+    Same grouping source (data-group/data-order), no button removed. */
+ var groups={browse:[],publish:[],tools:[],account:[],danger:[]},seen={};
+ function push(group,order,item){(groups[group]||groups.tools).push({o:order||999,i:item})}
  $$("#drawer .drawer-item").forEach(function(el){
   var goto=el.getAttribute("data-goto-tab");
-  if(goto&&{schedule:1,teams:1,academy:1}[goto])return; /* in bottom bar, like viewer */
-  if(splitRole()&&goto&&{supervision:1,officers:1}[goto])return; /* direct bottom titles for leadership */
+  if(goto&&{schedule:1,teams:1,academy:1}[goto])return;
+  if(splitRole()&&goto&&{supervision:1,officers:1}[goto])return;
   if(el.hasAttribute("data-goto-home"))return;
   if(!itemVisible(el))return;
-  var label=(el.textContent||"").replace(/\s+/g," ").trim();if(!label||seen[label])return;seen[label]=1;
+  var key=el.id||el.getAttribute("data-mirror")||goto||(el.textContent||"").trim();
+  if(!key||seen[key])return;seen[key]=1;
+  var label=(el.textContent||"").replace(/\s+/g," ").trim();
+  if(el.id==="drawerVisitsBtn"){
+   var tc=document.getElementById("drawerVisitsCount"),td=document.getElementById("drawerVisitsTodayCount");
+   label="زيارات الموقع — المجموع "+(tc?tc.textContent:"…")+" • اليوم "+(td?td.textContent:"…");
+  }
+  if(el.id==="drawerComplaintsBtnV2"){
+   var bd=document.getElementById("drawerComplaintsBadgeV2");
+   label="الشكاوى الواردة"+(bd&&bd.textContent.trim()?" ("+bd.textContent.trim()+")":"");
+  }
+  if(!label)return;
   var ic=el.querySelector("svg");var clone=ic?ic.cloneNode(true):null;
   if(clone){clone.setAttribute("width","24");clone.setAttribute("height","24")}
   var item=sheetItem(label,clone,function(){el.click()});
-  (goto||/أرشيف|أسابيع/.test(label)?browse:tools).push(item);
+  item.dataset.sheetKey=key;
+  push(el.getAttribute("data-group"),parseInt(el.getAttribute("data-order"),10),item);
  });
- [["themeToggleBtn","المظهر: فاتح / داكن"],["nafShareBtn","مشاركة ملخص الأسبوع"]].forEach(function(x){
-  var el=document.getElementById(x[0]);if(!el||seen[x[1]]||el.classList.contains("hidden"))return;
-  seen[x[1]]=1;tools.push(sheetItem(x[1],null,function(){el.click()}));
+ [["themeToggleBtn","المظهر: فاتح / داكن","account",10],
+  ["nafShareBtn","مشاركة ملخص الأسبوع","publish",70]].forEach(function(x){
+  var el=document.getElementById(x[0]);if(!el||seen[x[0]]||el.classList.contains("hidden"))return;
+  seen[x[0]]=1;var it=sheetItem(x[1],null,function(){el.click()});it.dataset.sheetKey=x[0];
+  push(x[2],x[3],it);
  });
- [["التصفح والأسابيع",browse],["الحساب والأدوات",tools]].forEach(function(g){
-  if(!g[1].length)return;
-  var h=document.createElement("div");h.className="nu-sheet-group";h.textContent=g[0];body.appendChild(h);
-  g[1].forEach(function(i){body.appendChild(i)});
+ [["browse","التصفح والأسابيع"],["publish","النشر والنتائج"],["tools","الأدوات"],
+  ["account","الحساب"],["danger","منطقة الخطر — إجراءات حساسة"]].forEach(function(g){
+  var list=groups[g[0]].sort(function(a,b){return a.o-b.o});
+  if(!list.length)return;
+  var h=document.createElement("div");h.className="nu-sheet-group"+(g[0]==="danger"?" nu-danger-head":"");h.textContent=g[1];body.appendChild(h);
+  list.forEach(function(x){body.appendChild(x.i)});
  });
 }
 function openSheet(from){
@@ -32114,7 +32115,13 @@ run();
  .site-footer{padding-bottom:calc(var(--pf-nav) + 118px + env(safe-area-inset-bottom))!important}
 }
 /* 3) long sheet labels (زيارات الموقع + counts) wrap, never clip at sheet edge */
-.nu-sheet-item span,.v230-sheet-item span{min-width:0;overflow-wrap:anywhere;text-align:start}
+.nu-sheet-item span,.v230-sheet-item span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;text-align:start;line-height:1.45}
+.nu-sheet-head{position:sticky;top:-8px;z-index:2;background:var(--v-bar);padding-top:8px}
+.nu-danger-head{color:#b91c1c!important}
+.nu-sheet,.v230-sheet{background:var(--v-bar,#FFFFFF);isolation:isolate}
+body.theme-dark .nu-sheet,body.theme-dark .v230-sheet{background:var(--v-bar,#0f141f)}
+.nu-sheet.open,.v230-sheet.open{display:flex;flex-direction:column;overflow:hidden;transform:translateY(0)}
+.nu-sheet-body,.v230-sheet-body{overflow-y:auto;min-height:0;overscroll-behavior:contain}
 /* 4) empty stat cards: navy-black in light theme -> light surface, gold edge */
 body.brand-v2:not(.theme-dark) .hm-stat{background:#FFFFFF!important;
  border-color:rgba(146,110,40,.55)!important;box-shadow:0 6px 18px rgba(11,61,145,.08)}
