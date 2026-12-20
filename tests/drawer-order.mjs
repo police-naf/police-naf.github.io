@@ -7,7 +7,7 @@ const t = (name, ok) => { ok ? pass++ : fail++; console.log(ok ? 'PASS' : 'FAIL'
 // inventory: every static drawer item has group+order, none lost
 const drawer = html.slice(html.indexOf('<aside id="drawer"'), html.indexOf('</aside>'));
 const items = [...drawer.matchAll(/<button[^>]*class="drawer-item[^"]*"[^>]*>/g)].map(m => m[0]);
-t('27 static drawer items', items.length === 27);
+t('29 static drawer items', items.length === 29);
 t('all items grouped', items.every(x => /data-group="(browse|publish|tools|account|danger)"/.test(x)));
 t('all items ordered', items.every(x => /data-order="\d+"/.test(x)));
 const byGroup = g => items.filter(x => x.includes(`data-group="${g}"`)).length;
@@ -15,7 +15,7 @@ t('browse 6', byGroup('browse') === 6);
 t('publish 6 static', byGroup('publish') === 6);
 t('tools 7 static', byGroup('tools') === 7);
 t('account 3', byGroup('account') === 3);
-t('danger 5 last group', byGroup('danger') === 5);
+t('danger 7 last group', byGroup('danger') === 7);
 t('injected complaints tools/10', html.includes("btn.setAttribute('data-group','tools');btn.setAttribute('data-order','10')"));
 t('injected visits tools/20', html.includes("btn.setAttribute('data-group', 'tools'); btn.setAttribute('data-order', '20')"));
 t('both sheets group by data-group', (html.match(/data-group/g) || []).length >= 30
