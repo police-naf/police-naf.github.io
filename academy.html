@@ -514,16 +514,21 @@ body:not(.studio-allowed) #s-studio{display:none!important}
 <script id="studio-visibility-js">
 (function(){"use strict";
 var KEY="naf_studio_allowed", dispatched=false;
-function flag(){try{return sessionStorage.getItem(KEY)==="1"}catch(e){return false}}
-function setFlag(v){try{v?sessionStorage.setItem(KEY,"1"):sessionStorage.removeItem(KEY)}catch(e){}}
+function flag(){try{return sessionStorage.getItem(KEY)||""}catch(e){return ""}}
+function setFlag(v){try{v?sessionStorage.setItem(KEY,uid()||"1"):sessionStorage.removeItem(KEY)}catch(e){}}
+function uiRole(){try{return sessionStorage.getItem("glendale_active_role")||""}catch(e){return ""}}
 function role(){try{return (window.__nafAuth&&window.__nafAuth.role&&window.__nafAuth.role())||""}catch(e){return ""}}
 function uid(){try{return (window.__nafAuth&&window.__nafAuth.uid&&window.__nafAuth.uid())||""}catch(e){return ""}}
 function allowed(){
- if(role()==="COL1")return true;
- /* MEDIA1 has no operational role (viewer server-side); its main-login
-    success fires naf-media-login, which sets the flag below. The flag is
-    only honoured while that Auth session is still alive. */
- return flag()&&!!uid();
+ /* Studio follows the CURRENT UI role, never a persisted Auth session
+    alone: a viewer UI with a leftover COL1 Auth session (new tab,
+    sessionStorage lost) must not see the studio. MEDIA1 has no
+    operational role; its flag is bound to its own uid and honoured
+    only while no other UI role is active. */
+ var ui=uiRole();
+ if(ui==="COL1")return role()==="COL1";
+ if(ui&&ui!=="VIEWER")return false;
+ return !!uid()&&flag()===uid()&&role()==="";
 }
 function sync(){
  var on=allowed();
@@ -1296,6 +1301,10 @@ body.studio-only #s-home,body.studio-only #s-laws,
 body.studio-only #s-micro,body.studio-only #s-video,
 body.studio-only #drawerStudioBtn,body.studio-only .v230-ac-search,body.studio-only>header h1 small{display:none!important}
 body.studio-only #ac-s-studio,body.studio-only #s-studio{display:block!important}
+/* owner 2026-12-20: COL1/MEDIA1 see ONE page «استوديو» only — no viewer
+   academy remnants (hero, stats, tabs, search, laws/micro/video) beside it */
+body.studio-only #viewAcademy>*:not(#ac-s-studio):not(dialog),
+body.studio-only main>*:not(#s-studio):not(dialog){display:none!important}
 body.studio-only .hm-card:has([data-go="academy"]) .hm-sub,body.studio-only .hm-card:has([data-go="academy"]) .hm-snip{display:none!important}
 </style>
 <script id="studio-only-js">
