@@ -22,5 +22,5 @@ ok(z.includes("isFrozen()"),"zero respects freeze");
 ok(z.includes("autoBackup"),"zero backup first");
 ok(z.includes("appState = snapshot"),"zero rollback on unconfirmed push");
 ok(!z.includes("currentWeek ="),"zero does not advance week");
-ok(sw.includes("archivefill3-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill4-20261220"),"sw cache bumped");
 console.log(`week7-incomplete: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);

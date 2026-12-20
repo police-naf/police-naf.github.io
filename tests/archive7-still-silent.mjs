@@ -12,7 +12,7 @@ ok((html.match(/drawerArchivePublishedBtn/g)||[]).length===3,"one button, one li
 // same-uid reauth must not reset readiness/listeners
 ok(html.includes("user.uid === lastAuthUid && signedIn"),"same-uid reauth guard present");
 ok(html.includes("let lastAuthUid"),"lastAuthUid tracked");
-ok(sw.includes("archivefill3-20261220"),"sw cache bumped (stale tab gets new code)");
+ok(sw.includes("archivefill4-20261220"),"sw cache bumped (stale tab gets new code)");
 
 // --- DOM simulation of the whole button flow with a fake DOM
 function fakeEl(){return{children:[],style:{},id:"",textContent:"",classList:{add(){},remove(){}},setAttribute(){},appendChild(c){this.children.push(c);return c;},addEventListener(t,f){(this._l??={})[t]=f;},remove(){this.removed=true;}};}
@@ -36,7 +36,7 @@ const ctx={
   loadWeeklyArchive:()=>[{id:"week_7",weekNumber:7,supervisors:[],teamEvaluations:{},officers:{},schedule:[],incompleteNotice:{code:"x"}}],
   normalizeIncompleteNotice:(x)=>x||null,
   teamEvaluationsHaveData:()=>true,
-  mergeArchiveFill:(same,entry)=>({merged:{...same,supervisors:entry.supervisors,officers:entry.officers},conflicts:[],changes:2}),
+  mergeArchiveFill:(same,entry)=>({merged:{...same,supervisors:entry.supervisors,officers:entry.officers},conflicts:[],changes:2,keptConflicts:[],unmergedFilled:[]}),
   archiveFillCounts:(e)=>({supRows:(e.supervisors||[]).length,supCells:1,offRows:Object.keys(e.officers||{}).length,offCells:1,teamBoxes:1,teamTotal:6}),
   archiveFillCanon:(x)=>JSON.stringify(x), archiveFillCore:(x)=>x,
   sha256Hex:async()=>"abcdef0123456789",
@@ -64,5 +64,5 @@ confirmShown=null; ctx.currentRole="COL2"; ctx.__run(0);
 ok(!!confirmShown&&confirmShown.t.includes("توقف"),"role refusal is persistent modal");
 ok(ctx.__steps.some(s=>s.includes("توقف")),"refusal recorded in diagnostic");
 ok(html.includes("if (reauthOk) reauthPendingFresh = false;"),"failed reauth keeps fresh path for retry");
-ok(html.includes("تشخيص أرشفة المنشور [archivefill3]"),"diag carries build marker (stale tab exposed)");
+ok(html.includes("تشخيص أرشفة المنشور [archivefill4]"),"diag carries build marker (stale tab exposed)");
 console.log(`archive7-still-silent: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);

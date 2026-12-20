@@ -26,14 +26,14 @@ ok(!f.includes("appState.supervisors")&&!f.includes("appState.teamEvaluations"),
 ok(f.includes("schedule: []"),"no schedule copied");
 ok(!f.includes("publishedSchedule")&&!f.includes("appState.schedule"),"schedule stamp untouched");
 ok(!f.includes("currentWeek ="),"no week advance");
-ok(f.includes("mergeArchiveFill(same, entry)"),"section-wise fill compare");
+ok(f.includes("mergeArchiveFill(same, entry,"),"section-wise fill compare");
 ok(f.includes("archiveFillCore(same)"),"core fingerprint compare");
 ok(f.includes("لا دهس"),"diff stops no overwrite");
 ok(html.includes("merged.incompleteNotice = JSON.parse(JSON.stringify(pub.incompleteNotice))"),"notice merged in fill");
 ok(f.includes("saveWeeklyArchiveList(before)"),"rollback on unconfirmed push");
 ok(f.includes("autoBackup"),"backup before create");
 ok(f.includes("normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)"),"notice carried normalized");
-ok(sw.includes("archivefill3-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill4-20261220"),"sw cache bumped");
 ok(html.includes("تحرير الأسبوع ${wNum}"),"staff badge labelled editing");
 ok(f.includes("deletedArchiveIds"),"tombstone guard");
 ok(f.includes("المنشور فارغ"),"empty candidate refused");

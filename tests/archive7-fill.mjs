@@ -39,7 +39,7 @@ const rX=mergeArchiveFill(archX,{supervisors:[],officers:{},teamEvaluations:{}})
 ok(rX.merged.supervisors.some(s=>s.id===99)&&archiveFillCounts(rX.merged).offRows===3,"archive-only kept, empty pub no wipe");
 // wiring / guards
 const f=html.slice(html.indexOf("function archivePublishedWeekInner(attempt)"),html.indexOf("function zeroCockpitNoArchive()"));
-ok(f.includes("mergeArchiveFill(same, entry)"),"button uses section merge");
+ok(f.includes("mergeArchiveFill(same, entry,"),"button uses section merge");
 ok(!f.includes("archiveEntryScore89(same)"),"scalar score no longer decides fill");
 ok(f.includes("publishedOfficers(pub)"),"officers source accessor used");
 ok(f.includes("مصدر ضباط المنشور غير مؤكد"),"unconfirmed officers source stops");
@@ -51,5 +51,5 @@ ok(html.includes('authRole !== "COL1" || !readyOnce.has("pubOfficers")'),"access
 ok(html.includes("Number(store.pubMeta.weekNumber) !== Number(week)"),"accessor same-week gate");
 ok(html.includes('readyOnce.has("archOfficers:" + weekId)'),"archive officers completeness required");
 ok(html.includes("ما زال أنقص من المنشور"),"zero cockpit blocked until archive filled");
-ok(sw.includes("archivefill3-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill4-20261220"),"sw cache bumped");
 console.log(`archive7-fill: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);
