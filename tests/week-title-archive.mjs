@@ -33,7 +33,7 @@ ok(html.includes("merged.incompleteNotice = JSON.parse(JSON.stringify(pub.incomp
 ok(f.includes("saveWeeklyArchiveList(before)"),"rollback on unconfirmed push");
 ok(f.includes("autoBackup"),"backup before create");
 ok(f.includes("normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)"),"notice carried normalized");
-ok(sw.includes("archivefill5-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill6-20261220"),"sw cache bumped");
 ok(html.includes("تحرير الأسبوع ${wNum}"),"staff badge labelled editing");
 ok(f.includes("deletedArchiveIds"),"tombstone guard");
 ok(f.includes("المنشور فارغ"),"empty candidate refused");

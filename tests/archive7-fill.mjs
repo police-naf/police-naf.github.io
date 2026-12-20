@@ -51,5 +51,5 @@ ok(html.includes('authRole !== "COL1" || !readyOnce.has("pubOfficers")'),"access
 ok(html.includes("Number(store.pubMeta.weekNumber) !== Number(week)"),"accessor same-week gate");
 ok(html.includes('readyOnce.has("archOfficers:" + weekId)'),"archive officers completeness required");
 ok(html.includes("ما زال أنقص من المنشور"),"zero cockpit blocked until archive filled");
-ok(sw.includes("archivefill5-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill6-20261220"),"sw cache bumped");
 console.log(`archive7-fill: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);

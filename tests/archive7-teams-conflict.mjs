@@ -54,8 +54,8 @@ ok(f.includes("_teamCmp.keptConflicts.length > 0"),"scoped enters on team confli
 ok(f.includes('keepSections: ["teams"]'),"scoped opts passed");
 ok(f.includes("لن يُدمج"),"preview declares unmerged conflicts");
 ok(f.includes("teamsKeptConflicts="),"audit count only");
-ok(f.includes("بصمة الفرق ثابتة"),"teams fingerprint guard in preview");
+ok(f.includes("الممتلئ محفوظ"),"filled-boxes-preserved guard in preview");
 ok(f.includes("تغيّر المنشور أثناء التأكيد"),"published fingerprint rechecked at confirm");
-ok(html.includes("[archivefill5]"),"diag build marker bumped");
-ok(sw.includes("archivefill5-20261220"),"sw cache bumped");
+ok(html.includes("[archivefill6]"),"diag build marker bumped");
+ok(sw.includes("archivefill6-20261220"),"sw cache bumped");
 console.log(`archive7-teams-conflict: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);

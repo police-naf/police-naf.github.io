@@ -28,8 +28,8 @@ ok(archiveTeamConflicts(archA,pubA).unmergedFilled.length===12,"A 12 published C
 const rA=mergeArchiveFill(archA,pubA,scopedOpts);
 ok(rA.conflicts.length===0&&rA.keptConflicts.length===6,"A scoped enters, no blocking conflicts");
 ok(archiveFillCounts(rA.merged).supRows===28&&archiveFillCounts(rA.merged).offRows===10,"A sup/off filled");
-ok(JSON.stringify(rA.merged.teamEvaluations)===JSON.stringify(archA.teamEvaluations),"A teams byte-identical");
-ok(hash(archA,"teams")===hash(rA.merged,"teams"),"A teams fingerprint identical");
+ok(rA.filledBoxes.length===12&&archiveTeamBoxBreakdown(rA.merged).CMA1===6,"A empty CMA boxes filled from published");
+ok(rA.merged.teamEvaluations.FBI.col.discipline===80&&rA.merged.teamEvaluations.FBI.col2.discipline===90,"A filled archive boxes preserved");
 // Live-plausible B: equal boxes 18=18 with 11 conflicts (col x6 + CMA1 x5 differ,
 // archive col2 filled but CMA2 empty; published col2 zeroed, CMA2 filled).
 const archB=base(Object.fromEntries(T.map(t=>[t,{col:box(80),col2:box(90),advisors:{CMA1:box(70),CMA2:box(0)},generalNote:""}])),false,false);
@@ -50,11 +50,11 @@ ok(archiveFillCounts(pubC).teamBoxes===archiveTeamBoxBreakdown(pubC).filled,"bre
 // Wiring: diagnostic strip shows counts + condition, no fuller assumption
 const f=html.slice(html.indexOf("function archivePublishedWeekInner(attempt)"),html.indexOf("function zeroCockpitNoArchive()"));
 ok(f.includes("صناديق فرق ممتلئة: أرشيف"),"diag strip shows archive/published box counts");
-ok(f.includes("وضع مقيّد إشراف/ضباط فقط:"),"diag strip shows scoped condition result");
+ok(f.includes("وضع مقيّد ملء فارغ فقط:"),"diag strip shows scoped condition result");
 ok(f.includes("_teamCmp.keptConflicts.length > 0"),"scoped gate = team conflicts exist");
 ok(!f.includes("const _scoped = _archTeamBoxes > _pubTeamBoxes"),"old fuller gate removed");
 ok(f.includes("الأرشيف ليس أكمل عددياً"),"preview warns when archive not fuller");
 ok(f.indexOf("صناديق فرق ممتلئة")<f.indexOf("if (fill.conflicts.length)"),"counts diag emitted before any conflict stop");
-ok(html.includes("[archivefill5]"),"diag marker bumped (stale tab exposed)");
-ok(sw.includes("archivefill5-20261220"),"sw cache bumped");
+ok(html.includes("[archivefill6]"),"diag marker bumped (stale tab exposed)");
+ok(sw.includes("archivefill6-20261220"),"sw cache bumped");
 console.log(`archive7-restricted-not-entered: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);
