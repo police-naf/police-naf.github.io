@@ -12188,6 +12188,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       let pushFailed = false; // the last push failed — health box shows red + restore
       let lastReAuthAt = 0; // timestamp of the last successful re-auth
       let reauthPendingFn = null; // action to run after a successful re-auth
+      let reauthPendingFresh = false; // use reauthenticateWithCredential (no sign-in churn)
 
       function isFrozen() { return !!(frozenState && frozenState.by); }
       // v1.3.9 (Phase 2): bridge for the module script (the IIFE scope
@@ -12368,11 +12369,12 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       // v1.3.7: re-authentication — sensitive actions require the current
       // role's code to be re-entered. A successful re-auth stays valid for
       // REAUTH_VALID_MS (5 min) so a burst of actions does not re-prompt.
-      function requireReAuth(label, fn) {
+      function requireReAuth(label, fn, opts) {
         try {
           if (currentRole === "VIEWER") { showToast("سجّل الدخول أولاً."); return; }
           if (Date.now() - lastReAuthAt < REAUTH_VALID_MS) { fn(); return; }
           reauthPendingFn = fn;
+          reauthPendingFresh = !!(opts && opts.fresh);
           const lbl = document.getElementById("reauthLabel");
           if (lbl) lbl.textContent = "هذا الإجراء حساس (" + (label || "تأكيد") + ") — أعد إدخال رمز دورك الحالي للتأكيد.";
           const inp = document.getElementById("reauthCodeInput");
@@ -12381,7 +12383,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           if (err) { err.style.display = "none"; err.textContent = ""; }
           openModal("reauthModal");
           setTimeout(() => { try { const el = document.getElementById("reauthCodeInput"); if (el) el.focus(); } catch (_) {} }, 100);
-        } catch (_) {}
+        } catch (e) { showToast("تعذّر فتح تأكيد الهوية (" + ((e && e.name) || "Error") + ") — لم يُنفَّذ الإجراء."); }
       }
 
       function loadAuditLog() {
@@ -17823,21 +17825,52 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         return { merged, changes, conflicts };
       }
       // ARCHIVE_FILL_END
-      function archivePublishedWeek() {
-        if (currentRole !== "COL1") return;
-        if (isFrozen()) { showToast("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; }
-        if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) { showToast("لا أرشفة — المزامنة غير مكتملة."); return; }
-        if (!hasPublishedResults()) { showToast("لا نتائج منشورة لأرشفتها."); return; }
+      let archivePublishedWaitUntil = 0;
+      function archivePublishedAlert(msg) {
+        // Persistent modal, never a transient toast: a refused or failed
+        // archive fill must be impossible to miss (silent-fill incident).
+        try { logAudit("archive_published_alert", String(msg).slice(0, 180)); } catch (_) {}
+        openConfirm("أرشفة الأسبوع المنشور — توقف", msg, () => {});
+      }
+      function archivePublishedWeek(attempt) {
+        try { archivePublishedWeekInner(attempt || 0); }
+        catch (e) {
+          archivePublishedWaitUntil = 0;
+          archivePublishedAlert("توقف: خطأ غير متوقع أثناء تجهيز أرشفة المنشور (" + ((e && e.name) || "Error") + ") — صفر كتابة. أعد تحميل الصفحة ثم حاول، وإن تكرر أبلغ بهذه الرسالة.");
+        }
+      }
+      function archivePublishedWeekInner(attempt) {
+        if (currentRole !== "COL1") { archivePublishedAlert("توقف: أرشفة المنشور لCOL1 فقط — صفر كتابة."); return; }
+        if (isFrozen()) { archivePublishedAlert("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; }
+        if (window.__nafCloudReady !== true || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
+          // Re-auth re-signs-in, which resets cloud readiness and rebinds
+          // listeners; the pending action used to die here with only a
+          // transient toast. Wait for readiness, then show the preview.
+          if (attempt < 40) {
+            if (attempt === 0) {
+              if (Date.now() < archivePublishedWaitUntil) { showToast("جارٍ انتظار اكتمال المزامنة لعرض معاينة الأرشفة…"); return; }
+              showToast("بانتظار اكتمال المزامنة لعرض معاينة ملء الأرشيف…");
+            }
+            archivePublishedWaitUntil = Date.now() + 20000;
+            setTimeout(() => archivePublishedWeek(attempt + 1), 500);
+            return;
+          }
+          archivePublishedWaitUntil = 0;
+          archivePublishedAlert("توقف: لم تكتمل المزامنة خلال 20 ثانية بعد تأكيد الهوية — صفر كتابة ولم تُعرض معاينة. أعد تحميل الصفحة ثم حاول.");
+          return;
+        }
+        archivePublishedWaitUntil = 0;
+        if (!hasPublishedResults()) { archivePublishedAlert("توقف: لا نتائج منشورة لأرشفتها — صفر كتابة."); return; }
         const pub = Number(publishedSnapshot.weekNumber) || 0;
         const cur = Number(appState.currentWeek) || 0;
-        if (!pub || pub > cur) { showToast(`رفض: المنشور ${pub} بعد أسبوع التحرير ${cur}.`); return; }
-        if ((appState.deletedArchiveIds || []).some((t) => t === `week_${pub}`)) { showToast(`رفض: أرشيف الأسبوع ${pub} محذوف بشاهد قبر — لا إحياء.`); return; }
+        if (!pub || pub > cur) { archivePublishedAlert(`رفض: المنشور ${pub} بعد أسبوع التحرير ${cur}.`); return; }
+        if ((appState.deletedArchiveIds || []).some((t) => t === `week_${pub}`)) { archivePublishedAlert(`رفض: أرشيف الأسبوع ${pub} محذوف بشاهد قبر — لا إحياء.`); return; }
         if (!(publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length))
             && !(typeof window.__nafCloud?.publishedOfficers === "function" && window.__nafCloud.publishedOfficers(pub))) {
-          showToast("توقف: مصدر ضباط المنشور غير مؤكد للأسبوع نفسه — لا أرشفة بضباط صفر."); return;
+          archivePublishedAlert("توقف: مصدر ضباط المنشور غير مؤكد للأسبوع نفسه — لا أرشفة بضباط صفر."); return;
         }
         const _supCells = (publishedSnapshot.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length, 0);
-        if (!_supCells && !teamEvaluationsHaveData(publishedSnapshot.teamEvaluations)) { showToast("رفض: المنشور فارغ — لا أرشفة."); return; }
+        if (!_supCells && !teamEvaluationsHaveData(publishedSnapshot.teamEvaluations)) { archivePublishedAlert("رفض: المنشور فارغ — لا أرشفة."); return; }
         const timeMeta = getUserLocalTimeMeta(new Date());
         const entry = {
           id: `week_${pub}`,
@@ -17867,21 +17900,21 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const existing = loadWeeklyArchive();
         const same = existing.find((x) => Number(x.weekNumber) === pub);
         const noticeTxt = entry.incompleteNotice ? " موسوماً ناقصاً — بلا تقييم فرق COL2" : "";
-        if (same && same.id !== `week_${pub}`) { showToast(`توقف: أرشيف سابق للأسبوع ${pub} بمعرّف قديم مختلف — لا كتابة.`); return; }
+        if (same && same.id !== `week_${pub}`) { archivePublishedAlert(`توقف: أرشيف سابق للأسبوع ${pub} بمعرّف قديم مختلف — لا كتابة.`); return; }
         if (same) {
           // Section-wise fill, never scalar-score winner-takes-all.
           const fill = mergeArchiveFill(same, entry);
           if (fill.conflicts.length) {
             try { logAudit("archive_fill_refused_conflict", `الأسبوع ${pub} — تعارضات ${fill.conflicts.length}`); } catch (_) {}
-            showToast(`توقف: تعارض حقيقي بين أرشيف الأسبوع ${pub} والمنشور في ${fill.conflicts.length} موضعاً (${[...new Set(fill.conflicts.map((c) => c.split(":")[0]))].join("، ")}) — صفر كتابة. راجع قبل أي دمج.`);
+            archivePublishedAlert(`توقف: تعارض حقيقي بين أرشيف الأسبوع ${pub} والمنشور في ${fill.conflicts.length} موضعاً (${[...new Set(fill.conflicts.map((c) => c.split(":")[0]))].join("، ")}) — صفر كتابة. راجع قبل أي دمج.`);
             return;
           }
           const beforeCounts = archiveFillCounts(same);
           const afterCounts = archiveFillCounts(fill.merged);
           const monotonic = Object.keys(beforeCounts).every((k) => afterCounts[k] >= beforeCounts[k]);
-          if (!monotonic) { showToast("توقف: عدّ ما بعد الملء أقل من قبله — صفر كتابة."); return; }
+          if (!monotonic) { archivePublishedAlert("توقف: عدّ ما بعد الملء أقل من قبله — صفر كتابة."); return; }
           if (!fill.changes) {
-            showToast(`أرشيف الأسبوع ${pub} مكتمل من المنشور أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""} — لا كتابة.`);
+            archivePublishedAlert(`أرشيف الأسبوع ${pub} مكتمل من المنشور أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""} — لا كتابة.`);
             return;
           }
           const countsTxt = `إشراف ${beforeCounts.supRows}←${afterCounts.supRows} صفاً و${beforeCounts.supCells}←${afterCounts.supCells} خانة، ضباط ${beforeCounts.offRows}←${afterCounts.offRows} و${beforeCounts.offCells}←${afterCounts.offCells} خانة، صناديق فرق ${beforeCounts.teamBoxes}←${afterCounts.teamBoxes}/${afterCounts.teamTotal}`;
@@ -17889,31 +17922,31 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             const beforeHash = (await sha256Hex(archiveFillCanon(archiveFillCore(same)))).slice(0, 12);
             const afterHash = (await sha256Hex(archiveFillCanon(archiveFillCore(fill.merged)))).slice(0, 12);
             openConfirm("أرشفة الأسبوع المنشور", `سيُملأ الناقص فقط في أرشيف الأسبوع ${pub} من المنشور${noticeTxt}: ${countsTxt}. بصمة قبل ${beforeHash} ← بعد ${afterHash}. لا دهس لأي قيمة ممتلئة، لا مواعيد، لا انتقال رقم. هل أنت متأكد؟`, async () => {
-              if (currentRole !== "COL1" || isFrozen() || Number(publishedSnapshot.weekNumber) !== pub) { showToast("توقف: تغيّر الدور أو التجميد أو المنشور أثناء التأكيد — صفر كتابة."); return; }
+              if (currentRole !== "COL1" || isFrozen() || Number(publishedSnapshot.weekNumber) !== pub) { archivePublishedAlert("توقف: تغيّر الدور أو التجميد أو المنشور أثناء التأكيد — صفر كتابة."); return; }
               const freshList = loadWeeklyArchive();
               const freshSame = freshList.find((x) => Number(x.weekNumber) === pub);
               const freshHash = freshSame ? (await sha256Hex(archiveFillCanon(archiveFillCore(freshSame)))).slice(0, 12) : "";
-              if (!freshSame || freshHash !== beforeHash) { showToast("توقف: تغيّر الأرشيف أثناء التأكيد — أعد المعاينة، صفر كتابة."); return; }
-              if (!autoBackup(`قبل ملء أرشيف المنشور ${pub}`)) { showToast("تعذّرت النسخة الاحتياطية — أُلغي الملء."); return; }
+              if (!freshSame || freshHash !== beforeHash) { archivePublishedAlert("توقف: تغيّر الأرشيف أثناء التأكيد — أعد المعاينة، صفر كتابة."); return; }
+              if (!autoBackup(`قبل ملء أرشيف المنشور ${pub}`)) { archivePublishedAlert("تعذّرت النسخة الاحتياطية — أُلغي الملء."); return; }
               const before = JSON.parse(JSON.stringify(freshList));
               const updated = freshList.map((x) => (Number(x.weekNumber) === pub ? fill.merged : x));
-              if (!saveWeeklyArchiveList(updated)) { showToast("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
+              if (!saveWeeklyArchiveList(updated)) { archivePublishedAlert("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
               const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
-              if (ok === false) { saveWeeklyArchiveList(before); showToast("لم يؤكد الخادم الملء — أُعيد الأرشيف محلياً؛ قد يكون جزء طبّق على الخادم، فأعد المعاينة قبل أي محاولة."); return; }
+              if (ok === false) { saveWeeklyArchiveList(before); archivePublishedAlert("لم يؤكد الخادم الملء — أُعيد الأرشيف محلياً؛ قد يكون جزء طبّق على الخادم، فأعد المعاينة قبل أي محاولة."); return; }
               logAudit("archive_published_fill", `الأسبوع ${pub} — ${countsTxt} — بصمة ${beforeHash}←${afterHash}`);
               renderAll();
               showToast(`مُلئ ناقص أرشيف الأسبوع ${pub} من المنشور وحُفظ في السحابة: ${countsTxt}.`);
             });
-          })();
+          })().catch((e) => { archivePublishedAlert("توقف: تعذّر تجهيز معاينة ملء الأرشيف (" + ((e && e.name) || "Error") + ") — صفر كتابة."); });
           return;
         }
-        if (existing.length >= 52) { showToast("توقف: الأرشيف ممتلئ (52) — لا إنشاء يفيض."); return; }
+        if (existing.length >= 52) { archivePublishedAlert("توقف: الأرشيف ممتلئ (52) — لا إنشاء يفيض."); return; }
         openConfirm("أرشفة الأسبوع المنشور", `سيُنشأ أرشيف الأسبوع ${pub} من النتائج المنشورة${noticeTxt}، بلا مواعيد وبلا انتقال رقم التحرير ${cur} وبلا تغيير قيم. هل أنت متأكد؟`, async () => {
-          if (!autoBackup(`قبل أرشفة المنشور ${pub}`)) { showToast("تعذّرت النسخة الاحتياطية — أُلغيت الأرشفة."); return; }
+          if (!autoBackup(`قبل أرشفة المنشور ${pub}`)) { archivePublishedAlert("تعذّرت النسخة الاحتياطية — أُلغيت الأرشفة."); return; }
           const before = JSON.parse(JSON.stringify(existing));
-          if (!saveWeeklyArchiveList([entry, ...existing])) { showToast("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
+          if (!saveWeeklyArchiveList([entry, ...existing])) { archivePublishedAlert("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
           const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
-          if (ok === false) { saveWeeklyArchiveList(before); showToast("لم يؤكد الخادم الأرشفة — أُعيد الأرشيف محلياً، تحقق قبل إعادة المحاولة."); return; }
+          if (ok === false) { saveWeeklyArchiveList(before); archivePublishedAlert("لم يؤكد الخادم الأرشفة — أُعيد الأرشيف محلياً، تحقق قبل إعادة المحاولة."); return; }
           logAudit("archive_published", `الأسبوع ${pub}`);
           renderAll();
           showToast(`أُرشف الأسبوع المنشور ${pub}${noticeTxt} وحُفظ في السحابة.`);
@@ -18995,7 +19028,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         });
         document.getElementById("drawerIncompleteBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("وسم نقص الأسبوع المنشور", () => toggleIncompleteNotice()); });
         document.getElementById("drawerZeroCockpitBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("تصفير قمرة الأسبوع الحالي بلا أرشفة", () => zeroCockpitNoArchive()); });
-        document.getElementById("drawerArchivePublishedBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek()); });
+        document.getElementById("drawerArchivePublishedBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") { showToast("أرشفة المنشور لCOL1 فقط."); return; } if (isFrozen()) { archivePublishedAlert("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; } if (window.__nafCloudReady !== true || (window.__nafSyncAlert && window.__nafSyncAlert.active)) { archivePublishedAlert("توقف قبل طلب الرمز: المزامنة غير مكتملة — انتظر اكتمالها أو أعد تحميل الصفحة، صفر كتابة."); return; } requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek(), { fresh: true }); });
         document.getElementById("drawerRolloverBtn")?.addEventListener("click", () => {
           closeDrawer();
           if (currentRole !== "COL1") return;
@@ -22852,7 +22885,10 @@ ${cmaOwnOnly ? othersHtml : `
           const cb = pendingConfirmCallback;
           pendingConfirmCallback = null;
           closeModal("confirmModal");
-          if (typeof cb === "function") cb();
+          if (typeof cb === "function") {
+            try { const r = cb(); if (r && typeof r.catch === "function") r.catch((e) => openConfirm("توقف الإجراء", "توقف الإجراء المؤكد (" + ((e && e.name) || "Error") + ") — تحقق قبل إعادة المحاولة.", () => {})); }
+            catch (e) { openConfirm("توقف الإجراء", "توقف الإجراء المؤكد (" + ((e && e.name) || "Error") + ") — تحقق قبل إعادة المحاولة.", () => {}); }
+          }
         });
 
         document.getElementById("currentWeekSelect")?.addEventListener("change", (e) => {
@@ -23890,26 +23926,46 @@ ${cmaOwnOnly ? othersHtml : `
             // current role's Firebase Auth account (a fresh sign-in).
             let reauthOk = false;
             try {
-              reauthOk = !!(window.__nafAuth && typeof window.__nafAuth.verify === "function" && await window.__nafAuth.verify(currentRole, codeVal));
-            } catch (_) { reauthOk = false; }
+              if (reauthPendingFresh && window.__nafAuth && typeof window.__nafAuth.reauthFresh === "function") {
+                // No sign-out/sign-in cycle: listeners and cloud readiness
+                // stay intact, so the pending action cannot die on the
+                // readiness gate it just reset (silent archive-fill).
+                await window.__nafAuth.reauthFresh(codeVal);
+                reauthOk = true;
+              } else {
+                reauthOk = !!(window.__nafAuth && typeof window.__nafAuth.verify === "function" && await window.__nafAuth.verify(currentRole, codeVal));
+              }
+            } catch (e) {
+              reauthOk = false;
+              if (errEl && e && e.code && !/wrong-password|invalid-credential/.test(String(e.code))) {
+                errEl.textContent = "تعذّرت إعادة المصادقة (" + e.code + ") — لم يُنفَّذ الإجراء.";
+                errEl.style.display = "block";
+              }
+            }
+            reauthPendingFresh = false;
             if (reauthOk) {
               lastReAuthAt = Date.now();
               closeModal("reauthModal");
               const fn = reauthPendingFn; reauthPendingFn = null;
-              if (typeof fn === "function") fn();
+              if (typeof fn === "function") {
+                try { const r = fn(); if (r && typeof r.catch === "function") r.catch((e) => openConfirm("توقف الإجراء", "توقف الإجراء بعد تأكيد الهوية (" + ((e && e.name) || "Error") + ") — تحقق قبل إعادة المحاولة.", () => {})); }
+                catch (e) { openConfirm("توقف الإجراء", "توقف الإجراء بعد تأكيد الهوية (" + ((e && e.name) || "Error") + ") — تحقق قبل إعادة المحاولة.", () => {}); }
+              } else {
+                openConfirm("توقف الإجراء", "أُكّدت الهوية لكن لا إجراء معلّقاً — أعد الضغط على الزر.", () => {});
+              }
             } else {
-              if (errEl) { errEl.textContent = "الرمز غير صحيح."; errEl.style.display = "block"; }
+              if (errEl && !errEl.textContent) { errEl.textContent = "الرمز غير صحيح."; errEl.style.display = "block"; }
               logLoginAttempt(currentRole, false);
               // v1.3.9 (Phase 3, A5d): a failed re-auth counts toward the
               // same 3-failure / 60 s lockout as a failed login.
               try { recordFailedLogin(); } catch (_) {}
             }
-          } catch (_) {}
+          } catch (e) { showToast("تعذّر إكمال تأكيد الهوية (" + ((e && e.name) || "Error") + ") — لم يُنفَّذ الإجراء."); }
         });
         // v1.3.7: cancelling the re-auth modal discards the pending action.
         document.addEventListener("click", (e) => {
           const c = e.target && e.target.closest ? e.target.closest('[data-close-modal="reauthModal"]') : null;
-          if (c) reauthPendingFn = null;
+          if (c) { reauthPendingFn = null; reauthPendingFresh = false; }
         });
 
         document.getElementById("saveBtn")?.addEventListener("click", (ev) => {
