@@ -8787,6 +8787,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         <div class="hero-clock" id="heroClock">--:--:--</div>
         <div class="hero-date"><span id="heroDateline">—</span></div>
         <h1 class="hero-h1">نتائج الأسبوع <span class="wk" id="heroWeekNum">—</span> — Police Glendale NAF</h1>
+        <div id="incompleteNoticeBanner" class="hidden" role="note" style="margin:8px auto;max-width:640px;padding:8px 12px;border:1px solid rgba(245,197,66,.55);border-radius:10px;color:#f5c542;font-weight:700;text-align:center"></div>
         <p class="hero-sub">المواعيد والتدريبات، رتب الإشراف، تقييم الفرق ومتابعة الضباط — منشورة ومحفوظة في مكان واحد، وتُحدَّث مباشرة. الساعة أعلاه متزامنة دائماً مع خادم Firebase.</p>
         <div class="hero-pubrow"><span id="heroPublishChip" class="pill pub-chip"><span class="dot pulse"></span><span id="heroPublishTxt">—</span></span></div>
         <div class="hero-search hero-search-live hidden" id="heroSearchWrap">
@@ -8905,6 +8906,8 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         <button type="button" class="drawer-item" data-mirror="exportBtn" data-col-only="1" data-group="tools" data-order="80"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> تصدير JSON</button>
         <button type="button" class="drawer-item" data-mirror="importBtn" data-group="danger" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg> استيراد JSON</button>
         <button type="button" class="drawer-item hidden" data-mirror="resetBtn" data-col-only="1" data-group="danger" data-order="40"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> إعادة ضبط البيانات</button>
+        <button type="button" class="drawer-item hidden" id="drawerIncompleteBtn" data-col-only="1" data-group="danger" data-order="16"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg> <span id="drawerIncompleteLabel">وسم نقص الأسبوع المنشور</span></button>
+        <button type="button" class="drawer-item hidden" id="drawerZeroCockpitBtn" data-col-only="1" data-group="danger" data-order="18"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg> تصفير قمرة الأسبوع الحالي بلا أرشفة</button>
         <button type="button" class="drawer-item hidden" id="drawerWeekPermitBtn" data-col-only="1" data-group="danger" data-order="15"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg> تصحيح رقم الأسبوع (تصريح)</button>
         <button type="button" class="drawer-item hidden" id="drawerFreezeBtn" data-col-only="1" data-group="danger" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg> تجميد الموقع</button>
         <button type="button" class="drawer-item hidden" id="drawerMonitorBtn" data-col-only="1" data-group="tools" data-order="50"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/></svg> لوحة المراقبة</button>
@@ -11021,11 +11024,17 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         };
       }
 
+      function normalizeIncompleteNotice(v) {
+        if (!v || typeof v !== "object" || v.by !== "COL1" || v.missing !== "COL2_TEAM_EVAL") return null;
+        return { by: "COL1", at: typeof v.at === "string" ? v.at.slice(0, 40) : "", missing: "COL2_TEAM_EVAL", label: "ناقص — بلا تقييم فرق COL2" };
+      }
+      function incompleteNoticeNow() { return normalizeIncompleteNotice(publishedSnapshot && publishedSnapshot.incompleteNotice); }
       function createEmptyPublishedSnapshot() {
         return {
           weekNumber: 6,
           publishedAt: "",
           resultsStopped: null,
+          incompleteNotice: null,
           supervisors: null,
           teamEvaluations: null,
           schedule: []
@@ -11106,6 +11115,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           weekNumber: Number(parsed.weekNumber) || 6,
           publishedAt: typeof parsed.publishedAt === "string" ? parsed.publishedAt : "",
           resultsStopped: (parsed.resultsStopped && typeof parsed.resultsStopped === "object" && parsed.resultsStopped.by) ? parsed.resultsStopped : null,
+          incompleteNotice: normalizeIncompleteNotice(parsed.incompleteNotice),
           supervisors,
           teamEvaluations,
           ...(parsed.officers && typeof parsed.officers === "object" ? { officers: parsed.officers } : {}), // AUDIT92-53
@@ -11598,13 +11608,18 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           // v1.3.9 (Phase 2): officer attendance for the week that just
           // ended — the rollover archives BEFORE resetting it.
           officers: JSON.parse(JSON.stringify(appState.officers || {})),
-          officerMeetingDays: JSON.parse(JSON.stringify(appState.officerMeetingDays || {}))
+          officerMeetingDays: JSON.parse(JSON.stringify(appState.officerMeetingDays || {})),
+          incompleteNotice: (publishedSnapshot && Number(publishedSnapshot.weekNumber) === weekNum) ? normalizeIncompleteNotice(publishedSnapshot.incompleteNotice) : null
         };
 
         const existing = loadWeeklyArchive();
         // AUDIT92-22: re-archiving never replaces a more complete entry.
         const _sameWeek = existing.find((item) => Number(item.weekNumber) === weekNum);
         if (_sameWeek && window.__nafAudit92Rest.keepMoreComplete(_sameWeek, entry, archiveEntryScore89) === _sameWeek) {
+          if (entry.incompleteNotice && !normalizeIncompleteNotice(_sameWeek.incompleteNotice)) {
+            _sameWeek.incompleteNotice = entry.incompleteNotice;
+            if (!saveWeeklyArchiveList(existing)) return null;
+          }
           try { logAudit("archive_kept_more_complete", `الأسبوع ${weekNum}`); } catch (_) {}
           return _sameWeek;
         }
@@ -11987,7 +12002,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           return `
             <div class="archive-item">
               <div class="archive-item-main">
-                <div class="archive-item-title">جدول الأسبوع ${wNum}</div>
+                <div class="archive-item-title">جدول الأسبوع ${wNum}${normalizeIncompleteNotice(item.incompleteNotice) ? " — ناقص — بلا تقييم فرق COL2" : ""}</div>
                 <div class="archive-item-meta">حُفظ في: ${escapeHtml(item.savedAtFormatted)} • المنطقة الزمنية: ${escapeHtml(item.timezone)} • ${((item.supervisionTable || item.supervisors || []).length)} مشرفاً • ${((item.schedule || []).length)} موعداً</div>
               </div>
               <div class="archive-item-actions">
@@ -12025,6 +12040,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             publishedAtFormatted: timeMeta.formatted,
             timezone: timeMeta.timezone,
             resultsStopped: null,
+            incompleteNotice: (publishedSnapshot && Number(publishedSnapshot.weekNumber) === weekNum) ? normalizeIncompleteNotice(publishedSnapshot.incompleteNotice) : null,
             supervisors: JSON.parse(JSON.stringify(appState.supervisors)),
             teamEvaluations: JSON.parse(JSON.stringify(appState.teamEvaluations)),
             officers: JSON.parse(JSON.stringify(appState.officers || {})), // AUDIT92-53: snapshot at publish time
@@ -13966,6 +13982,11 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       }
 
       function updatePublishBadge() {
+        const _inc = incompleteNoticeNow();
+        const _banner = document.getElementById("incompleteNoticeBanner");
+        if (_banner) { _banner.textContent = _inc ? `نتائج هذا الأسبوع ${_inc.label}` : ""; _banner.classList.toggle("hidden", !_inc || resultsStoppedNow()); }
+        const _lbl = document.getElementById("drawerIncompleteLabel");
+        if (_lbl) _lbl.textContent = _inc ? "إلغاء وسم نقص الأسبوع المنشور" : "وسم نقص الأسبوع المنشور";
         const badge = document.getElementById("publishBadge");
         if (!badge) return;
         document.body.classList.toggle("results-stopped-viewer", currentRole === "VIEWER" && resultsStoppedNow());
@@ -13974,7 +13995,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           badge.classList.remove("published");
         } else if (hasPublishedResults()) {
           const w = Number(publishedSnapshot.weekNumber) || Number(appState.currentWeek) || 6;
-          badge.textContent = `نتائج الأسبوع ${w} منشورة`;
+          badge.textContent = `نتائج الأسبوع ${w} منشورة${incompleteNoticeNow() ? " — ناقص — بلا تقييم فرق COL2" : ""}`;
           badge.classList.add("published");
         } else {
           badge.textContent = "النتائج مخفية (مسودة)";
@@ -17640,6 +17661,44 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       // (names, ranks, join dates and nominations are kept) and the
       // next week begins. The shared guards are still stamped, so a
       // device running an older build cannot re-roll the same week.
+      function toggleIncompleteNotice() {
+        if (currentRole !== "COL1") return;
+        if (isFrozen()) { showToast("الموقع مجمّد — الوسم متوقف مؤقتاً."); return; }
+        if (!hasPublishedResults()) { showToast("لا نتائج منشورة لوسمها."); return; }
+        const cur = incompleteNoticeNow();
+        publishedSnapshot.incompleteNotice = cur ? null : { by: "COL1", at: new Date(getSyncedTimeMs()).toISOString(), missing: "COL2_TEAM_EVAL", label: "ناقص — بلا تقييم فرق COL2" };
+        try { localStorage.setItem(PUBLISHED_STORAGE_KEY, JSON.stringify(publishedSnapshot)); } catch (_) {}
+        logAudit(cur ? "incomplete_notice_clear" : "incomplete_notice_set", `الأسبوع ${Number(publishedSnapshot.weekNumber) || 6}`);
+        updatePublishBadge(); renderAll();
+        (async () => {
+          const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
+          showToast(ok === false ? "لم يؤكد الخادم حفظ الوسم — أعد التحميل وتحقق." : (cur ? "أُلغي وسم النقص وحُفظ في السحابة." : "وُسم الأسبوع المنشور ناقصاً وحُفظ في السحابة."));
+        })();
+      }
+      function zeroCockpitNoArchive() {
+        if (currentRole !== "COL1") return;
+        if (isFrozen()) { showToast("الموقع مجمّد — التصفير متوقف مؤقتاً."); return; }
+        if (window.__nafCloudReady === false || (window.__nafSyncAlert && window.__nafSyncAlert.active)) { showToast("لا تصفير — المزامنة غير مكتملة."); return; }
+        const cur = Number(appState.currentWeek) || 0;
+        const pub = Number(publishedSnapshot && publishedSnapshot.weekNumber) || 0;
+        if (!pub || cur !== pub + 1) { showToast(`رفض: القمرة ${cur} ليست بعد المنشور ${pub} مباشرة.`); return; }
+        const arch = loadWeeklyArchive().find((x) => Number(x.weekNumber) === pub);
+        if (!arch || !normalizeIncompleteNotice(arch.incompleteNotice)) { showToast(`رفض: لا أرشيف موسوم ناقصاً للأسبوع ${pub} بعد.`); return; }
+        const supCells = (appState.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length + (Number(x.dailyReports)||0) + (Number(x.taskPerf)||0), 0);
+        if (!supCells && !teamEvaluationsHaveData(appState.teamEvaluations)) { showToast("القمرة مصفّرة أصلاً — رفض التكرار."); return; }
+        openConfirm("تصفير قمرة الأسبوع الحالي بلا أرشفة", `سيُصفَّر إشراف وتقييم فرق وحضور ضباط قمرة الأسبوع ${cur} في مكانها، بلا أرشفة وبلا تقدم رقم وبلا مساس بالمنشور ${pub} الموسوم ناقصاً أو المواعيد. الأسماء والرتب تبقى. هل أنت متأكد؟`, async () => {
+          if (!autoBackup(`قبل تصفير قمرة ${cur} بلا أرشفة`)) { showToast("تعذّرت النسخة الاحتياطية — أُلغي التصفير."); return; }
+          const snapshot = JSON.parse(JSON.stringify(appState));
+          appState.supervisors.forEach((sup) => { sup.periods = Array(12).fill(""); sup.dailyReports = 0; sup.taskPerf = 0; sup.weeklyReport = "منجز"; });
+          appState.teamEvaluations = createDefaultTeamEvaluations();
+          OFFICER_DIVISIONS.forEach((div) => { (appState.officers[div] || []).forEach((o) => { o.attendance = createEmptyOfficerAttendance(div); o.meeting = ""; }); });
+          logAudit("zero_cockpit_no_archive", `الأسبوع ${cur}`);
+          saveState(false); renderAll();
+          const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
+          if (ok === false) { appState = snapshot; saveState(false); renderAll(); showToast("لم يؤكد الخادم التصفير — أُعيدت القمرة محلياً، تحقق قبل إعادة المحاولة."); return; }
+          showToast(`صُفّرت قمرة الأسبوع ${cur} وحُفظت في السحابة، بلا أرشفة.`);
+        });
+      }
       function manualWeeklyRollover() {
         if (!isCol1Role(currentRole)) return;
         if (isFrozen()) { showToast("الموقع مجمّد — التصفير متوقف مؤقتاً."); return; }
@@ -18228,6 +18287,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         if (freezeBtn) freezeBtn.classList.toggle("hidden", !isCol1);
         const weekPermitBtn = document.getElementById("drawerWeekPermitBtn");
         if (weekPermitBtn) weekPermitBtn.classList.toggle("hidden", !isCol1);
+        ["drawerIncompleteBtn","drawerZeroCockpitBtn"].forEach((id) => { const b = document.getElementById(id); if (b) b.classList.toggle("hidden", !isCol1); });
         if (monitorBtn) monitorBtn.classList.toggle("hidden", !isCol1);
         if (auditLogBtn) auditLogBtn.classList.toggle("hidden", !isCol1);
         if (backupsBtn) backupsBtn.classList.toggle("hidden", !isCol1);
@@ -18686,6 +18746,8 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           if (currentRole !== "COL1") return;
           requireReAuth("تجميد/إلغاء تجميد الموقع", () => { toggleFreeze(); });
         });
+        document.getElementById("drawerIncompleteBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("وسم نقص الأسبوع المنشور", () => toggleIncompleteNotice()); });
+        document.getElementById("drawerZeroCockpitBtn")?.addEventListener("click", () => { closeDrawer(); if (currentRole !== "COL1") return; requireReAuth("تصفير قمرة الأسبوع الحالي بلا أرشفة", () => zeroCockpitNoArchive()); });
         document.getElementById("drawerRolloverBtn")?.addEventListener("click", () => {
           closeDrawer();
           if (currentRole !== "COL1") return;
@@ -25079,6 +25141,8 @@ ${cmaOwnOnly ? othersHtml : `
           ? store.pubMeta.publishedSchedule : null;
       const resultsStopped = (store.pubMeta && store.pubMeta.resultsStopped && store.pubMeta.resultsStopped.by)
         ? clone(store.pubMeta.resultsStopped) : null;
+      const incompleteNotice = (store.pubMeta && store.pubMeta.incompleteNotice && store.pubMeta.incompleteNotice.by === "COL1" && store.pubMeta.incompleteNotice.missing === "COL2_TEAM_EVAL")
+        ? { by: "COL1", at: String(store.pubMeta.incompleteNotice.at || "").slice(0, 40), missing: "COL2_TEAM_EVAL", label: "ناقص — بلا تقييم فرق COL2" } : null;
       // Manual stop (COL1): a signed-out viewer gets NO results data at
       // all (supervision/evaluations/officers/counters) while stopped;
       // the published schedule stays visible. Signed-in roles keep the
@@ -25090,6 +25154,7 @@ ${cmaOwnOnly ? othersHtml : `
           weekNumber: store.pubMeta.weekNumber,
           publishedAt: store.pubMeta.publishedAt || "",
           resultsStopped,
+          incompleteNotice,
           supervisors: sortedSupervisors(store.pubSupervisors),
           teamEvaluations: publishedTeamEvaluations(),
           schedule: Array.isArray(store.pubMeta.schedule) ? store.pubMeta.schedule : []
@@ -26106,12 +26171,13 @@ ${cmaOwnOnly ? othersHtml : `
         store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
         // AUDIT92-20: hiding results must not delete published_meta (it also
         // carries publishedSchedule + frozenState mirrors).
-        ops.push({ kind: "merge", path: "published_meta/current", data: { weekNumber: null, publishedAt: null, publishedAtFormatted: null, timezone: null, schedule: [], resultsStopped: null } });
+        ops.push({ kind: "merge", path: "published_meta/current", data: { weekNumber: null, publishedAt: null, publishedAtFormatted: null, timezone: null, schedule: [], resultsStopped: null, incompleteNotice: null } });
         return;
       }
       const metaTarget = {
         weekNumber: n.weekNumber != null ? n.weekNumber : null,
         resultsStopped: n.resultsStopped ? clone(n.resultsStopped) : null,
+        incompleteNotice: n.incompleteNotice ? clone(n.incompleteNotice) : null,
         publishedAt: n.publishedAt || null,
         publishedAtFormatted: n.publishedAtFormatted != null ? n.publishedAtFormatted : null,
         timezone: n.timezone != null ? n.timezone : null,
@@ -26120,6 +26186,7 @@ ${cmaOwnOnly ? othersHtml : `
       const metaBase = p ? {
         weekNumber: p.weekNumber != null ? p.weekNumber : null,
         resultsStopped: p.resultsStopped ? clone(p.resultsStopped) : null,
+        incompleteNotice: p.incompleteNotice ? clone(p.incompleteNotice) : null,
         publishedAt: p.publishedAt || null,
         publishedAtFormatted: p.publishedAtFormatted != null ? p.publishedAtFormatted : null,
         timezone: p.timezone != null ? p.timezone : null,
@@ -26168,11 +26235,11 @@ ${cmaOwnOnly ? othersHtml : `
       nextMap.forEach((entry, id) => {
         const before = prevMap.get(id);
         const metaT = {};
-        ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaT[k] = entry[k] != null ? entry[k] : null; });
+        ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso", "incompleteNotice"].forEach((k) => { metaT[k] = entry[k] != null ? clone(entry[k]) : null; });
         metaT.schedule = Array.isArray(entry.schedule) ? entry.schedule : [];
         metaT.officerMeetingDays = entry.officerMeetingDays || {};
         const metaB = {};
-        if (before) { ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso"].forEach((k) => { metaB[k] = before[k] != null ? before[k] : null; });
+        if (before) { ["weekNumber", "weekLabel", "savedAtIso", "savedAtFormatted", "timezone", "weekStartIso", "incompleteNotice"].forEach((k) => { metaB[k] = before[k] != null ? clone(before[k]) : null; });
           metaB.schedule = Array.isArray(before.schedule) ? before.schedule : [];
           metaB.officerMeetingDays = before.officerMeetingDays || {}; }
         docDiffOps(ops, "archive/" + id, before ? metaB : null, metaT, !before);
@@ -26614,7 +26681,7 @@ ${cmaOwnOnly ? othersHtml : `
       store.pubTeams.forEach((_, id) => ops.push({ kind: "delete", path: "published_teams/" + id }));
       store.pubTeamsPublic.forEach((_, id) => ops.push({ kind: "delete", path: "published_teams_public/" + id }));
       store.pubOfficers.forEach((_, id) => ops.push({ kind: "delete", path: "published_officers/" + id }));
-      ops.push({ kind: "merge", path: "published_meta/current", data: { weekNumber: null, publishedAt: null, publishedAtFormatted: null, timezone: null, schedule: [], resultsStopped: null } }); // AUDIT92-20
+      ops.push({ kind: "merge", path: "published_meta/current", data: { weekNumber: null, publishedAt: null, publishedAtFormatted: null, timezone: null, schedule: [], resultsStopped: null, incompleteNotice: null } }); // AUDIT92-20
       ops.push({ kind: "merge", path: "meta/config", data: { publishedWeek: null } });
       const res = await commitOps(ops);
       if (res.ok) { clearSyncAlert("push"); if (lastLocal) lastLocal.published = null; }
