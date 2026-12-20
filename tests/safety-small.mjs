@@ -10,7 +10,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 
 /* ---- P53: SW cache bumped away from the studio-leak build ---- */
-ok(sw.includes('const CACHE = "glendale-naf-official-archivefill3-20261220"'), "sw cache bumped");
+ok(sw.includes('const CACHE = "glendale-naf-official-archivefill4-20261220"'), "sw cache bumped");
 ok(!sw.includes("weekguard-20261219"), "old sw cache name gone");
 
 /* ---- P51: clearSensitiveLocal sweep, extracted and executed ---- */
