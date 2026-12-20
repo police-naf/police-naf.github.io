@@ -13,12 +13,12 @@ ok(html.includes("hasPublishedResults() ? (Number(publishedSnapshot.weekNumber)"
 ok(html.includes('id="drawerArchivePublishedBtn"'),"archive published button");
 ok(html.includes('id="drawerArchivePublishedBtn" data-col-only="1" data-group="danger" data-order="17"'),"button col-only danger");
 ok(html.includes('"drawerArchivePublishedBtn"]'),"button visibility COL1 list");
-ok(html.includes('requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek())'),"reauth handler");
+ok(html.includes('requireReAuth("أرشفة الأسبوع المنشور", () => archivePublishedWeek(), { fresh: true })'),"reauth handler");
 // function guards
-const f=html.slice(html.indexOf("function archivePublishedWeek()"),html.indexOf("function zeroCockpitNoArchive()"));
+const f=html.slice(html.indexOf("function archivePublishedWeekInner(attempt)"),html.indexOf("function zeroCockpitNoArchive()"));
 ok(f.includes('currentRole !== "COL1"'),"COL1 guard");
 ok(f.includes("isFrozen()"),"freeze guard");
-ok(f.includes("__nafCloudReady === false"),"sync guard");
+ok(f.includes("__nafCloudReady !== true"),"sync guard");
 ok(f.includes("pub > cur"),"published not after editing");
 ok(f.includes("publishedSnapshot.supervisors"),"source published supervisors");
 ok(f.includes("publishedSnapshot.teamEvaluations"),"source published teams");
@@ -33,7 +33,7 @@ ok(html.includes("merged.incompleteNotice = JSON.parse(JSON.stringify(pub.incomp
 ok(f.includes("saveWeeklyArchiveList(before)"),"rollback on unconfirmed push");
 ok(f.includes("autoBackup"),"backup before create");
 ok(f.includes("normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)"),"notice carried normalized");
-ok(sw.includes("archivefill-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill2-20261220"),"sw cache bumped");
 ok(html.includes("تحرير الأسبوع ${wNum}"),"staff badge labelled editing");
 ok(f.includes("deletedArchiveIds"),"tombstone guard");
 ok(f.includes("المنشور فارغ"),"empty candidate refused");
