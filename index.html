@@ -17691,6 +17691,138 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           return JSON.stringify({ sup, teams, officers: entry.officers || {} });
         } catch (_) { return ""; }
       }
+
+      // ARCHIVE_FILL_START — pure section-wise fill (committee 2026-12-20):
+      // archive 7 (supervision empty, officers 0, teams present) vs
+      // published 7 (supervision+officers full, one team box missing) are
+      // complementary, so a single scalar score must never decide. Fill
+      // only empty slots from the published entry, keep every fuller
+      // archive value, and report a conflict when both sides hold
+      // different non-empty values. No DOM, no Firestore, no values in
+      // conflicts (section/key/count only).
+      function archiveFillCanon(v) {
+        if (v === null || typeof v !== "object") return JSON.stringify(v === undefined ? null : v);
+        if (Array.isArray(v)) return "[" + v.map(archiveFillCanon).join(",") + "]";
+        return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + archiveFillCanon(v[k])).join(",") + "}";
+      }
+      function archiveFillCore(entry, section) {
+        const e = entry || {};
+        if (section === "supervisors") return (e.supervisors || []).map((x) => { const c = { ...x }; delete c.note; delete c.archiveId; return c; }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        if (section === "officers") { const o = {}; Object.keys(e.officers || {}).sort().forEach((d) => { o[d] = [...(e.officers[d] || [])].sort((a, b) => String(a.id).localeCompare(String(b.id))); }); return o; }
+        if (section === "teams") { const t = JSON.parse(JSON.stringify(e.teamEvaluations || {})); Object.values(t).forEach((x) => { if (x && typeof x === "object") delete x.__publicAgg; }); return t; }
+        return { supervisors: archiveFillCore(e, "supervisors"), officers: archiveFillCore(e, "officers"), teams: archiveFillCore(e, "teams"), schedule: e.schedule || [], officerMeetingDays: e.officerMeetingDays || {}, incompleteNotice: e.incompleteNotice || null };
+      }
+      function archiveFillCounts(entry) {
+        const e = entry || {};
+        const sup = e.supervisors || [];
+        const offRows = Object.values(e.officers || {}).reduce((n, l) => n + (l || []).length, 0);
+        let offCells = 0;
+        Object.values(e.officers || {}).forEach((l) => (l || []).forEach((o) => {
+          Object.values(o.attendance || {}).forEach((day) => Object.values(day || {}).forEach((v) => { if (v) offCells++; }));
+          if (o.meeting) offCells++;
+        }));
+        let teamBoxes = 0;
+        Object.values(e.teamEvaluations || {}).forEach((t) => {
+          [t && t.col, t && t.col2, t && t.advisors && t.advisors.CMA1, t && t.advisors && t.advisors.CMA2].forEach((b) => {
+            if (b && (Number(b.discipline) > 0 || Number(b.interaction) > 0 || Number(b.tasks) > 0 || b.opinion || b.opinion1 || b.opinion2)) teamBoxes++;
+          });
+        });
+        return {
+          supRows: sup.length,
+          supCells: sup.reduce((n, x) => n + (x.periods || []).filter(Boolean).length + (Number(x.dailyReports) > 0 ? 1 : 0) + (Number(x.taskPerf) > 0 ? 1 : 0), 0),
+          offRows, offCells, teamBoxes, teamTotal: Object.keys(e.teamEvaluations || {}).length * 4,
+          notice: e.incompleteNotice ? 1 : 0
+        };
+      }
+      function mergeArchiveFill(archiveEntry, publishedEntry) {
+        const merged = JSON.parse(JSON.stringify(archiveEntry || {}));
+        const pub = publishedEntry || {};
+        const conflicts = [];
+        let changes = 0;
+        const empty = (v) => v === undefined || v === null || v === "" || v === 0;
+        const conflict = (section, key) => conflicts.push(section + ":" + key);
+        // Supervisors by id.
+        const supSectionEmpty = archiveFillCounts(merged).supCells === 0;
+        if (!Array.isArray(merged.supervisors)) merged.supervisors = [];
+        const supById = new Map(merged.supervisors.map((x) => [String(x.id), x]));
+        (pub.supervisors || []).forEach((ps) => {
+          const key = String(ps.id);
+          const ms = supById.get(key);
+          if (!ms) { const c = JSON.parse(JSON.stringify(ps)); delete c.note; delete c.archiveId; merged.supervisors.push(c); supById.set(key, c); changes++; return; }
+          ["name", "rank", "team", "addedAt", "rankDate"].forEach((f) => {
+            if (empty(ms[f]) && !empty(ps[f])) { ms[f] = ps[f]; changes++; }
+            else if (!empty(ms[f]) && !empty(ps[f]) && ms[f] !== ps[f]) conflict("supervisors", key + "." + f);
+          });
+          if (!Array.isArray(ms.periods)) ms.periods = [];
+          (ps.periods || []).forEach((v, i) => {
+            if (empty(ms.periods[i]) && !empty(v)) { ms.periods[i] = v; changes++; }
+            else if (!empty(ms.periods[i]) && !empty(v) && ms.periods[i] !== v) conflict("supervisors", key + ".periods." + i);
+          });
+          ["dailyReports", "taskPerf"].forEach((f) => {
+            if (!(Number(ms[f]) > 0) && Number(ps[f]) > 0) { ms[f] = ps[f]; changes++; }
+            else if (Number(ms[f]) > 0 && Number(ps[f]) > 0 && Number(ms[f]) !== Number(ps[f])) conflict("supervisors", key + "." + f);
+          });
+          if (supSectionEmpty && ps.weeklyReport && ms.weeklyReport !== ps.weeklyReport) { ms.weeklyReport = ps.weeklyReport; changes++; }
+          delete ms.archiveId;
+        });
+        // Officers by division+id; never delete an archive-only officer.
+        if (!merged.officers || typeof merged.officers !== "object") merged.officers = {};
+        Object.keys(pub.officers || {}).forEach((div) => {
+          if (!Array.isArray(merged.officers[div])) merged.officers[div] = [];
+          const byId = new Map(merged.officers[div].map((x) => [String(x.id), x]));
+          (pub.officers[div] || []).forEach((po) => {
+            const key = div + "/" + String(po.id);
+            const mo = byId.get(String(po.id));
+            if (!mo) { merged.officers[div].push(JSON.parse(JSON.stringify(po))); changes++; return; }
+            Object.keys(po).forEach((f) => {
+              if (f === "attendance") return;
+              if (empty(mo[f]) && !empty(po[f])) { mo[f] = po[f]; changes++; }
+              else if (!empty(mo[f]) && !empty(po[f]) && archiveFillCanon(mo[f]) !== archiveFillCanon(po[f])) conflict("officers", key + "." + f);
+            });
+            if (!mo.attendance || typeof mo.attendance !== "object") mo.attendance = {};
+            Object.keys(po.attendance || {}).forEach((day) => {
+              if (!mo.attendance[day] || typeof mo.attendance[day] !== "object") mo.attendance[day] = {};
+              Object.keys(po.attendance[day] || {}).forEach((el) => {
+                const a = mo.attendance[day][el], b = po.attendance[day][el];
+                if (empty(a) && !empty(b)) { mo.attendance[day][el] = b; changes++; }
+                else if (!empty(a) && !empty(b) && a !== b) conflict("officers", key + ".attendance." + day + "." + el);
+              });
+            });
+          });
+        });
+        // Teams by evaluator box: an empty archive box takes the
+        // published box whole; a filled archive box always stays (this
+        // protects an archived COL2 box from a COL2-missing publish).
+        if (!merged.teamEvaluations || typeof merged.teamEvaluations !== "object") merged.teamEvaluations = {};
+        const boxEmpty = (b) => !b || (!(Number(b.discipline) > 0) && !(Number(b.interaction) > 0) && !(Number(b.tasks) > 0) && !b.opinion && !b.opinion1 && !b.opinion2);
+        Object.keys(pub.teamEvaluations || {}).forEach((tk) => {
+          const pt = pub.teamEvaluations[tk] || {};
+          if (!merged.teamEvaluations[tk]) { const c = JSON.parse(JSON.stringify(pt)); delete c.__publicAgg; merged.teamEvaluations[tk] = c; changes++; return; }
+          const mt = merged.teamEvaluations[tk];
+          [["col", pt.col], ["col2", pt.col2]].forEach(([f, pb]) => {
+            if (boxEmpty(mt[f]) && !boxEmpty(pb)) { mt[f] = JSON.parse(JSON.stringify(pb)); changes++; }
+            else if (!boxEmpty(mt[f]) && !boxEmpty(pb) && archiveFillCanon(mt[f]) !== archiveFillCanon(pb)) conflict("teams", tk + "." + f);
+          });
+          if (!mt.advisors || typeof mt.advisors !== "object") mt.advisors = {};
+          ["CMA1", "CMA2"].forEach((f) => {
+            const pb = pt.advisors && pt.advisors[f];
+            if (boxEmpty(mt.advisors[f]) && !boxEmpty(pb)) { mt.advisors[f] = JSON.parse(JSON.stringify(pb)); changes++; }
+            else if (!boxEmpty(mt.advisors[f]) && !boxEmpty(pb) && archiveFillCanon(mt.advisors[f]) !== archiveFillCanon(pb)) conflict("teams", tk + "." + f);
+          });
+          if (empty(mt.generalNote) && !empty(pt.generalNote)) { mt.generalNote = pt.generalNote; changes++; }
+          else if (!empty(mt.generalNote) && !empty(pt.generalNote) && mt.generalNote !== pt.generalNote) conflict("teams", tk + ".generalNote");
+          delete mt.__publicAgg;
+        });
+        // Meeting days fill missing keys only; schedule is never touched.
+        if (!merged.officerMeetingDays || typeof merged.officerMeetingDays !== "object") merged.officerMeetingDays = {};
+        Object.keys(pub.officerMeetingDays || {}).forEach((k) => {
+          if (empty(merged.officerMeetingDays[k]) && !empty(pub.officerMeetingDays[k])) { merged.officerMeetingDays[k] = pub.officerMeetingDays[k]; changes++; }
+          else if (!empty(merged.officerMeetingDays[k]) && !empty(pub.officerMeetingDays[k]) && merged.officerMeetingDays[k] !== pub.officerMeetingDays[k]) conflict("officerMeetingDays", k);
+        });
+        if (!merged.incompleteNotice && pub.incompleteNotice) { merged.incompleteNotice = JSON.parse(JSON.stringify(pub.incompleteNotice)); changes++; }
+        return { merged, changes, conflicts };
+      }
+      // ARCHIVE_FILL_END
       function archivePublishedWeek() {
         if (currentRole !== "COL1") return;
         if (isFrozen()) { showToast("الموقع مجمّد — أرشفة المنشور متوقفة مؤقتاً."); return; }
@@ -17700,6 +17832,10 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const cur = Number(appState.currentWeek) || 0;
         if (!pub || pub > cur) { showToast(`رفض: المنشور ${pub} بعد أسبوع التحرير ${cur}.`); return; }
         if ((appState.deletedArchiveIds || []).some((t) => t === `week_${pub}`)) { showToast(`رفض: أرشيف الأسبوع ${pub} محذوف بشاهد قبر — لا إحياء.`); return; }
+        if (!(publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length))
+            && !(typeof window.__nafCloud?.publishedOfficers === "function" && window.__nafCloud.publishedOfficers(pub))) {
+          showToast("توقف: مصدر ضباط المنشور غير مؤكد للأسبوع نفسه — لا أرشفة بضباط صفر."); return;
+        }
         const _supCells = (publishedSnapshot.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length, 0);
         if (!_supCells && !teamEvaluationsHaveData(publishedSnapshot.teamEvaluations)) { showToast("رفض: المنشور فارغ — لا أرشفة."); return; }
         const timeMeta = getUserLocalTimeMeta(new Date());
@@ -17722,7 +17858,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           supervisors: JSON.parse(JSON.stringify(publishedSnapshot.supervisors || [])),
           teamEvaluations: JSON.parse(JSON.stringify(publishedSnapshot.teamEvaluations || {})),
           schedule: [],
-          officers: JSON.parse(JSON.stringify(publishedSnapshot.officers || {})),
+          officers: JSON.parse(JSON.stringify((publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length))
+            ? publishedSnapshot.officers
+            : (typeof window.__nafCloud?.publishedOfficers === "function" ? window.__nafCloud.publishedOfficers(pub) : null) || {})),
           officerMeetingDays: {},
           incompleteNotice: normalizeIncompleteNotice(publishedSnapshot.incompleteNotice)
         };
@@ -17731,27 +17869,42 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const noticeTxt = entry.incompleteNotice ? " موسوماً ناقصاً — بلا تقييم فرق COL2" : "";
         if (same && same.id !== `week_${pub}`) { showToast(`توقف: أرشيف سابق للأسبوع ${pub} بمعرّف قديم مختلف — لا كتابة.`); return; }
         if (same) {
-          const moreComplete = archiveEntryScore89(same) > archiveEntryScore89(entry);
-          const identical = archivePublishedCore(same) === archivePublishedCore(entry);
-          if (!moreComplete && !identical) {
-            try { logAudit("archive_published_refused_diff", `الأسبوع ${pub}`); } catch (_) {}
-            showToast(`توقف: أرشيف سابق للأسبوع ${pub} مختلف عن المنشور وليس أكمل — لا دهس. راجع قبل أي كتابة.`);
+          // Section-wise fill, never scalar-score winner-takes-all.
+          const fill = mergeArchiveFill(same, entry);
+          if (fill.conflicts.length) {
+            try { logAudit("archive_fill_refused_conflict", `الأسبوع ${pub} — تعارضات ${fill.conflicts.length}`); } catch (_) {}
+            showToast(`توقف: تعارض حقيقي بين أرشيف الأسبوع ${pub} والمنشور في ${fill.conflicts.length} موضعاً (${[...new Set(fill.conflicts.map((c) => c.split(":")[0]))].join("، ")}) — صفر كتابة. راجع قبل أي دمج.`);
             return;
           }
-          if (!entry.incompleteNotice || normalizeIncompleteNotice(same.incompleteNotice)) {
-            showToast(`أرشيف الأسبوع ${pub} موجود أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""} — لا كتابة.`);
+          const beforeCounts = archiveFillCounts(same);
+          const afterCounts = archiveFillCounts(fill.merged);
+          const monotonic = Object.keys(beforeCounts).every((k) => afterCounts[k] >= beforeCounts[k]);
+          if (!monotonic) { showToast("توقف: عدّ ما بعد الملء أقل من قبله — صفر كتابة."); return; }
+          if (!fill.changes) {
+            showToast(`أرشيف الأسبوع ${pub} مكتمل من المنشور أصلاً${normalizeIncompleteNotice(same.incompleteNotice) ? " وموسوم ناقصاً" : ""} — لا كتابة.`);
             return;
           }
-          openConfirm("أرشفة الأسبوع المنشور", `يوجد أرشيف سابق أكمل للأسبوع ${pub}. سيُدمج فيه وسم النقص فقط، بلا تغيير أي قيمة أو موعد وبلا انتقال رقم. هل أنت متأكد؟`, async () => {
-            const before = JSON.parse(JSON.stringify(existing));
-            same.incompleteNotice = entry.incompleteNotice;
-            if (!saveWeeklyArchiveList(existing)) { showToast("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
-            const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
-            if (ok === false) { saveWeeklyArchiveList(before); showToast("لم يؤكد الخادم دمج الوسم — أُعيد الأرشيف محلياً، تحقق قبل إعادة المحاولة."); return; }
-            logAudit("archive_published_notice_merge", `الأسبوع ${pub}`);
-            renderAll();
-            showToast(`دُمج وسم النقص في أرشيف الأسبوع ${pub} الأكمل وحُفظ في السحابة، بلا دهس قيم.`);
-          });
+          const countsTxt = `إشراف ${beforeCounts.supRows}←${afterCounts.supRows} صفاً و${beforeCounts.supCells}←${afterCounts.supCells} خانة، ضباط ${beforeCounts.offRows}←${afterCounts.offRows} و${beforeCounts.offCells}←${afterCounts.offCells} خانة، صناديق فرق ${beforeCounts.teamBoxes}←${afterCounts.teamBoxes}/${afterCounts.teamTotal}`;
+          (async () => {
+            const beforeHash = (await sha256Hex(archiveFillCanon(archiveFillCore(same)))).slice(0, 12);
+            const afterHash = (await sha256Hex(archiveFillCanon(archiveFillCore(fill.merged)))).slice(0, 12);
+            openConfirm("أرشفة الأسبوع المنشور", `سيُملأ الناقص فقط في أرشيف الأسبوع ${pub} من المنشور${noticeTxt}: ${countsTxt}. بصمة قبل ${beforeHash} ← بعد ${afterHash}. لا دهس لأي قيمة ممتلئة، لا مواعيد، لا انتقال رقم. هل أنت متأكد؟`, async () => {
+              if (currentRole !== "COL1" || isFrozen() || Number(publishedSnapshot.weekNumber) !== pub) { showToast("توقف: تغيّر الدور أو التجميد أو المنشور أثناء التأكيد — صفر كتابة."); return; }
+              const freshList = loadWeeklyArchive();
+              const freshSame = freshList.find((x) => Number(x.weekNumber) === pub);
+              const freshHash = freshSame ? (await sha256Hex(archiveFillCanon(archiveFillCore(freshSame)))).slice(0, 12) : "";
+              if (!freshSame || freshHash !== beforeHash) { showToast("توقف: تغيّر الأرشيف أثناء التأكيد — أعد المعاينة، صفر كتابة."); return; }
+              if (!autoBackup(`قبل ملء أرشيف المنشور ${pub}`)) { showToast("تعذّرت النسخة الاحتياطية — أُلغي الملء."); return; }
+              const before = JSON.parse(JSON.stringify(freshList));
+              const updated = freshList.map((x) => (Number(x.weekNumber) === pub ? fill.merged : x));
+              if (!saveWeeklyArchiveList(updated)) { showToast("تعذّر حفظ الأرشيف محلياً — لم يُكتب شيء."); return; }
+              const ok = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff({ archive: loadWeeklyArchive() }) : false;
+              if (ok === false) { saveWeeklyArchiveList(before); showToast("لم يؤكد الخادم الملء — أُعيد الأرشيف محلياً؛ قد يكون جزء طبّق على الخادم، فأعد المعاينة قبل أي محاولة."); return; }
+              logAudit("archive_published_fill", `الأسبوع ${pub} — ${countsTxt} — بصمة ${beforeHash}←${afterHash}`);
+              renderAll();
+              showToast(`مُلئ ناقص أرشيف الأسبوع ${pub} من المنشور وحُفظ في السحابة: ${countsTxt}.`);
+            });
+          })();
           return;
         }
         if (existing.length >= 52) { showToast("توقف: الأرشيف ممتلئ (52) — لا إنشاء يفيض."); return; }
@@ -17775,6 +17928,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         if (!pub || cur !== pub + 1) { showToast(`رفض: القمرة ${cur} ليست بعد المنشور ${pub} مباشرة.`); return; }
         const arch = loadWeeklyArchive().find((x) => Number(x.weekNumber) === pub);
         if (!arch || !normalizeIncompleteNotice(arch.incompleteNotice)) { showToast(`رفض: لا أرشيف موسوم ناقصاً للأسبوع ${pub} بعد.`); return; }
+        const _archCounts = archiveFillCounts(arch);
+        const _pubCounts = archiveFillCounts({ supervisors: publishedSnapshot.supervisors || [], officers: (publishedSnapshot.officers && Object.values(publishedSnapshot.officers).some((l) => (l || []).length)) ? publishedSnapshot.officers : ((typeof window.__nafCloud?.publishedOfficers === "function" && window.__nafCloud.publishedOfficers(pub)) || {}), teamEvaluations: publishedSnapshot.teamEvaluations || {} });
+        if (_archCounts.supCells < _pubCounts.supCells || _archCounts.offRows < _pubCounts.offRows) { showToast(`رفض: أرشيف الأسبوع ${pub} ما زال أنقص من المنشور (إشراف ${_archCounts.supCells}/${_pubCounts.supCells}، ضباط ${_archCounts.offRows}/${_pubCounts.offRows}) — املأه بزر أرشفة المنشور أولاً.`); return; }
         const supCells = (appState.supervisors || []).reduce((n, x) => n + (x.periods || []).filter(Boolean).length + (Number(x.dailyReports)||0) + (Number(x.taskPerf)||0), 0);
         if (!supCells && !teamEvaluationsHaveData(appState.teamEvaluations)) { showToast("القمرة مصفّرة أصلاً — رفض التكرار."); return; }
         openConfirm("تصفير قمرة الأسبوع الحالي بلا أرشفة", `سيُصفَّر إشراف وتقييم فرق وحضور ضباط قمرة الأسبوع ${cur} في مكانها، بلا أرشفة وبلا تقدم رقم وبلا مساس بالمنشور ${pub} الموسوم ناقصاً أو المواعيد. الأسماء والرتب تبقى. هل أنت متأكد؟`, async () => {
@@ -25348,7 +25504,7 @@ ${cmaOwnOnly ? othersHtml : `
           if (!readyOnce.has("evals:" + bare + ":" + ev)) return false;
       }
       for (const weekId of store.archive.keys()) {
-        if (!readyOnce.has("archSup:" + weekId) || !readyOnce.has("archTeams:" + weekId) || !readyOnce.has("archSched:" + weekId)) return false;
+        if (!readyOnce.has("archSup:" + weekId) || !readyOnce.has("archTeams:" + weekId) || !readyOnce.has("archSched:" + weekId) || !readyOnce.has("archOfficers:" + weekId)) return false;
       }
       if (authRole === "COL1" && !readyOnce.has("audit")) return false;
       if ((authRole === "COL1" || authRole === "COL2" || DIVISIONS.some((d) => authRole.indexOf(d) === 0)) && !readyOnce.has("officerAudit")) return false;
@@ -25584,6 +25740,7 @@ ${cmaOwnOnly ? othersHtml : `
       return archSubsAttached.has(weekId)
         && readyOnce.has("archSup:" + weekId)
         && readyOnce.has("archTeams:" + weekId)
+        && readyOnce.has("archOfficers:" + weekId)
         && readyOnce.has("archSched:" + weekId);
     }
     function latestArchiveWeekNumber() {
@@ -26864,6 +27021,14 @@ ${cmaOwnOnly ? othersHtml : `
       deleteChildren, clearPublished, clearPublishedSchedule,
       stripTeamKeys, restoreTeamKeys,
       // AUDIT92-24r2: live server rollover guard for the rollover flow.
+      // Archive-fill: published officers live in published_officers but
+      // assemble() never puts them on the published snapshot. Narrow
+      // COL1-only accessor, same-week + listener-complete or null.
+      publishedOfficers(week) {
+        if (authRole !== "COL1" || !readyOnce.has("pubOfficers")) return null;
+        if (!store.pubMeta || Number(store.pubMeta.weekNumber) !== Number(week)) return null;
+        return clone(groupOfficers(store.pubOfficers));
+      },
       rolloverGuard() {
         const cfg = store.config || {};
         return { currentWeek: cfg.currentWeek != null ? Number(cfg.currentWeek) : null,
