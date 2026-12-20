@@ -8581,7 +8581,6 @@ window.__NAF_BUILD__="audit92-stages2-6-client";
 html{background:#eef2f8}
 html[data-naf-theme="dark"]{background:#060b14}
 html.naf-restoring body>*:not(#splashScreen){visibility:hidden!important}
-html.naf-restoring.naf-splashless #splashScreen{display:none!important}
 html.naf-ready .container{animation:naf-in .14s ease-out}
 @keyframes naf-in{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){html.naf-ready .container{animation:none}}
@@ -8604,7 +8603,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
   var navType="navigate";
   try{var nav=performance.getEntriesByType("navigation")[0];if(nav)navType=nav.type;}catch(_){}
   d.classList.add("naf-restoring");
-  if(page||navType==="reload")d.classList.add("naf-splashless");
   if("scrollRestoration" in history)history.scrollRestoration="manual";
   var t0=Date.now(),stableCls=null,stableN=0;
   var iv=setInterval(function(){
@@ -8629,8 +8627,9 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
    if(settled){
      if(b.className===stableCls)stableN++;else{stableCls=b.className;stableN=0;}
    }else{stableCls=null;stableN=0;}
-   var minBeat=d.classList.contains("naf-splashless")?0:450;
-   if((settled&&stableN>=3&&Date.now()-t0>=minBeat)||Date.now()-t0>2600){
+   var minBeat=450;
+   if(Date.now()-t0>4000){var _ss=document.querySelector("#splashScreen .splash-sub");if(_ss&&_ss.textContent.indexOf("جاري")<0)_ss.textContent="جاري التحميل…";}
+   if((settled&&stableN>=3&&Date.now()-t0>=minBeat)||Date.now()-t0>15000){
      clearInterval(iv);
      if(navType==="reload"){try{var y=+sessionStorage.getItem("naf_scroll_v21");if(y>0)scrollTo(0,y);}catch(_){}}
      d.classList.add("naf-ready");
@@ -8683,7 +8682,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           s.classList.add("splash-hide");
           setTimeout(function () { s.style.display = "none"; }, 300);
         }
-      }, 3000);
+      }, 15500);
     </script>
   <div class="container">
     <!-- Top Header -->
@@ -8694,7 +8693,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           <h1 class="brand-title">Police Glendale NAF</h1>
           <div class="tb-sub">فصيل الشرطة — شمال أفريقيا</div>
         </div>
-        <button id="weekNumberBadge" type="button" class="badge badge-week" style="cursor:pointer;" title="عرض الأسابيع السابقة المحفوظة">الأسبوع 6 ▾</button>
+        <button id="weekNumberBadge" type="button" class="badge badge-week" style="cursor:pointer;" title="عرض الأسابيع السابقة المحفوظة">الأسبوع — ▾</button>
       </div>
       <span id="liveDateBadge" class="badge badge-date">—</span>
       <div class="tb-chips">
@@ -8762,7 +8761,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       </div>
       <section class="hero-banner" aria-label="Police Glendale NAF">
       <img id="heroImg" class="hero-img" alt="المواعيد والتدريبات" />
-      <div class="hero-chip"><span id="heroChipText">الأسبوع 6 • المواعيد والتدريبات</span></div>
+      <div class="hero-chip"><span id="heroChipText">المواعيد والتدريبات</span></div>
     </section>
     </section>
 <section id="kpiSection" class="kpi-grid" aria-label="الإحصائيات العامة">
@@ -9071,7 +9070,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       <section id="fullSupervisionTableSection" class="panel hidden">
         <div class="panel-header">
           <div>
-            <h2 id="supTableHeading" class="panel-title">جدول متابعة مهام رتب الإشراف — الأسبوع 6</h2>
+            <h2 id="supTableHeading" class="panel-title">جدول متابعة مهام رتب الإشراف</h2>
             <p class="panel-subtitle">متابعة الفترات اليومية (السبت إلى الخميس: م1 و م2)، التقارير اليومية (0-6)، أداء المهام (1-5)، الغياب، الفارق عن الأسبوع السابق، والتنبيهات والتقييم التلقائي</p>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -26652,7 +26651,7 @@ ${cmaOwnOnly ? othersHtml : `
     // user hunting for a new link. Cache is only an offline fallback.
     try {
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register("sw.js?v=20261219-logo2").then((reg) => {
+        navigator.serviceWorker.register("sw.js?v=20261220-flashfix").then((reg) => {
           try { reg.update(); } catch (_) {}
           // Cache this exact page URL too, so an offline reload works
           // even on the very first visit (before the SW controls it).
@@ -33496,7 +33495,7 @@ var st=document.createElement("style");st.id="eng-audit-fix-css";st.textContent=
 /* SW registration independent of Firebase CDN module: offline reload
    must work even when the CDN import fails. */
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js?v=20261219-logo2").then(function(reg){
+  navigator.serviceWorker.register("sw.js?v=20261220-flashfix").then(function(reg){
     try{reg.update()}catch(_){}
   }).catch(function(){});
 }}catch(_){}
