@@ -21,7 +21,7 @@ ok(html.includes("لا إجراء معلّقاً"),"missing pending fn explicit"
 ok(html.includes("تعذّر فتح تأكيد الهوية"),"requireReAuth errors explicit");
 ok(html.includes("توقف الإجراء المؤكد"),"confirm callback errors explicit");
 ok(html.includes('showToast("أرشفة المنشور لCOL1 فقط.")'),"drawer click role refusal explicit");
-ok(sw.includes("archivefill4-20261220"),"sw cache bumped");
+ok(sw.includes("archivefill5-20261220"),"sw cache bumped");
 ok(html.includes("reauthPendingFresh")&&html.includes("reauthFresh(codeVal)"),"fresh reauth avoids sign-in churn");
 ok(html.includes("{ fresh: true }"),"archive button uses fresh reauth");
 ok(html.includes("توقف قبل طلب الرمز: المزامنة غير مكتملة"),"preflight before code entry");

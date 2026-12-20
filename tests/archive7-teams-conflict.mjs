@@ -50,12 +50,12 @@ const rG=mergeArchiveFill(archG,pubG,{keepSections:["teams"]});
 ok(rG.keptConflicts.includes("teams:FBI.generalNote")&&rG.merged.teamEvaluations.FBI.generalNote==="A","generalNote kept+recorded");
 // wiring
 const f=html.slice(html.indexOf("function archivePublishedWeekInner(attempt)"),html.indexOf("function zeroCockpitNoArchive()"));
-ok(f.includes("_archTeamBoxes > _pubTeamBoxes"),"scoped only when archive teams fuller");
+ok(f.includes("_teamCmp.keptConflicts.length > 0"),"scoped enters on team conflicts, not assumed fullness");
 ok(f.includes('keepSections: ["teams"]'),"scoped opts passed");
 ok(f.includes("لن يُدمج"),"preview declares unmerged conflicts");
 ok(f.includes("teamsKeptConflicts="),"audit count only");
 ok(f.includes("بصمة الفرق ثابتة"),"teams fingerprint guard in preview");
 ok(f.includes("تغيّر المنشور أثناء التأكيد"),"published fingerprint rechecked at confirm");
-ok(html.includes("[archivefill4]"),"diag build marker bumped");
-ok(sw.includes("archivefill4-20261220"),"sw cache bumped");
+ok(html.includes("[archivefill5]"),"diag build marker bumped");
+ok(sw.includes("archivefill5-20261220"),"sw cache bumped");
 console.log(`archive7-teams-conflict: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);
