@@ -1,0 +1,14 @@
+import fs from 'fs'; const s=fs.readFileSync('index.html','utf8');
+let n=0,f=0; const t=(c,m)=>{n++; if(!c){f++;console.log('FAIL',m)}};
+t(!s.includes('data-rankdate-btn'),'no date button');
+t(!s.includes('sup-date-tap-js'),'tap script removed');
+t(s.includes('..-..-....'),'placeholder dots');
+t(s.includes('is-empty')&&s.includes('#dc2626'),'empty red');
+t(s.includes('is-set')&&s.includes('#16a34a'),'set green');
+t(s.includes('<label class="sup-rankdate'),'label overlay');
+t(s.includes('value="${_empty ? ""'),'empty input value (picker not 2001)');
+t(s.includes('sup-table-ios-v1'),'ios table css');
+t(s.includes('overscroll-behavior:contain'),'scroll contain');
+t(s.includes('position:sticky;inset-inline-start:0'),'sticky name');
+t(!s.includes('غير معروف')||s.includes('rankDateLabel'),'label fn kept for other uses');
+console.log(`${n-f}/${n}`); process.exit(f?1:0);
