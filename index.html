@@ -7894,6 +7894,14 @@ body.theme-light .muted-text{
 .nvp-foot{display:flex;align-items:center;gap:12px;margin-top:16px}
 .nvp-refresh{min-height:44px;padding:8px 18px;border-radius:12px;border:1px solid rgba(128,128,128,.4);background:none;color:inherit;font:inherit;font-weight:800;cursor:pointer}
 .nvp-updated{font-size:.78rem;opacity:.7}
+/* Visits full page (owner 2026-12-20): replaces bottom sheet */
+.naf-visits-panel{padding:0;align-items:stretch;background:var(--v-bar,#fff)}
+.nvp-box{max-width:none;width:100%;height:100dvh;max-height:none;border-radius:0;box-shadow:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.nvp-head{position:sticky;top:0;z-index:2;background:var(--v-bar,#fff);padding:14px 16px;border-bottom:1px solid rgba(128,128,128,.3)}
+.nvp-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 16px 20px;max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}
+.nvp-exit{min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:#184abe;color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.nvp-foot{padding:10px 16px;border-top:1px solid rgba(128,128,128,.3);margin-top:0}
+body.theme-dark .naf-visits-panel,body.theme-dark .nvp-box,body.theme-dark .nvp-head{background:#0f141f;color:#ebf1ff}
 @media print{.naf-visits-panel{display:none !important}}
 
 </style>
@@ -29116,27 +29124,31 @@ window.__stage87VisitCounter = true;
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
     p.setAttribute('aria-label', 'تفاصيل زيارات الموقع');
     p.innerHTML = '<div class="nvp-box">'
-      + '<div class="nvp-head"><h2>زيارات الموقع — التفاصيل</h2>'
-      + '<button type="button" class="nvp-close" aria-label="إغلاق">✕</button></div>'
+      + '<div class="nvp-head"><h2>زيارات الموقع</h2>'
+      + '<button type="button" class="nvp-refresh">تحديث</button>'
+      + '<button type="button" class="nvp-close nvp-exit" aria-label="خروج">خروج</button></div>'
       + '<div class="nvp-body"><p class="nvp-note">جاري التحميل…</p></div>'
-      + '<div class="nvp-foot"><button type="button" class="nvp-refresh">تحديث</button>'
-      + '<span class="nvp-updated"></span></div></div>';
+      + '<div class="nvp-foot"><span class="nvp-updated"></span></div></div>';
     document.body.appendChild(p);
     p.querySelector('.nvp-close').addEventListener('click', closeVisitsPanel);
-    p.addEventListener('click', function (e) { if (e.target === p) closeVisitsPanel(); });
     p.querySelector('.nvp-refresh').addEventListener('click', function () { loadPanel(true); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !p.classList.contains('hidden')) closeVisitsPanel();
     });
     return p;
   }
+  var prevBodyOverflow = '';
   function closeVisitsPanel() {
     var p = document.getElementById('nafVisitsPanel');
     if (p) p.classList.add('hidden');
+    document.body.style.overflow = prevBodyOverflow;
+    var b = document.getElementById('drawerVisitsBtn'); if (b) b.focus();
   }
   function openVisitsPanel() {
     if (role() !== 'COL1') return;
     var p = ensurePanel();
+    prevBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     p.classList.remove('hidden');
     var c = p.querySelector('.nvp-close'); if (c) c.focus();
     loadPanel(false);
@@ -29215,10 +29227,6 @@ window.__stage87VisitCounter = true;
             + '</div>';
         }).join('')
       + '<h3>البلدان — منذ التفعيل</h3>'
-      + '<p class="nvp-note">إحصاء البلدان بدأ في ' + GEO_SINCE
-      + '؛ الزيارات قبله بلا بلد ولا تُوزَّع رجعياً. معروف البلد: <bdi dir="ltr">'
-      + fmt(knownAll) + '</bdi> زيارة. البلد تقريبي من المنطقة الزمنية للجهاز، '
-      + 'لا جنسية ولا إقامة مؤكدة.</p>'
       + geoList(d.geoAll)
       + '<h3>البلدان — اليوم</h3>' + geoList(d.geoToday);
     var up = p.querySelector('.nvp-updated');
@@ -29227,6 +29235,8 @@ window.__stage87VisitCounter = true;
 
   function sync() {
     var col1 = role() === 'COL1';
+    if (!col1) { var vp = document.getElementById('nafVisitsPanel');
+      if (vp && !vp.classList.contains('hidden')) closeVisitsPanel(); }
     var btn = ensureBtn();
     if (btn) {
       btn.classList.toggle('hidden', !col1);
