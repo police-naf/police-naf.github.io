@@ -19926,7 +19926,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
           return;
         }
 
-        tbody.innerHTML = rows.map((row, displayIdx) => {
+        const __html = rows.map((row, displayIdx) => {
           const periodCells = row.periods.map((sym, pIdx) => {
             const labelSym = sym || "·";
             return `
@@ -19942,6 +19942,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
               </td>
             `;
           }).join("");
+        if (tbody.__nafHtml !== __html) { const w=tbody.closest(".table-wrap"); const sx=w?w.scrollLeft:0, sy=w?w.scrollTop:0; tbody.innerHTML=__html; tbody.__nafHtml=__html; if(w){w.scrollLeft=sx;w.scrollTop=sy;} }
 
           const autoEval = getAutoEvaluationAndNote(row.metrics.pct, row.metrics.totalAbs, row);
           const pctSign = !row.hasPrev ? "—" : (row.pctDelta > 0 ? `+${row.pctDelta}%` : `${row.pctDelta}%`);
@@ -21729,9 +21730,10 @@ ${cmaOwnOnly ? othersHtml : `
           const rankCell = `<span class="off-rank-badge">Rank ${escapeHtml(o.rank || OFFICER_DIVISION_RANKS[div] || "")}</span>`;
           // v2.3: the edit input shows the join time in the viewer's
           // local time; the stored value stays an Algiers wall time.
+          const _jv = algiersWallToLocalDatetime(o.joinedAt || "");
           const joinedCell = editable
-            ? `<input type="datetime-local" class="input off-date-input" data-off-joined="${idx}" data-off-id="${escapeAttr(o.id)}" value="${escapeAttr(algiersWallToLocalDatetime(o.joinedAt || ""))}" />`
-            : `<span class="off-joined">${formatJoinedAt(o.joinedAt)}</span>`;
+            ? `<label class="sup-rankdate ${_jv ? "is-set" : "is-empty"}" title="اضغط التاريخ لاختياره"><span aria-hidden="true">${_jv ? escapeHtml(formatJoinedAt(o.joinedAt)) : "..-..-...."}</span><input type="datetime-local" class="sup-rankdate-input off-date-input" data-off-joined="${idx}" data-off-id="${escapeAttr(o.id)}" value="${escapeAttr(_jv)}" aria-label="تاريخ الانضمام — اضغط للاختيار" /></label>`
+            : `<span class="off-joined sup-rankdate-ro">${formatJoinedAt(o.joinedAt)}</span>`;
           const meetingDay = (appState.officerMeetingDays && appState.officerMeetingDays[div]) || "";
           const meetingActive = !meetingDay || activeDays.has(meetingDay);
           const meetingCell = `<td class="meeting-col"><button type="button" class="period-btn ${getPeriodClass(meetingActive ? o.meeting : "")}" data-off-att="${idx}" data-off-id="${escapeAttr(o.id)}" data-off-day="meeting" data-off-el="meeting" ${(editable && meetingActive) ? "" : "disabled"} title="${meetingActive ? `اجتماع الفرقة: ${o.meeting || "فارغ"}` : "قبل الانضمام — مقفل، لا يُحتسب"}">${escapeHtml(meetingActive ? (o.meeting || "·") : "—")}</button></td>`;
@@ -34982,6 +34984,29 @@ body .table-wrap:not(.sticky-names-enabled) table.sup-table th.sticky-name-col,
 body .table-wrap:not(.sticky-names-enabled) table.sup-table td.sticky-name-col{position:static !important;box-shadow:none !important}
 html.naf-ios body table.sup-table th.sticky-name-col,
 html.naf-ios body table.sup-table td.sticky-name-col{position:static !important;box-shadow:none !important}
+</style>
+<style id="sup-table-ios-v2">
+/* Final single-owner layer: one scroller, two-row sticky header with exact offsets, opaque cells, single day line, no ghost */
+body .table-wrap:has(> table.sup-table){overflow:auto !important;max-height:min(78dvh,900px) !important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;position:relative;isolation:isolate;-webkit-mask-image:none !important;mask-image:none !important}
+body table.sup-table{border-collapse:separate !important;border-spacing:0 !important}
+body .table-wrap table.sup-table thead tr:first-child th{position:sticky !important;top:0 !important;height:39px;box-sizing:border-box;z-index:7;background:var(--bg-elevated) !important;opacity:1;box-shadow:none !important;transform:none !important}
+body .table-wrap table.sup-table thead tr:nth-child(2) th{position:sticky !important;top:39px !important;height:25px;box-sizing:border-box;z-index:6;background:var(--bg-elevated) !important;opacity:1;box-shadow:0 1px 0 var(--border-strong) !important;transform:none !important}
+body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col{position:sticky !important;inset-inline-start:0 !important;right:auto !important;z-index:5;background:var(--bg-card) !important;opacity:1;box-shadow:none !important;border-inline-end:1px solid var(--border-strong) !important;transform:none !important;overflow:hidden}
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col{z-index:9 !important;background:var(--bg-elevated) !important}
+body .table-wrap:not(.sticky-names-enabled) table.sup-table th.sticky-name-col,body .table-wrap:not(.sticky-names-enabled) table.sup-table td.sticky-name-col{position:static !important;box-shadow:none !important}
+html.naf-ios body .table-wrap:not(.sticky-names-enabled) table.sup-table th.sticky-name-col,html.naf-ios body .table-wrap:not(.sticky-names-enabled) table.sup-table td.sticky-name-col{position:static !important}
+html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col{position:sticky !important;inset-inline-start:0 !important}
+body table.sup-table th,body table.sup-table td{border-inline-start:none !important;border-inline-end:none !important}
+body #viewSupervision table.sup-table thead th.day-head,body #viewSupervision table.sup-table tbody td.day-start{border-inline-start:2px solid color-mix(in srgb,var(--accent) 65%,transparent) !important;border-inline-end:none !important}
+body table.sup-table td.meeting-col,body table.sup-table th.meeting-col{border-inline-start:3px solid var(--accent) !important;border-inline-end:none !important}
+html.naf-ios body table.sup-table input.sup-rankdate-input{background:transparent !important;color:transparent !important;-webkit-text-fill-color:transparent !important;min-height:0 !important;opacity:0 !important}
+body table.sup-table .sup-rankdate{background:transparent !important}
+@media print{body .table-wrap:has(> table.sup-table){max-height:none !important;overflow:visible !important}body table.sup-table thead th,body table.sup-table td.sticky-name-col{position:static !important}}
+body input.sup-rankdate-input::-webkit-calendar-picker-indicator{opacity:0 !important;display:none !important}
+body .sup-rankdate.is-empty,body .sup-rankdate.is-empty>span{color:#f87171 !important}
+body .sup-rankdate.is-set,body .sup-rankdate.is-set>span{color:#4ade80 !important}
+body.theme-light .sup-rankdate.is-empty,body.theme-light .sup-rankdate.is-empty>span{color:#dc2626 !important}
+body.theme-light .sup-rankdate.is-set,body.theme-light .sup-rankdate.is-set>span{color:#16a34a !important}
 </style>
 </body>
 
