@@ -27327,7 +27327,7 @@ ${cmaOwnOnly ? othersHtml : `
     // user hunting for a new link. Cache is only an offline fallback.
     try {
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register("sw.js?v=20261220-cleanup-rootfix").then((reg) => {
+        navigator.serviceWorker.register("sw.js?v=20261221-iphone-static-v3").then((reg) => {
           try { reg.update(); } catch (_) {}
           // Cache this exact page URL too, so an offline reload works
           // even on the very first visit (before the SW controls it).
@@ -34399,7 +34399,7 @@ var st=document.createElement("style");st.id="eng-audit-fix-css";st.textContent=
 /* SW registration independent of Firebase CDN module: offline reload
    must work even when the CDN import fails. */
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js?v=20261220-cleanup-rootfix").then(function(reg){
+  navigator.serviceWorker.register("sw.js?v=20261221-iphone-static-v3").then(function(reg){
     try{reg.update()}catch(_){}
   }).catch(function(){});
 }}catch(_){}
@@ -35007,6 +35007,69 @@ body .sup-rankdate.is-empty,body .sup-rankdate.is-empty>span{color:#f87171 !impo
 body .sup-rankdate.is-set,body .sup-rankdate.is-set>span{color:#4ade80 !important}
 body.theme-light .sup-rankdate.is-empty,body.theme-light .sup-rankdate.is-empty>span{color:#dc2626 !important}
 body.theme-light .sup-rankdate.is-set,body.theme-light .sup-rankdate.is-set>span{color:#16a34a !important}
+</style>
+<style id="ios-static-v3">
+/* ===== iOS previous system restored: fully static tables, zero sticky/compositing =====
+   Owner order 2026-12-21: iPhone no sticky name column, no sticky header,
+   no mask/blur/transforms, solid backgrounds, readable date without button.
+   Android untouched: every selector is scoped to html.naf-ios. */
+html.naf-ios body .table-wrap,html.naf-ios body .summary-table-wrap,
+html.naf-ios body .table-wrap table,html.naf-ios body .summary-table-wrap table,
+html.naf-ios body .table-wrap thead,html.naf-ios body .table-wrap tbody,
+html.naf-ios body .table-wrap tr,html.naf-ios body .summary-table-wrap tr,
+html.naf-ios body .table-wrap th,html.naf-ios body .table-wrap td{
+  -webkit-mask-image:none !important;mask-image:none !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  filter:none !important;transform:none !important;will-change:auto !important;
+  contain:none !important}
+html.naf-ios body .table-wrap table thead th,
+html.naf-ios body .summary-table-wrap table thead th,
+html.naf-ios body .table-wrap table.sup-table thead tr:first-child th,
+html.naf-ios body .table-wrap table.sup-table thead tr:nth-child(2) th,
+html.naf-ios body .table-wrap.sticky-names-enabled table th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table td.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col,
+html.naf-ios body table th.sticky-name-col,
+html.naf-ios body table td.sticky-name-col{
+  position:static !important;top:auto !important;right:auto !important;
+  inset-inline-start:auto !important;z-index:auto !important;
+  transform:none !important;will-change:auto !important;contain:none !important;
+  box-shadow:none !important;-webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;filter:none !important;opacity:1 !important}
+html.naf-ios body .table-wrap table thead th,
+html.naf-ios body .summary-table-wrap table thead th,
+html.naf-ios body .table-wrap.sticky-names-enabled table thead th.sticky-name-col{
+  background:var(--bg-elevated) !important}
+html.naf-ios body table tbody td,
+html.naf-ios body table tbody td.sticky-name-col{
+  background:var(--bg-card) !important}
+html.naf-ios body table tbody tr:nth-child(even) td,
+html.naf-ios body table tbody tr:nth-child(even) td.sticky-name-col{
+  background:var(--bg-card-hover) !important}
+html.naf-ios body table td.meeting-col,html.naf-ios body table th.meeting-col{
+  background:var(--bg-elevated) !important}
+html.naf-ios body .top-header,html.naf-ios body .mobile-bottom-nav{
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+/* Date readable, no picker button: solid paint on officer/name inputs;
+   supervision rank-date keeps its readable red/green overlay text. */
+html.naf-ios body.theme-dark{color-scheme:dark}
+html.naf-ios body.theme-light{color-scheme:light}
+html.naf-ios body table .off-date-input:not(.sup-rankdate-input),
+html.naf-ios body table td.name-cell input{
+  -webkit-appearance:none !important;appearance:none !important;
+  background:var(--bg-base) !important;color:var(--text-main) !important;
+  -webkit-text-fill-color:var(--text-main) !important;opacity:1 !important;
+  min-height:30px !important}
+html.naf-ios body table input[type="date"]::-webkit-calendar-picker-indicator,
+html.naf-ios body table input[type="datetime-local"]::-webkit-calendar-picker-indicator{
+  display:none !important;opacity:0 !important;-webkit-appearance:none !important}
+html.naf-ios body table input[type="date"]::-webkit-date-and-time-value{
+  color:var(--text-main) !important;-webkit-text-fill-color:var(--text-main) !important;
+  text-align:center !important;min-height:1.2em !important}
+html.naf-ios body table.sup-table input.sup-rankdate-input{
+  background:transparent !important;color:transparent !important;
+  -webkit-text-fill-color:transparent !important;opacity:0 !important;min-height:0 !important}
 </style>
 </body>
 
