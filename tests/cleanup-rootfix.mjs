@@ -26,8 +26,8 @@ const testFiles = readdirSync(new URL(".", import.meta.url))
 for (const id of gone) {
   ok(!html.includes(id) && !sw.includes(id) && !testFiles.includes(id), "zero remnant: " + id);
 }
-ok(sw.includes('const CACHE = "glendale-naf-official-cleanup-rootfix-20261220"'), "sw cache bumped, no incident tag");
-ok(html.includes("sw.js?v=20261220-cleanup-rootfix"), "sw registration tag bumped");
+ok(sw.includes('const CACHE = "glendale-naf-official-iphone-static-v3-20261221"'), "sw cache bumped, no incident tag");
+ok(html.includes("sw.js?v=20261221-iphone-static-v3"), "sw registration tag bumped");
 
 /* ---- kept: server-side protection + notice as displayed data ---- */
 ok(html.includes('id="incompleteNoticeBanner"'), "incomplete notice banner kept (display)");
