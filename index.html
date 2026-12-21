@@ -19858,7 +19858,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         const prevRef = getPreviousWeekMapCached();
 
         if (!view.hasData) {
-          tbody.innerHTML = `<tr><td colspan="25" style="padding:24px;color:var(--text-muted);font-weight:700;">لا توجد بيانات محفوظة للأسبوع ${view.weekNumber}.</td></tr>`;
+          tbody.__nafHtml=null; tbody.innerHTML = `<tr><td colspan="25" style="padding:24px;color:var(--text-muted);font-weight:700;">لا توجد بيانات محفوظة للأسبوع ${view.weekNumber}.</td></tr>`;
           return;
         }
 
@@ -19922,7 +19922,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
         }
 
         if (!rows.length) {
-          tbody.innerHTML = `<tr><td colspan="25" style="padding:24px;color:var(--text-muted);font-weight:700;">لا توجد نتائج مطابقة للبحث أو التصفية.</td></tr>`;
+          tbody.__nafHtml=null; tbody.innerHTML = `<tr><td colspan="25" style="padding:24px;color:var(--text-muted);font-weight:700;">لا توجد نتائج مطابقة للبحث أو التصفية.</td></tr>`;
           return;
         }
 
@@ -19942,8 +19942,6 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
               </td>
             `;
           }).join("");
-        if (tbody.__nafHtml !== __html) { const w=tbody.closest(".table-wrap"); const sx=w?w.scrollLeft:0, sy=w?w.scrollTop:0; tbody.innerHTML=__html; tbody.__nafHtml=__html; if(w){w.scrollLeft=sx;w.scrollTop=sy;} }
-
           const autoEval = getAutoEvaluationAndNote(row.metrics.pct, row.metrics.totalAbs, row);
           const pctSign = !row.hasPrev ? "—" : (row.pctDelta > 0 ? `+${row.pctDelta}%` : `${row.pctDelta}%`);
           const deltaClass = !row.hasPrev ? "delta-pill delta-flat" : (row.pctDelta > 0 ? "delta-pill delta-up" : (row.pctDelta < 0 ? "delta-pill delta-down" : "delta-pill delta-flat"));
@@ -20061,6 +20059,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
             </tr>
           `;
         }).join("");
+        if (tbody.__nafHtml !== __html) { const w=tbody.closest(".table-wrap"); const sx=w?w.scrollLeft:0, sy=w?w.scrollTop:0; tbody.innerHTML=__html; tbody.__nafHtml=__html; if(w){w.scrollLeft=sx;w.scrollTop=sy;} }
       }
 
       function renderTeamVisualBarsAndSchedule() {
@@ -27327,7 +27326,7 @@ ${cmaOwnOnly ? othersHtml : `
     // user hunting for a new link. Cache is only an offline fallback.
     try {
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register("sw.js?v=20261221-iphone-static-v3").then((reg) => {
+        navigator.serviceWorker.register("sw.js?v=20261221-android-sup-fix").then((reg) => {
           try { reg.update(); } catch (_) {}
           // Cache this exact page URL too, so an offline reload works
           // even on the very first visit (before the SW controls it).
@@ -32780,7 +32779,7 @@ body .top-header{
  min-height:56px!important;box-sizing:border-box!important;
  padding:7px max(12px,env(safe-area-inset-left)) 7px max(12px,env(safe-area-inset-right))!important;
  padding-top:calc(7px + env(safe-area-inset-top))!important;
- background:linear-gradient(180deg,rgba(10,26,56,.92),rgba(5,15,38,.94))!important;
+ background:linear-gradient(180deg,#0a1a38,#050f26)!important;
  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
  border:0!important;border-bottom:1px solid rgba(192,149,75,.45)!important;
  box-shadow:0 10px 30px -18px rgba(0,0,0,.75),inset 0 1px 0 rgba(199,210,224,.10)!important;
@@ -34399,7 +34398,7 @@ var st=document.createElement("style");st.id="eng-audit-fix-css";st.textContent=
 /* SW registration independent of Firebase CDN module: offline reload
    must work even when the CDN import fails. */
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js?v=20261221-iphone-static-v3").then(function(reg){
+  navigator.serviceWorker.register("sw.js?v=20261221-android-sup-fix").then(function(reg){
     try{reg.update()}catch(_){}
   }).catch(function(){});
 }}catch(_){}
@@ -35071,6 +35070,7 @@ html.naf-ios body table.sup-table input.sup-rankdate-input{
   background:transparent !important;color:transparent !important;
   -webkit-text-fill-color:transparent !important;opacity:0 !important;min-height:0 !important}
 </style>
+<style id="top-header-opaque-v1">html body .top-header,html body:not(.viewer-mode).theme-dark .top-header,html body:not(.viewer-mode).theme-light .top-header{background:var(--bg-surface) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;opacity:1 !important}body.theme-light .top-header{background:#ffffff !important}</style>
 </body>
 
 
