@@ -35071,6 +35071,76 @@ html.naf-ios body table.sup-table input.sup-rankdate-input{
   -webkit-text-fill-color:transparent !important;opacity:0 !important;min-height:0 !important}
 </style>
 <style id="top-header-opaque-v1">html body .top-header,html body:not(.viewer-mode).theme-dark .top-header,html body:not(.viewer-mode).theme-light .top-header{background:var(--bg-surface) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;opacity:1 !important}body.theme-light .top-header{background:#ffffff !important}</style>
+<style id="ios-pin-names-v2">
+/* iOS pin-names root fix (trial 2026-12-21): final layer.
+   Official defect: ios-static-v3 forces position:static on iPhone even when
+   pinning is enabled, so the pin button says pinned but names never pin.
+   Here: sticky ONLY when .sticky-names-enabled, opaque solid paint,
+   no blur/mask/transform/filter/will-change (ghost-row triggers removed),
+   RTL-correct inset-inline-start. Unpinned stays fully static. */
+html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table.sup-table tbody td.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table.off-table thead th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table.off-table tbody td.sticky-name-col,
+html.naf-ios body #supTableWrap.sticky-names-enabled table.sup-table thead th.sticky-name-col,
+html.naf-ios body #supTableWrap.sticky-names-enabled table.sup-table tbody td.sticky-name-col,
+html.naf-ios body #officerTableWrap.sticky-names-enabled table.off-table thead th.sticky-name-col,
+html.naf-ios body #officerTableWrap.sticky-names-enabled table.off-table tbody td.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table thead th.sticky-name-col,
+html.naf-ios body .table-wrap.sticky-names-enabled table tbody td.sticky-name-col{
+  position:sticky !important;right:0 !important;inset-inline-start:0 !important;top:auto !important;
+  z-index:5 !important;opacity:1 !important;background:var(--bg-card) !important;
+  box-shadow:none !important;border-inline-end:1px solid var(--border-strong,rgba(128,128,160,.4)) !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  -webkit-mask-image:none !important;mask-image:none !important;
+  filter:none !important;transform:none !important;will-change:auto !important;contain:none !important}
+html.naf-ios body .table-wrap.sticky-names-enabled table thead th.sticky-name-col{
+  z-index:6 !important;background:var(--bg-elevated,var(--bg-card)) !important}
+html.naf-ios body .table-wrap.sticky-names-enabled table tbody tr:nth-child(even) td.sticky-name-col{
+  background:var(--bg-card-hover,var(--bg-card)) !important}
+html.naf-ios body #supTableWrap:not(.sticky-names-enabled) table.sup-table thead th.sticky-name-col,
+html.naf-ios body #supTableWrap:not(.sticky-names-enabled) table.sup-table tbody td.sticky-name-col,
+html.naf-ios body #officerTableWrap:not(.sticky-names-enabled) table.off-table thead th.sticky-name-col,
+html.naf-ios body #officerTableWrap:not(.sticky-names-enabled) table.off-table tbody td.sticky-name-col,
+html.naf-ios body .table-wrap:not(.sticky-names-enabled) table th.sticky-name-col,
+html.naf-ios body .table-wrap:not(.sticky-names-enabled) table td.sticky-name-col{
+  position:static !important;box-shadow:none !important}
+</style>
+<style id="ios-input-zoom-v1">
+/* iOS Safari auto-zooms on focus when input font-size < 16px, breaking
+   table layout on iPhone. Force 16px on iOS inputs/selects only. */
+html.naf-ios body input,html.naf-ios body select,html.naf-ios body textarea{
+  font-size:16px !important}
+</style>
+<style id="honor-identity-v1">
+/* Honor/teams empty state used purple (#6d4aff) - abolished identity.
+   Navy/royal/gold only, both themes. */
+body .naf-exciting{
+  background:radial-gradient(circle at 50% -10%,rgba(212,175,55,.18),transparent 60%),
+             linear-gradient(160deg,var(--bg-card),var(--bg-elevated,var(--bg-card))) !important;
+  border:1px solid rgba(212,175,55,.45) !important}
+body .naf-exciting button,body .naf-exciting .btn{
+  background:linear-gradient(135deg,#123a7d,#0b2a5c) !important;color:#f3d27a !important;
+  border:1px solid rgba(212,175,55,.6) !important}
+</style>
+<style id="hero-alt-ghost-v1">
+/* Broken hero image paints its alt text (= page title) clipped at the
+   top-right over the navy hero (proven in WebKit iPhone, light+dark).
+   The real title already lives in .v21-cap; hide only the visual alt
+   paint, alt stays for assistive tech. Rollback: delete this layer. */
+body .v21-place img,body .perf-scene img{color:transparent !important}
+</style>
+<style id="fab-safe-bottom-v1">
+/* Viewer mobile: container bottom padding was overridden to 0 and body
+   padding (108px) is less than nav+fab top (64+12+48=124px), so the
+   last 16px of content sat under the complaint FAB at max scroll
+   (proven WebKit iPhone). FAB itself untouched (owner: light, left).
+   76px = 12 offset + 48 height + 16 clearance. Rollback: delete layer. */
+@media(max-width:820px){
+  html.r3-a11y body.viewer-mode.v230{padding-bottom:calc(var(--nav,64px) + 76px + env(safe-area-inset-bottom)) !important}
+  html.r3-a11y{scroll-padding-bottom:calc(var(--nav,64px) + 76px + env(safe-area-inset-bottom))}
+}
+</style>
 </body>
 
 
