@@ -35141,6 +35141,57 @@ body .v21-place img,body .perf-scene img{color:transparent !important}
   html.r3-a11y{scroll-padding-bottom:calc(var(--nav,64px) + 76px + env(safe-area-inset-bottom))}
 }
 </style>
+<style id="attendance-tables-v1">
+/* attendance tables v1 (2026-12-23) — display only. No values/calculations/Firebase/rules/permissions.
+   Scope: supervision/officer attendance tables inside .table-wrap only.
+   Pin: sticky only when .sticky-names-enabled (button toggles class), opaque paint,
+   border-collapse:separate, no blur/mask/transform/filter. No column hiding:
+   empty/zero/unread columns stay exactly as today. */
+body .table-wrap{overflow:auto !important;-webkit-overflow-scrolling:touch;max-height:75vh;max-width:100%}
+body .table-wrap table.sup-table,body .table-wrap table.off-table{
+  border-collapse:separate !important;border-spacing:0 !important;width:max-content;min-width:100%}
+body .table-wrap table.sup-table thead th,body .table-wrap table.off-table thead th{
+  position:sticky !important;top:0 !important;z-index:4;background:var(--bg-elevated,var(--bg-card)) !important;
+  opacity:1 !important;border-bottom:2px solid var(--gold,#d4af37) !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;transform:none !important;filter:none !important}
+body .table-wrap table.sup-table tbody tr:nth-child(even) td,
+body .table-wrap table.off-table tbody tr:nth-child(even) td{background:var(--bg-card-hover,var(--bg-card)) !important;opacity:1 !important}
+@media(hover:hover) and (pointer:fine){
+  body .table-wrap table.sup-table tbody tr:hover td,
+  body .table-wrap table.off-table tbody tr:hover td{background:var(--bg-elevated,var(--bg-card)) !important;opacity:1 !important}}
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.sup-table tbody td.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table thead th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table tbody td.sticky-name-col{
+  position:sticky !important;right:0 !important;inset-inline-start:0 !important;top:auto !important;z-index:5 !important;
+  background:var(--bg-card) !important;opacity:1 !important;box-shadow:none !important;
+  border-inline-end:2px solid var(--gold,#d4af37) !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  -webkit-mask-image:none !important;mask-image:none !important;filter:none !important;transform:none !important;will-change:auto !important}
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table thead th.sticky-name-col{
+  top:0 !important;z-index:6 !important;background:var(--bg-elevated,var(--bg-card)) !important}
+body .table-wrap.sticky-names-enabled table.sup-table tbody tr:nth-child(even) td.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table tbody tr:nth-child(even) td.sticky-name-col{
+  background:var(--bg-card-hover,var(--bg-card)) !important}
+@media(hover:hover) and (pointer:fine){
+  body .table-wrap.sticky-names-enabled table.sup-table tbody tr:hover td.sticky-name-col,
+  body .table-wrap.sticky-names-enabled table.off-table tbody tr:hover td.sticky-name-col{
+    background:var(--bg-elevated,var(--bg-card)) !important}}
+body .table-wrap:not(.sticky-names-enabled) table.sup-table th.sticky-name-col,
+body .table-wrap:not(.sticky-names-enabled) table.sup-table td.sticky-name-col,
+body .table-wrap:not(.sticky-names-enabled) table.off-table th.sticky-name-col,
+body .table-wrap:not(.sticky-names-enabled) table.off-table td.sticky-name-col{position:static !important;box-shadow:none !important}
+@media(max-width:820px){
+  body .table-wrap table.sup-table th,body .table-wrap table.sup-table td,
+  body .table-wrap table.off-table th,body .table-wrap table.off-table td{font-size:14px !important;line-height:1.35}
+  body .table-wrap table.sup-table thead th,body .table-wrap table.off-table thead th{font-size:13px !important}}
+@media(min-width:900px){
+  body .table-wrap{max-width:min(1400px,100%);margin-inline:auto}
+  body .table-wrap table.sup-table td,body .table-wrap table.off-table td{padding-top:10px;padding-bottom:10px}}
+@media(prefers-reduced-motion:reduce){
+  body .table-wrap table.sup-table *,body .table-wrap table.off-table *{transition:none !important;animation:none !important}}
+</style>
 </body>
 
 
