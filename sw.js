@@ -3,7 +3,7 @@
 // stay stale). Offline: fall back to the last fetched copy so the page
 // still opens. Only same-origin GET requests are handled; Firebase and
 // every other origin always go straight to the network.
-const CACHE = "glendale-naf-official-iphone5-20261221";
+const CACHE = "glendale-naf-official-attendance-tables-20261223";
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil((async () => {
