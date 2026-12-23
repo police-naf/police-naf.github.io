@@ -5,7 +5,7 @@
 // Official: precache only the shell; versioned assets cache-first (runtime);
 // navigation network-first with 2.5s timeout -> cached shell fallback.
 // Firebase / cross-origin: untouched, straight to network.
-const CACHE = "glendale-naf-official-tables-device-20261223";
+const CACHE = "glendale-naf-official-static-name-pin-20261223";
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest?v=20261219-logo2",
