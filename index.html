@@ -35169,7 +35169,253 @@ document.addEventListener('pointerdown',blurOutside,true);
 document.addEventListener('wheel',blurOutside,{capture:true,passive:true});
 document.addEventListener('touchmove',function(e){var a=document.activeElement;if(a&&a.matches&&a.matches(SEL))a.blur()},{capture:true,passive:true});
 })();
-</script></body>
+</script><!-- tables-device-v1 START: device-scoped table pinning (owner decision 2026-12-23).
+     Presentation only: no values, calculations, Firebase, rules, permissions or save logic.
+     iPhone/iPad-as-Mac (html.naf-ios, existing detection): NO strip, NO sticky anywhere
+     in sup/officer tables, original thead shown (PR#24 static system), pin buttons
+     disabled with note. Android/desktop: day strip rebuilt from the LIVE thead on every
+     render + pinned column group (sup #/rank/name, officer #/name) with measured
+     offsets, existing pin buttons actually enable/disable. Daily/task numeric inputs
+     locked on single tap, editable on double tap. Search outside tables untouched.
+     Rollback: delete this whole block; index.html returns byte-for-byte to PR#24. -->
+<style id="tables-device-v1-css">
+/* Strip hidden by default and always on iOS; shown only when built+measured. */
+.naf-day-strip{display:none}
+html.naf-ios .naf-day-strip{display:none!important}
+html:not(.naf-ios) .naf-day-strip.naf-strip-ready{display:block}
+html:not(.naf-ios) .naf-day-strip.naf-strip-pinned{position:sticky;top:var(--naf-strip-top,0px);z-index:40}
+.naf-day-strip .naf-strip-scroll{overflow:hidden;max-width:100%}
+.naf-day-strip table{border-collapse:separate!important;border-spacing:0!important;table-layout:fixed;width:max-content;min-width:0}
+.naf-day-strip th{background:var(--bg-elevated,var(--head,#142550))!important;color:var(--text-main,var(--tx,#eef2ff));
+  border:1px solid var(--border-color,rgba(148,163,184,.25));padding:8px 6px;font-size:13px;font-weight:800;
+  text-align:center;vertical-align:middle;white-space:normal;overflow:hidden}
+.naf-day-strip{pointer-events:none}
+/* Original thead hidden only while its strip is ready (non-iOS). */
+html:not(.naf-ios) body #supTableWrap.naf-strip-on>table>thead,
+html:not(.naf-ios) body #officerTableWrap.naf-strip-on>table>thead{display:none!important}
+/* Pinned group, Android/desktop only, only while the existing toggle class is on.
+   Offsets are measured live column widths set as CSS vars by the script below. */
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(1):not([colspan]),
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(2):not([colspan]),
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(3):not([colspan]),
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(1):not([colspan]),
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(2):not([colspan]){
+  position:sticky!important;z-index:30;opacity:1!important;
+  background:var(--bg-card,var(--card,#0e1a36))!important}
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr:nth-child(even)>td:nth-child(1):not([colspan]),
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr:nth-child(even)>td:nth-child(2):not([colspan]),
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr:nth-child(even)>td:nth-child(3):not([colspan]),
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr:nth-child(even)>td:nth-child(1):not([colspan]),
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr:nth-child(even)>td:nth-child(2):not([colspan]){
+  background:var(--bg-card-hover,var(--card2,#12224a))!important}
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(1):not([colspan]),
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(1):not([colspan]){inset-inline-start:var(--naf-pin-0,0px)!important}
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(2):not([colspan]),
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(2):not([colspan]){inset-inline-start:var(--naf-pin-1,0px)!important}
+html:not(.naf-ios) body #supTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(3):not([colspan]){inset-inline-start:var(--naf-pin-2,0px)!important;box-shadow:-6px 0 6px -4px rgba(0,0,0,.35)}
+html:not(.naf-ios) body #officerTableWrap.sticky-names-enabled>table>tbody>tr>td:nth-child(2):not([colspan]){box-shadow:-6px 0 6px -4px rgba(0,0,0,.35)}
+/* Pinned header cells inside the strip (first row, group columns only). */
+html:not(.naf-ios) .naf-day-strip.naf-strip-pinned[data-naf-table="sup"] th.naf-pin-c0,
+html:not(.naf-ios) .naf-day-strip.naf-strip-pinned[data-naf-table="sup"] th.naf-pin-c1,
+html:not(.naf-ios) .naf-day-strip.naf-strip-pinned[data-naf-table="sup"] th.naf-pin-c2,
+html:not(.naf-ios) .naf-day-strip.naf-strip-pinned[data-naf-table="officer"] th.naf-pin-c0,
+html:not(.naf-ios) .naf-day-strip.naf-strip-pinned[data-naf-table="officer"] th.naf-pin-c1{
+  position:sticky!important;z-index:41;background:var(--bg-elevated,var(--head,#142550))!important}
+html:not(.naf-ios) .naf-day-strip th.naf-pin-c0{inset-inline-start:var(--naf-pin-0,0px)!important}
+html:not(.naf-ios) .naf-day-strip th.naf-pin-c1{inset-inline-start:var(--naf-pin-1,0px)!important}
+html:not(.naf-ios) .naf-day-strip th.naf-pin-c2{inset-inline-start:var(--naf-pin-2,0px)!important;box-shadow:-6px 0 6px -4px rgba(0,0,0,.35)}
+/* iOS defence in depth: zero sticky in sup/officer cells (PR#24 already forces this). */
+html.naf-ios body #supTableWrap table th,html.naf-ios body #supTableWrap table td,
+html.naf-ios body #officerTableWrap table th,html.naf-ios body #officerTableWrap table td{
+  position:static!important;top:auto!important;inset-inline-start:auto!important}
+@media print{
+  .naf-day-strip{display:none!important}
+  html:not(.naf-ios) body #supTableWrap.naf-strip-on>table>thead,
+  html:not(.naf-ios) body #officerTableWrap.naf-strip-on>table>thead{display:table-header-group!important}
+}
+</style>
+<script id="tables-device-v1">
+(function(){'use strict';
+var IOS=document.documentElement.classList.contains('naf-ios');
+var TABLES=[
+ {key:'sup',wrapId:'supTableWrap',btnId:'toggleStickyNameColBtn',pinCols:3},
+ {key:'officer',wrapId:'officerTableWrap',btnId:'toggleOfficerStickyNameColBtn',pinCols:2}
+];
+function $(id){return document.getElementById(id)}
+function stripTop(){
+  var h=document.querySelector('.top-header');if(!h)return 0;
+  var pos=getComputedStyle(h).position;
+  if(pos!=='sticky'&&pos!=='fixed')return 0;
+  return Math.round(h.getBoundingClientRect().height);
+}
+function columnWidths(table,thead,tbody){
+  /* Prefer the widest body row (one td per column, no colspan). */
+  var best=null;
+  if(tbody){for(var i=0;i<tbody.rows.length;i++){var r=tbody.rows[i];
+    if(r.cells.length&&!r.cells[0].hasAttribute('colspan')&&(!best||r.cells.length>best.cells.length))best=r;}}
+  if(best){var w=[];for(var j=0;j<best.cells.length;j++)w.push(best.cells[j].getBoundingClientRect().width);
+    if(w.every(function(x){return x>0}))return w;}
+  /* Fallback: map thead cells onto columns honouring rowspan/colspan. */
+  var widths=[],occupied={};
+  for(var ri=0;ri<thead.rows.length;ri++){var col=0,row=thead.rows[ri];
+    for(var ci=0;ci<row.cells.length;ci++){var cell=row.cells[ci];
+      while(occupied[ri+':'+col])col++;
+      var cs=cell.colSpan||1,rs=cell.rowSpan||1,cw=cell.getBoundingClientRect().width/cs;
+      for(var k=0;k<cs;k++){if(!(widths[col+k]>0))widths[col+k]=cw;
+        for(var m=1;m<rs;m++)occupied[(ri+m)+':'+(col+k)]=1;}
+      col+=cs;}}
+  return widths;
+}
+function buildStrip(cfg,wrap,table,thead){
+  var strip=wrap.previousElementSibling;
+  if(!strip||!strip.classList||!strip.classList.contains('naf-day-strip')||strip.getAttribute('data-naf-table')!==cfg.key){
+    strip=document.createElement('div');strip.className='naf-day-strip';
+    strip.setAttribute('data-naf-table',cfg.key);strip.setAttribute('aria-hidden','true');
+    strip.innerHTML='<div class="naf-strip-scroll"><table class="sup-table naf-strip-table"></table></div>';
+    wrap.parentNode.insertBefore(strip,wrap);
+  }
+  return strip;
+}
+function refresh(cfg){
+  var wrap=$(cfg.wrapId);if(!wrap)return;
+  var btn=$(cfg.btnId);
+  if(IOS){
+    if(btn){if(!btn.disabled)btn.disabled=true;
+      if(btn.textContent!=='التثبيت ملغى على الآيفون')btn.textContent='التثبيت ملغى على الآيفون';
+      if(btn.getAttribute('aria-pressed')!=='false')btn.setAttribute('aria-pressed','false');
+      btn.title='التثبيت ملغى على الآيفون';}
+    wrap.classList.remove('naf-strip-on');return;
+  }
+  var table=wrap.querySelector(':scope > table');
+  var thead=table?table.querySelector(':scope > thead'):null;
+  var tbody=table?table.querySelector(':scope > tbody'):null;
+  var pinned=wrap.classList.contains('sticky-names-enabled');
+  if(btn)btn.setAttribute('aria-pressed',pinned?'true':'false');
+  var strip=buildStrip(cfg,wrap,table,thead);
+  var visible=wrap.offsetParent!==null&&!wrap.classList.contains('hidden')&&
+    getComputedStyle(wrap).display!=='none';
+  if(!table||!thead||!thead.rows.length||!visible){
+    strip.classList.remove('naf-strip-ready','naf-strip-pinned');
+    wrap.classList.remove('naf-strip-on');return;
+  }
+  /* Measure from body rows first (works while thead hidden); only unhide
+     the thead for the fallback measurement. Signature guard below stops
+     observer loops: an unchanged refresh touches no observed node. */
+  var widths=columnWidths(table,thead,tbody);
+  if(!widths.length||widths.some(function(x){return !(x>0)})){
+    var wasOn=wrap.classList.contains('naf-strip-on');
+    if(wasOn)wrap.classList.remove('naf-strip-on');
+    widths=columnWidths(table,thead,tbody);
+  }
+  var total=widths.reduce(function(a,b){return a+(b||0)},0);
+  if(!widths.length||!(total>0)||widths.some(function(x){return !(x>0)})){
+    strip.classList.remove('naf-strip-ready','naf-strip-pinned');
+    wrap.classList.remove('naf-strip-on');return;
+  }
+  var sig=thead.innerHTML.length+'|'+thead.innerHTML+'|'+
+    widths.map(function(w){return Math.round(w)}).join(',');
+  if(strip.dataset.nafSig===sig&&strip.classList.contains('naf-strip-ready')){
+    strip.classList.toggle('naf-strip-pinned',pinned);
+    strip.style.setProperty('--naf-strip-top',stripTop()+'px');
+    if(!wrap.classList.contains('naf-strip-on'))wrap.classList.add('naf-strip-on');
+    syncScroll(cfg);return;
+  }
+  strip.dataset.nafSig=sig;
+  /* Clone live thead; strip ids and any interactive descendants. */
+  var clone=thead.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach(function(n){n.removeAttribute('id')});
+  clone.querySelectorAll('input,button,select,textarea,a').forEach(function(n){n.remove()});
+  var firstRow=clone.rows[0];
+  if(firstRow){for(var i=0;i<Math.min(cfg.pinCols,firstRow.cells.length);i++)
+    firstRow.cells[i].classList.add('naf-pin-c'+i);}
+  var colgroup=document.createElement('colgroup');
+  widths.forEach(function(w){var c=document.createElement('col');c.style.width=w+'px';colgroup.appendChild(c)});
+  var st=strip.querySelector('table');
+  st.innerHTML='';st.appendChild(colgroup);st.appendChild(clone);
+  st.style.width=total+'px';
+  var offs=[0];for(var p=1;p<cfg.pinCols;p++)offs.push(offs[p-1]+widths[p-1]);
+  [wrap,strip].forEach(function(el){offs.forEach(function(v,i){
+    el.style.setProperty('--naf-pin-'+i,v+'px')})});
+  strip.style.setProperty('--naf-strip-top',stripTop()+'px');
+  strip.classList.add('naf-strip-ready');
+  strip.classList.toggle('naf-strip-pinned',pinned);
+  wrap.classList.add('naf-strip-on');
+  syncScroll(cfg);
+}
+function syncScroll(cfg){
+  var wrap=$(cfg.wrapId);if(!wrap)return;
+  var strip=wrap.previousElementSibling;
+  if(!strip||!strip.classList.contains('naf-day-strip'))return;
+  var sc=strip.querySelector('.naf-strip-scroll');
+  if(sc&&sc.scrollLeft!==wrap.scrollLeft)sc.scrollLeft=wrap.scrollLeft;
+}
+var pending={};
+function schedule(cfg){
+  if(pending[cfg.key])return;pending[cfg.key]=1;
+  requestAnimationFrame(function(){pending[cfg.key]=0;
+    try{refresh(cfg)}catch(e){/* presentation only: never break the page */}});
+}
+TABLES.forEach(function(cfg){
+  var wrap=$(cfg.wrapId);if(!wrap)return;
+  wrap.addEventListener('scroll',function(){syncScroll(cfg)},{passive:true});
+  var table=wrap.querySelector(':scope > table');
+  if(table){
+    var thead=table.querySelector(':scope > thead');
+    var tbody=table.querySelector(':scope > tbody');
+    if(thead)new MutationObserver(function(){schedule(cfg)})
+      .observe(thead,{childList:true,subtree:true,characterData:true});
+    if(tbody)new MutationObserver(function(){schedule(cfg);lockNumeric()})
+      .observe(tbody,{childList:true});
+  }
+  new MutationObserver(function(){schedule(cfg)})
+    .observe(wrap,{attributes:true,attributeFilter:['class']});
+  if(window.ResizeObserver)new ResizeObserver(function(){schedule(cfg)}).observe(wrap);
+});
+/* Officer toolbar (pin button) is re-created on every render: re-apply state. */
+var toolbar=$('officerToolbar');
+if(toolbar)new MutationObserver(function(){schedule(TABLES[1])})
+  .observe(toolbar,{childList:true});
+window.addEventListener('resize',function(){TABLES.forEach(schedule)},{passive:true});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){TABLES.forEach(schedule)});
+/* ---- Daily reports / task performance: locked single tap, double tap edits ---- */
+var NUM='#supTableWrap input[data-daily-idx],#supTableWrap input[data-task-idx]';
+function lockOne(el){
+  if(!el||el.disabled||el.dataset.nafNumUnlocked==='1')return;
+  el.readOnly=true;el.setAttribute('inputmode','none');
+  el.setAttribute('aria-readonly','true');el.title='للتحرير: اضغط مرتين';
+}
+function lockNumeric(){document.querySelectorAll(NUM).forEach(lockOne)}
+function unlockNum(el){
+  if(!el||el.disabled)return;
+  el.dataset.nafNumUnlocked='1';el.readOnly=false;
+  el.setAttribute('inputmode','numeric');el.removeAttribute('aria-readonly');
+  el.focus({preventScroll:true});
+}
+var lastTap={el:null,t:0};
+document.addEventListener('pointerup',function(e){
+  var el=e.target.closest?e.target.closest(NUM):null;if(!el)return;
+  var now=Date.now();
+  if(lastTap.el===el&&now-lastTap.t<450){unlockNum(el);lastTap={el:null,t:0}}
+  else lastTap={el:el,t:now};
+},true);
+document.addEventListener('dblclick',function(e){
+  var el=e.target.closest?e.target.closest(NUM):null;if(el)unlockNum(el);
+},true);
+document.addEventListener('keydown',function(e){
+  var el=e.target.closest?e.target.closest(NUM):null;
+  if(el&&el.readOnly&&(e.key==='Enter'||e.key==='F2')){e.preventDefault();unlockNum(el)}
+},true);
+document.addEventListener('focusout',function(e){
+  var el=e.target.closest?e.target.closest(NUM):null;
+  if(el)setTimeout(function(){delete el.dataset.nafNumUnlocked;lockOne(el)},0);
+},true);
+lockNumeric();
+TABLES.forEach(schedule);
+})();
+</script>
+<!-- tables-device-v1 END -->
+</body>
 
 
 </html>
