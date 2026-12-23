@@ -35192,6 +35192,60 @@ body .table-wrap:not(.sticky-names-enabled) table.off-table td.sticky-name-col{p
 @media(prefers-reduced-motion:reduce){
   body .table-wrap table.sup-table *,body .table-wrap table.off-table *{transition:none !important;animation:none !important}}
 </style>
+<style id="attendance-name-date-v1">
+/* الرقم والاسم وحدة ثابتة عند الحافة + تاريخ بلا كيبورد — عرض فقط.
+   صفر قيم/حسابات/Firebase/قواعد/صلاحيات/حذف أعمدة. زر التثبيت يبدّل class فقط كما هو. */
+body .table-wrap.sticky-names-enabled table.sup-table th:first-child,
+body .table-wrap.sticky-names-enabled table.sup-table td:first-child,
+body .table-wrap.sticky-names-enabled table.off-table th:first-child,
+body .table-wrap.sticky-names-enabled table.off-table td:first-child{
+  position:sticky !important;right:0 !important;inset-inline-start:0 !important;z-index:7 !important;
+  width:38px !important;min-width:38px !important;max-width:38px !important;box-sizing:border-box;
+  background:var(--bg-card) !important;opacity:1 !important;text-align:center;
+  border-inline-end:none !important;box-shadow:none !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;transform:none !important;filter:none !important}
+body .table-wrap.sticky-names-enabled table.sup-table thead th:first-child,
+body .table-wrap.sticky-names-enabled table.off-table thead th:first-child{
+  top:0 !important;z-index:8 !important;background:var(--bg-elevated,var(--bg-card)) !important}
+body .table-wrap.sticky-names-enabled table.sup-table th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.sup-table td.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table td.sticky-name-col{
+  position:sticky !important;right:38px !important;inset-inline-start:38px !important;z-index:7 !important;
+  width:168px !important;min-width:150px !important;max-width:none !important;box-sizing:border-box;
+  overflow:visible !important;text-overflow:clip !important;white-space:normal !important;word-break:break-word;
+  background:var(--bg-card) !important;opacity:1 !important;
+  border-inline-end:2px solid var(--gold,#d4af37) !important;box-shadow:none !important;
+  -webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+  -webkit-mask-image:none !important;mask-image:none !important;transform:none !important;filter:none !important}
+body .table-wrap.sticky-names-enabled table.sup-table thead th.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table thead th.sticky-name-col{
+  top:0 !important;z-index:8 !important;background:var(--bg-elevated,var(--bg-card)) !important}
+body .table-wrap.sticky-names-enabled table.sup-table tbody tr:nth-child(even) td:first-child,
+body .table-wrap.sticky-names-enabled table.sup-table tbody tr:nth-child(even) td.sticky-name-col,
+body .table-wrap.sticky-names-enabled table.off-table tbody tr:nth-child(even) td:first-child,
+body .table-wrap.sticky-names-enabled table.off-table tbody tr:nth-child(even) td.sticky-name-col{
+  background:var(--bg-card-hover,var(--bg-card)) !important;opacity:1 !important}
+@media(hover:hover) and (pointer:fine){
+  body .table-wrap.sticky-names-enabled table.sup-table tbody tr:hover td:first-child,
+  body .table-wrap.sticky-names-enabled table.sup-table tbody tr:hover td.sticky-name-col,
+  body .table-wrap.sticky-names-enabled table.off-table tbody tr:hover td:first-child,
+  body .table-wrap.sticky-names-enabled table.off-table tbody tr:hover td.sticky-name-col{
+    background:var(--bg-elevated,var(--bg-card)) !important;opacity:1 !important}}
+body .table-wrap:not(.sticky-names-enabled) table.sup-table th:first-child,
+body .table-wrap:not(.sticky-names-enabled) table.sup-table td:first-child,
+body .table-wrap:not(.sticky-names-enabled) table.off-table th:first-child,
+body .table-wrap:not(.sticky-names-enabled) table.off-table td:first-child{position:static !important}
+</style>
+<script id="attendance-name-date-v1-js">
+(function(){'use strict';
+/* تاريخ بلا كيبورد فقط: inputmode=none على حقول التاريخ داخل جداول sup/off.
+   لا تغيير قيمة/تخزين/حفظ/صلاحيات. مراقب لأن الصفوف تُرسم ديناميكياً. */
+function fix(root){(root||document).querySelectorAll('.table-wrap table.sup-table input[type="date"],.table-wrap table.off-table input[type="date"],.table-wrap table.sup-table input[type="datetime-local"],.table-wrap table.off-table input[type="datetime-local"]').forEach(function(el){if(el.getAttribute('inputmode')!=='none')el.setAttribute('inputmode','none')})}
+fix(document);
+new MutationObserver(function(){fix(document)}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
 </body>
 
 
