@@ -46,7 +46,8 @@
 -->
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://res.cloudinary.com https://i.ytimg.com; media-src 'self' blob: https://res.cloudinary.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://streamable.com https://*.firebaseapp.com; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.cloudinary.com https://apis.google.com https://www.googleapis.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="nafViewport" name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>/*desktop-mode-early*/try{if(/iPhone/.test(navigator.userAgent)&&localStorage.getItem("naf_desktop_mode_v1")==="1"){document.getElementById("nafViewport").setAttribute("content","width=1200, user-scalable=yes, maximum-scale=5, viewport-fit=cover");document.documentElement.classList.add("naf-desktop-mode");}}catch(e){}</script>
   <meta name="theme-color" content="#060b14" />
   <meta name="color-scheme" content="dark" />
   <meta name="description" content="نتائج الأسبوع لفصيل شرطة غلينديل NAF — المواعيد والتدريبات، رتب الإشراف، تقييم الفرق ومتابعة الضباط." />
@@ -8068,6 +8069,13 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
 })();
 </script>
 <noscript><style>html.naf-restoring body>*{visibility:visible!important}</style></noscript>
+<style id="desktop-mode-css">
+#desktopModeBtn{display:none}
+html.naf-iphone #desktopModeBtn{display:flex}
+html.naf-desktop-mode .table-wrap{max-height:calc(100vh - 150px);overflow:auto;-webkit-overflow-scrolling:touch}
+html.naf-desktop-mode table.sup-table thead tr:first-child th,html.naf-desktop-mode table.off-table thead tr:first-child th{position:sticky;top:0;z-index:6;background:#132340}
+html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-mode table.off-table thead tr:nth-child(2) th{position:sticky;top:var(--naf-thead-row1,40px);z-index:6;background:#0d172b}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -8249,6 +8257,7 @@ html.naf-ready .container{animation:naf-in .14s ease-out}
       </div>
       <div class="drawer-group-label">التصفح</div>
       <nav class="drawer-nav">
+        <button type="button" class="drawer-item" id="desktopModeBtn" aria-pressed="false">وضع سطح المكتب</button>
         <button type="button" class="drawer-item" data-goto-tab="schedule" data-group="browse" data-order="10"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> المواعيد والتدريبات</button>
         <button type="button" class="drawer-item" data-goto-tab="supervision" data-group="browse" data-order="20"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"/></svg> رتب الإشراف</button>
         <button type="button" class="drawer-item" data-goto-tab="teams" data-group="browse" data-order="30"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3"/></svg> تقييم الفرق</button>
@@ -34350,6 +34359,41 @@ body .v21-place img,body .perf-scene img{color:transparent !important}
      locked on single tap, editable on double tap. Search outside tables untouched.
      Rollback: delete this whole block; index.html returns byte-for-byte to PR#24. -->
 <!-- tables-device-v1 END -->
+<script>/*desktop-mode*/
+(function(){
+ var isIPhone=/iPhone/.test(navigator.userAgent);
+ if(isIPhone)document.documentElement.classList.add("naf-iphone");
+ var btn=document.getElementById("desktopModeBtn");
+ var meta=document.getElementById("nafViewport");
+ var PHONE="width=device-width, initial-scale=1.0, viewport-fit=cover";
+ var DESK="width=1200, user-scalable=yes, maximum-scale=5, viewport-fit=cover";
+ function stored(){try{return localStorage.getItem("naf_desktop_mode_v1")==="1"}catch(e){return false}}
+ function applyInputMode(){
+   var desk=document.documentElement.classList.contains("naf-desktop-mode");
+   document.querySelectorAll(".table-wrap input").forEach(function(i){
+     if(desk){if(!i.hasAttribute("data-naf-im"))i.setAttribute("data-naf-im",i.getAttribute("inputmode")||"");i.setAttribute("inputmode","none");}
+     else if(i.hasAttribute("data-naf-im")){var v=i.getAttribute("data-naf-im");if(v)i.setAttribute("inputmode",v);else i.removeAttribute("inputmode");i.removeAttribute("data-naf-im");}
+   });
+   document.querySelectorAll("table.sup-table,table.off-table").forEach(function(t){
+     var r=t.querySelector("thead tr:first-child");if(r)t.style.setProperty("--naf-thead-row1",r.getBoundingClientRect().height+"px");
+   });
+ }
+ function render(){
+   var desk=isIPhone&&stored();
+   document.documentElement.classList.toggle("naf-desktop-mode",desk);
+   if(meta)meta.setAttribute("content",desk?DESK:PHONE);
+   if(btn){btn.textContent=desk?"وضع الهاتف":"وضع سطح المكتب";btn.setAttribute("aria-pressed",desk?"true":"false");}
+   applyInputMode();
+ }
+ if(btn)btn.addEventListener("click",function(){
+   try{localStorage.setItem("naf_desktop_mode_v1",stored()?"0":"1")}catch(e){}
+   render();
+ });
+ render();
+ new MutationObserver(function(){applyInputMode()}).observe(document.body,{childList:true,subtree:true});
+ window.addEventListener("resize",applyInputMode);
+})();
+</script>
 </body>
 
 
