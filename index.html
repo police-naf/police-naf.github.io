@@ -10603,7 +10603,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           // Completeness gate: never publish from a cache-only or
           // partial assembly (unread != zero). Waits briefly for
           // server confirmation, then refuses with zero writes.
-          const _gate = await waitCompleteForWrite(8000);
+          const _gate = await waitCompleteForWrite(15000, "rollover");
           if (!_gate.ok) {
             showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة.");
             return;
@@ -11427,7 +11427,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           // Completeness gate: never publish from a cache-only or
           // partial assembly (unread != zero). Waits briefly for
           // server confirmation, then refuses with zero writes.
-          const _gate = await waitCompleteForWrite(8000);
+          const _gate = await waitCompleteForWrite(15000, "rollover");
           if (!_gate.ok) {
             showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة.");
             return;
@@ -17285,8 +17285,10 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           missing.push("sectionState");
           return { ok: false, missing };
         }
-        if (st.complete !== true) missing.push("complete");
-        const names = Object.keys(st.sections);
+        const required = Array.isArray(i.requiredSections) ? i.requiredSections : null;
+        if (!required && st.complete !== true) missing.push("complete");
+        const names = required ? Object.keys(st.sections).filter((n) => required.some((r) => n === r || n.indexOf(r + ":") === 0)) : Object.keys(st.sections);
+        if (required) required.forEach((r) => { if (!Object.keys(st.sections).some((n) => n === r || n.indexOf(r + ":") === 0)) missing.push(r + ":missing"); });
         if (!names.length) missing.push("sections:empty");
         names.forEach((name) => {
           const sec = st.sections[name] || {};
@@ -17416,21 +17418,28 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       // server-confirmed assembly (own pending writes ack fast), then
       // refuse loudly with zero writes — never publish/archive/roll
       // from a cache-only or partial state.
-      function completeForWriteNow() {
+      const ROLLOVER_REQUIRED_SECTIONS = ["config", "supervisors", "officers", "teams", "evals", "archive"];
+      function gateMissingLabel(missing) {
+        const ar = { config: "إعدادات الأسبوع", supervisors: "جدول الإشراف", officers: "جدول الضباط", teams: "جدول الفرق", evals: "تقييمات الفرق", archive: "الأرشيف", syncAlert: "تنبيه مزامنة", cloudReady: "اتصال السحابة", complete: "اكتمال البيانات", sectionState: "حالة المزامنة" };
+        const names = [...new Set((missing || []).map((m) => ar[String(m).split(":")[0]] || String(m).split(":")[0]))];
+        return names.length ? " القسم الحابس: " + names.join("، ") + "." : "";
+      }
+      function completeForWriteNow(scope) {
         try {
           const st = (window.__nafCloud && typeof window.__nafCloud.sectionState === "function")
             ? window.__nafCloud.sectionState() : null;
           return assertCompleteForWrite({
             cloudReady: window.__nafCloudReady,
             syncAlertActive: !!(window.__nafSyncAlert && window.__nafSyncAlert.active),
-            sectionState: st
+            sectionState: st,
+            requiredSections: scope === "rollover" ? ROLLOVER_REQUIRED_SECTIONS : undefined
           });
         } catch (_) { return { ok: false, missing: ["sectionState"] }; }
       }
-      async function waitCompleteForWrite(timeoutMs) {
+      async function waitCompleteForWrite(timeoutMs, scope) {
         const deadline = Date.now() + (timeoutMs || 8000);
         for (;;) {
-          const r = completeForWriteNow();
+          const r = completeForWriteNow(scope);
           if (r.ok || Date.now() >= deadline) return r;
           await new Promise((res) => setTimeout(res, 250));
         }
@@ -17442,9 +17451,9 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         // Completeness gate: archiving + zeroing from a cache-only or
         // partial assembly is exactly how a week gets wiped. Refuse
         // loudly with zero writes until the server confirms.
-        const _gate = await waitCompleteForWrite(8000);
+        const _gate = await waitCompleteForWrite(15000, "rollover");
         if (!_gate.ok) {
-          showToast("لا أسبوع جديد الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم حاول، صفر كتابة.");
+          showToast("لا أسبوع جديد الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم حاول، صفر كتابة." + gateMissingLabel(_gate.missing));
           return;
         }
         const endingWeek = Number(appState.currentWeek) || 6;
@@ -17474,8 +17483,8 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         requireReAuth("تصفير وبدء أسبوع جديد", () => {
         window.__nafBulkIntentAt = Date.now();
         openConfirm("تصفير وبدء أسبوع جديد", `سيُؤرشف الأسبوع ${endingWeek} أولاً (${_archState})، ثم تُصفّر جداول الإشراف والتقييمات وحضور الضباط ويبدأ الأسبوع ${nextWeek} بالضبط. العدّ الحالي: خلايا إشراف ${_counts.supCells}، صناديق فرق ممتلئة ${_counts.teamBoxes}/${_counts.teamTotal}، خلايا حضور ضباط ${_counts.offCells}. هل أنت متأكد؟`, async () => {
-          const _gate2 = await waitCompleteForWrite(8000);
-          if (!_gate2.ok) { showToast("توقف: المزامنة لم تعد مؤكدة من الخادم — أُلغي الأسبوع الجديد، صفر كتابة."); return; }
+          const _gate2 = await waitCompleteForWrite(15000, "rollover");
+          if (!_gate2.ok) { showToast("توقف: المزامنة لم تعد مؤكدة من الخادم — أُلغي الأسبوع الجديد، صفر كتابة." + gateMissingLabel(_gate2.missing)); return; }
           // AUDIT92-24r2: re-check the server guard at confirm time.
           const _rg2 = (window.__nafCloud && typeof window.__nafCloud.rolloverGuard === "function") ? window.__nafCloud.rolloverGuard() : null;
           if (window.__nafAudit92Rest.remoteRolloverBlocked(_rg2, endingWeek, getLocalDayKey())) {
@@ -17516,6 +17525,22 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
             showToast("تعذّرت أرشفة الأسبوع الحالي (التخزين ممتلئ غالباً) — أُلغي التصفير حتى لا تضيع البيانات.");
             return;
           }
+          // Week-reset fix 2026-12-27: push archive alone, confirm, then claim/zero.
+          try {
+            if (window.__nafCloud && typeof window.__nafCloud.pushDiff === "function") {
+              const _archPayload = buildPortalPayload();
+              delete _archPayload.state; delete _archPayload.published;
+              delete _archPayload.publishedSchedule; delete _archPayload.frozen;
+              delete _archPayload.__bulkIntent;
+              if ((await window.__nafCloud.pushDiff(_archPayload)) === false) throw new Error("archive push refused");
+            }
+          } catch (_archErr) {
+            appState.lastRolloverWeek = prevRolloverWeek;
+            appState.lastRolloverDayKey = prevRolloverDayKey;
+            try { logAudit("rollover_archive_unconfirmed", `الأسبوع ${endingWeek}`); } catch (_) {}
+            showToast(`لم يتأكد حفظ أرشيف الأسبوع ${endingWeek} في السحابة — أُلغي التصفير دون لمس الجداول. اضغط مجدداً للاستئناف.`);
+            return;
+          }
           // AUDIT92-24: with the atomicReset flag ON, claim this week's
           // reset on the server BEFORE any destructive zeroing (archive
           // + backup above are already done and are harmless/idempotent
@@ -17529,6 +17554,9 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
                 throw Object.assign(new Error("claimReset unavailable"), { code: "naf/no-claim" });
               await window.__nafCloud.claimReset(endingWeek, nextWeek);
             } catch (claimErr) {
+              if (claimErr && claimErr.code === "naf/reset-already-claimed") {
+                try { logAudit("rollover_claim_resumed", `الأسبوع ${endingWeek}`); } catch (_) {}
+              } else {
               appState.lastRolloverWeek = prevRolloverWeek;
               appState.lastRolloverDayKey = prevRolloverDayKey;
               const already = claimErr && claimErr.code === "naf/reset-already-claimed";
@@ -17537,6 +17565,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
                 ? `تصفير الأسبوع ${endingWeek} مُطالب به أصلاً من جهاز آخر — أُلغي تصفير هذا الجهاز دون لمس الجداول. حدّث الصفحة ثم تحقق.`
                 : `تعذّرت مطالبة التصفير الذرّية للأسبوع ${endingWeek} — أُلغي التصفير دون تصفير أي جدول. تحقق من الاتصال ثم أعد المحاولة.`);
               return;
+              }
             }
           }
           appState.supervisors.forEach((sup) => {
@@ -23535,7 +23564,7 @@ ${cmaOwnOnly ? othersHtml : `
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
           const doArchive = async () => {
-            const _gate = await waitCompleteForWrite(8000);
+            const _gate = await waitCompleteForWrite(15000, "rollover");
             if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة."); return; }
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
@@ -23575,7 +23604,7 @@ ${cmaOwnOnly ? othersHtml : `
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
           const doArchive = async () => {
-            const _gate = await waitCompleteForWrite(8000);
+            const _gate = await waitCompleteForWrite(15000, "rollover");
             if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة."); return; }
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
