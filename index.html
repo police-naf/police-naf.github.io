@@ -17367,6 +17367,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         // Completeness gate: archiving + zeroing from a cache-only or
         // partial assembly is exactly how a week gets wiped. Refuse
         // loudly with zero writes until the server confirms.
+        showToast("جارٍ التحقق من تأكيد المزامنة من الخادم قبل المتابعة…");
         const _gate = await waitCompleteForWrite(15000, "rollover");
         if (!_gate.ok) {
           showToast("لا أسبوع جديد الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم حاول، صفر كتابة." + gateMissingLabel(_gate.missing));
@@ -23480,8 +23481,9 @@ ${cmaOwnOnly ? othersHtml : `
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
           const doArchive = async () => {
+            showToast("جارٍ التحقق من تأكيد المزامنة من الخادم قبل المتابعة…");
             const _gate = await waitCompleteForWrite(15000, "rollover");
-            if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة."); return; }
+            if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة." + gateMissingLabel(_gate.missing)); return; }
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
             let cloudOk = false;
@@ -23520,8 +23522,9 @@ ${cmaOwnOnly ? othersHtml : `
           saveState(false);
           // v1.3.8 (F20): confirm before replacing an existing same-week entry.
           const doArchive = async () => {
+            showToast("جارٍ التحقق من تأكيد المزامنة من الخادم قبل المتابعة…");
             const _gate = await waitCompleteForWrite(15000, "rollover");
-            if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة."); return; }
+            if (!_gate.ok) { showToast("لا أرشفة الآن — المزامنة غير مؤكدة من الخادم بعد، صفر كتابة." + gateMissingLabel(_gate.missing)); return; }
             const entry = archiveCurrentResults(false);
             if (!entry) { showToast("تعذّر حفظ الأرشيف — التخزين المحلي ممتلئ غالباً. حرّر مساحة على الجهاز ثم أعد المحاولة."); return; }
             let cloudOk = false;
@@ -25097,9 +25100,18 @@ ${cmaOwnOnly ? othersHtml : `
         if (!completeDelivered) {
           if (!baseComplete()) return; // hold partial assemblies back
           completeDelivered = true;
+          flushCompletenessWaiters();
+        }
+        // Recovery latch fix 2026-12-28: a listener error after the
+        // first complete delivery set __nafCloudReady=false forever
+        // (attach error handler), so archive/rollover stayed refused
+        // even after the listener reattached and sync recovered.
+        // Restore readiness whenever the assembly is complete again;
+        // the write gate still independently requires every required
+        // section server-confirmed with no pending writes.
+        if (baseComplete()) {
           clearSyncAlert("listener", "__incomplete__");
           window.__nafCloudReady = true;
-          flushCompletenessWaiters();
         }
         maybeBackfillScheduleMirror();
         maybeBackfillPublicAgg();
