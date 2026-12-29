@@ -10521,7 +10521,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           // server confirmation, then refuses with zero writes.
           const _gate = await waitCompleteForWrite(15000, "rollover");
           if (!_gate.ok) {
-            showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة.");
+            showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة." + gateMissingLabel(_gate.missing));
             return;
           }
           const items = normalizeScheduleItems(appState.schedule || []);
@@ -10531,8 +10531,8 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
               publishedSchedule = window.__nafAudit92.explicitEmptySchedule(appState.currentWeek, meta.iso, meta.formatted, meta.timezone);
               try { localStorage.setItem(PUBLISHED_SCHEDULE_STORAGE_KEY, JSON.stringify(publishedSchedule)); } catch (_) {}
               updateSchedulePublishUI();
-              if (typeof window.__nafCloud?.pushDiff === "function") window.__nafCloud.pushDiff(buildPortalPayload());
-              showToast("لا توجد مواعيد حالياً — أُلغي النشر السابق.");
+              const _okEmpty = typeof window.__nafCloud?.pushDiff === "function" ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
+              showToast(_okEmpty === false ? "لم يؤكد الخادم إلغاء نشر المواعيد — أعد المحاولة عند عودة الاتصال." : "لا توجد مواعيد حالياً — أُلغي النشر السابق.");
             } else {
               showToast("لا توجد مواعيد لنشرها.");
             }
@@ -10549,9 +10549,9 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           };
           localStorage.setItem(PUBLISHED_SCHEDULE_STORAGE_KEY, JSON.stringify(snapshot));
           publishedSchedule = snapshot;
-          if (typeof window.__nafCloud?.pushDiff === "function") {
-            window.__nafCloud.pushDiff(buildPortalPayload());
-          }
+          const _schedOk = typeof window.__nafCloud?.pushDiff === "function"
+            ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
+          if (_schedOk === false) { showToast("لم يؤكد الخادم نشر المواعيد — لم يُنشر بعد، أعد المحاولة عند عودة الاتصال."); return; }
           logAudit("publish_schedule", `الأسبوع ${weekNum} (${snapshot.schedule.length} موعداً)`);
           updateSchedulePublishUI();
           showToast(`تم نشر جدول المواعيد والتدريبات للأسبوع ${weekNum} (${snapshot.schedule.length} موعداً).`);
@@ -10559,20 +10559,20 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           showToast("تعذر نشر المواعيد.");
         }
       }
-      function hidePublishedSchedule() {
+      async function hidePublishedSchedule() {
         try {
           if (!isColRole(currentRole)) { showToast("الإخفاء للعقداء فقط."); return; }
           if (isFrozen()) { showToast("الموقع مجمّد — الإخفاء متوقف مؤقتاً."); return; }
           if (!hasPublishedSchedule()) return;
           localStorage.removeItem(PUBLISHED_SCHEDULE_STORAGE_KEY);
           publishedSchedule = createEmptyPublishedSchedule();
+          let _hideOk = false;
           if (typeof window.__nafCloud?.clearPublishedSchedule === "function") {
-            window.__nafCloud.clearPublishedSchedule();
+            _hideOk = (await window.__nafCloud.clearPublishedSchedule()) !== false;
           } else if (typeof window.__nafCloud?.pushDiff === "function") {
-            // Fallback: merge update with an explicit null deletes only
-            // the publishedSchedule child — state and archive stay untouched.
-            window.__nafCloud.pushDiff({ state: appState, publishedSchedule: null, archive: loadWeeklyArchive() });
+            _hideOk = (await window.__nafCloud.pushDiff({ state: appState, publishedSchedule: null, archive: loadWeeklyArchive() })) !== false;
           }
+          if (!_hideOk) { showToast("لم يؤكد الخادم إخفاء المواعيد — ما زالت منشورة، أعد المحاولة عند عودة الاتصال."); return; }
           logAudit("hide_schedule", `الأسبوع ${Number(appState.currentWeek) || 6}`);
           updateSchedulePublishUI();
           showToast("تم إخفاء المواعيد المنشورة؛ مسودتك في الجدول محفوظة.");
@@ -11345,7 +11345,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           // server confirmation, then refuses with zero writes.
           const _gate = await waitCompleteForWrite(15000, "rollover");
           if (!_gate.ok) {
-            showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة.");
+            showToast("لا نشر الآن — المزامنة غير مؤكدة من الخادم بعد. انتظر اكتمالها ثم انشر، صفر كتابة." + gateMissingLabel(_gate.missing));
             return;
           }
           const timeMeta = getUserLocalTimeMeta(new Date());
@@ -11457,7 +11457,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         }
       }
 
-      function toggleResultsStop() {
+      async function toggleResultsStop() {
         try {
           if (currentRole !== "COL1") { showToast("إيقاف عرض النتائج بيد COL1 فقط."); return; }
           if (!hasPublishedResults()) { showToast("لا توجد نتائج منشورة لإيقاف عرضها بعد."); return; }
@@ -11467,8 +11467,12 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
             : null;
           window.__nafResultsStopped = publishedSnapshot.resultsStopped;
           try { localStorage.setItem(PUBLISHED_STORAGE_KEY, JSON.stringify(publishedSnapshot)); } catch (_) {}
-          if (typeof window.__nafCloud?.pushDiff === "function") {
-            window.__nafCloud.pushDiff(buildPortalPayload());
+          const _stopOk = typeof window.__nafCloud?.pushDiff === "function"
+            ? await window.__nafCloud.pushDiff(buildPortalPayload()) : false;
+          if (_stopOk === false) {
+            publishedSnapshot.resultsStopped = stopping ? null : window.__nafResultsStopped;
+            showToast("لم يؤكد الخادم إيقاف/إلغاء عرض النتائج — لم يتغير شيء، أعد المحاولة عند عودة الاتصال.");
+            return;
           }
           logAudit(stopping ? "results_stop" : "results_unstop", `الأسبوع ${Number(publishedSnapshot.weekNumber) || 6}`);
           updatePublishBadge();
@@ -12923,7 +12927,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
               // v1.3.9 (Phase 3, A15): the state never reached the server —
               // re-mark every key dirty so the next push compares all.
               try { if (typeof window.__markAllTopLevelDirty === "function") window.__markAllTopLevelDirty(); } catch (_) {}
-              try { window.__pushRefusalReason = ""; } catch (_) {}
+              // keep __pushRefusalReason: the health box names it in Arabic
             }
             renderSaveHealth();
             if (badge) {
@@ -13025,10 +13029,19 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           return;
         }
         if (firebaseSyncError) {
+          const _rr = String(window.__pushRefusalReason || "");
+          const _rrAr = _rr.indexOf("base-not-ready") >= 0 ? "سبب الرفض: بيانات اليوم لم تكتمل من الخادم بعد."
+            : _rr.indexOf("zero-overwrite") >= 0 ? "سبب الرفض: حماية من تصفير خلايا ممتلئة بنسخة قديمة — حدّث الصفحة."
+            : _rr.indexOf("scope") >= 0 || _rr.indexOf("guard:") >= 0 ? "سبب الرفض: عملية خارج نطاق دورك أو من نسخة قديمة — حدّث الصفحة."
+            : _rr.indexOf("week-regression") >= 0 ? "سبب الرفض: هذه النسخة على أسبوع أقدم من السحابة — حدّث الصفحة."
+            : _rr.indexOf("frozen") >= 0 ? "سبب الرفض: الموقع مجمّد."
+            : _rr.indexOf("resource-exhausted") >= 0 ? "سبب الرفض: حصة Firebase اليومية مستنفدة — تتجدد نحو 09:00 الجزائر."
+            : _rr.indexOf("permission") >= 0 ? "سبب الرفض: صلاحيات الدور رفضت الكتابة."
+            : _rr ? "سبب الرفض مسجل — حدّث الصفحة وحاول مجدداً." : "";
           // v1.3.1: keep the retry button here too — the REST fallback can
           // succeed even when the SDK connection is down, so the user can
           // retry the upload without reloading the page.
-          box.innerHTML = '<div style="background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.5);color:#fecaca;border-radius:12px;padding:10px 12px;font-size:.9rem;">تعذّر الاتصال بـ Firebase — تحقق من الإنترنت ثم حاول الرفع مجدداً. بياناتك محفوظة محلياً في هذا المتصفح.<br><button id="forceRestoreBtn" class="btn btn-amber" style="margin-top:8px;">⬆️ ارفعها إلى Firebase الآن</button></div>';
+          box.innerHTML = '<div style="background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.5);color:#fecaca;border-radius:12px;padding:10px 12px;font-size:.9rem;">تعذّر حفظ آخر تعديل في Firebase. بياناتك محفوظة محلياً في هذا المتصفح. ' + escapeHtml(_rrAr) + '<br><button id="forceRestoreBtn" class="btn btn-amber" style="margin-top:8px;">⬆️ ارفعها إلى Firebase الآن</button></div>';
           const btn = document.getElementById("forceRestoreBtn");
           if (btn) btn.addEventListener("click", (ev) => { if (!withButtonCooldown(ev.currentTarget, 3000, "force-restore")) return; forceRestoreToFirebase(); });
           return;
@@ -17194,8 +17207,21 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       function assertCompleteForWrite(input) {
         const i = input || {};
         const missing = [];
-        if (i.cloudReady !== true) missing.push("cloudReady");
-        if (i.syncAlertActive) missing.push("syncAlert");
+        const requiredEarly = Array.isArray(i.requiredSections) ? i.requiredSections : null;
+        // Save-refusal fix 2026-12-29: a scoped operation is blocked
+        // only by ITS sections. Global cloudReady/syncAlert are hostages
+        // of archive/audit listeners and must not refuse a rollover,
+        // archive or publish whose required sections are confirmed.
+        if (!requiredEarly) {
+          if (i.cloudReady !== true) missing.push("cloudReady");
+          if (i.syncAlertActive) missing.push("syncAlert");
+        } else if (Array.isArray(i.failedSections)) {
+          i.failedSections.forEach((f) => {
+            if (requiredEarly.some((r) => f === r || String(f).indexOf(r + ":") === 0
+                || (r === "archive" && String(f).indexOf("arch") === 0)
+                || (r === "evals" && String(f).indexOf("evals:") === 0))) missing.push(String(f) + ":listener");
+          });
+        }
         const st = i.sectionState;
         if (!st || typeof st !== "object" || !st.sections || typeof st.sections !== "object") {
           missing.push("sectionState");
@@ -17203,7 +17229,9 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         }
         const required = Array.isArray(i.requiredSections) ? i.requiredSections : null;
         if (!required && st.complete !== true) missing.push("complete");
-        const names = required ? Object.keys(st.sections).filter((n) => required.some((r) => n === r || n.indexOf(r + ":") === 0)) : Object.keys(st.sections);
+        if (required && st.coreComplete === false) missing.push("complete:missing");
+        if (required && required.includes("archive") && st.archiveComplete === false) missing.push("archive:missing");
+        const names = required ? Object.keys(st.sections).filter((n) => required.some((r) => n === r || n.indexOf(r + ":") === 0 || (r === "archive" && n.indexOf("arch") === 0))) : Object.keys(st.sections);
         if (required) required.forEach((r) => { if (!Object.keys(st.sections).some((n) => n === r || n.indexOf(r + ":") === 0)) missing.push(r + ":missing"); });
         if (!names.length) missing.push("sections:empty");
         names.forEach((name) => {
@@ -17337,7 +17365,15 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       const ROLLOVER_REQUIRED_SECTIONS = ["config", "supervisors", "officers", "teams", "evals", "archive"];
       function gateMissingLabel(missing) {
         const ar = { config: "إعدادات الأسبوع", supervisors: "جدول الإشراف", officers: "جدول الضباط", teams: "جدول الفرق", evals: "تقييمات الفرق", archive: "الأرشيف", syncAlert: "تنبيه مزامنة", cloudReady: "اتصال السحابة", complete: "اكتمال البيانات", sectionState: "حالة المزامنة" };
-        const names = [...new Set((missing || []).map((m) => ar[String(m).split(":")[0]] || String(m).split(":")[0]))];
+        const names = [...new Set((missing || []).map((m) => {
+          const parts = String(m).split(":");
+          const base = ar[parts[0]] || (parts[0].indexOf("arch") === 0 ? ar.archive : parts[0]);
+          const why = parts.includes("pending") ? " (حفظ معلّق لم يؤكده الخادم)"
+            : parts.includes("cache") ? " (من ذاكرة الجهاز فقط)"
+            : parts.includes("listener") ? " (انقطع مستمعه)"
+            : parts.includes("missing") ? " (لم يصل بعد)" : "";
+          return base + why;
+        }))];
         return names.length ? " القسم الحابس: " + names.join("، ") + "." : "";
       }
       function completeForWriteNow(scope) {
@@ -17347,6 +17383,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           return assertCompleteForWrite({
             cloudReady: window.__nafCloudReady,
             syncAlertActive: !!(window.__nafSyncAlert && window.__nafSyncAlert.active),
+            failedSections: st && Array.isArray(st.failed) ? st.failed : [],
             sectionState: st,
             requiredSections: scope === "rollover" ? ROLLOVER_REQUIRED_SECTIONS : undefined
           });
@@ -25029,6 +25066,24 @@ ${cmaOwnOnly ? othersHtml : `
       if ((authRole === "COL1" || authRole === "COL2" || DIVISIONS.some((d) => authRole.indexOf(d) === 0)) && !readyOnce.has("officerAudit")) return false;
       return true;
     }
+    // Save-refusal fix 2026-12-29: editing readiness = today's sections
+    // only. Archive weeks/audit/officerAudit/raw published are NOT
+    // required to save today's tables; their diff is stripped in
+    // pushDiff until baseComplete() (full) holds.
+    function coreComplete() {
+      if (!signedIn) return baseComplete();
+      const priv = ["officers", "config", "scheduleDoc", "supervisors", "teams"];
+      if (authRole !== "CMA1" && authRole !== "CMA2") priv.push("tombstones");
+      for (const n of priv) if (!readyOnce.has(n)) return false;
+      if (authRole === "COL1") {
+        if (!store.teams.size) return false;
+        for (const bare of store.teams.keys()) if (!readyOnce.has("evals:" + bare)) return false;
+      } else {
+        for (const bare of ALL_TEAMS) for (const ev of evalDocsForRole())
+          if (!readyOnce.has("evals:" + bare + ":" + ev)) return false;
+      }
+      return true;
+    }
     function refreshBase(assembled) {
       const next = payloadShapeOf(assembled);
       if (lastLocal) {
@@ -25051,7 +25106,12 @@ ${cmaOwnOnly ? othersHtml : `
       // next push diff the stale local payload against other people's
       // newer edits and revert them (the historic stripping bug).
       try { if (typeof window.__nafAppDirty === "function" && window.__nafAppDirty()) return; } catch (_) {}
-      if (!baseComplete()) return; // never seed/refresh from a partial assembly
+      if (!coreComplete()) return; // never seed/refresh from a partial core
+      if (!baseComplete() && lastLocal) {
+        // Keep the last fully-confirmed archive/published/audit in the
+        // base; a partial assembly must never regress them to empty.
+        assembled = { ...assembled, archive: lastLocal.archive, published: lastLocal.published, audit: lastLocal.audit };
+      }
       if (!signedIn && lastLocal) return; // signed-out assemblies are published-shaped
       refreshBase(assembled);
     }
@@ -25098,7 +25158,7 @@ ${cmaOwnOnly ? othersHtml : `
         const c = canon(assembled);
         maybeRefreshBase(assembled);
         if (!completeDelivered) {
-          if (!baseComplete()) return; // hold partial assemblies back
+          if (!coreComplete()) return; // hold partial core assemblies back
           completeDelivered = true;
           flushCompletenessWaiters();
         }
@@ -25109,9 +25169,11 @@ ${cmaOwnOnly ? othersHtml : `
         // Restore readiness whenever the assembly is complete again;
         // the write gate still independently requires every required
         // section server-confirmed with no pending writes.
-        if (baseComplete()) {
+        if (coreComplete()) {
           clearSyncAlert("listener", "__incomplete__");
           window.__nafCloudReady = true;
+        } else {
+          window.__nafCloudReady = false;
         }
         maybeBackfillScheduleMirror();
         maybeBackfillPublicAgg();
@@ -25226,11 +25288,12 @@ ${cmaOwnOnly ? othersHtml : `
           || name.indexOf("evals:") === 0) return signedIn && !!authRole;
       return true; // public listeners
     }
+    const listenerRetry = new Map();
     function attach(name, ref, onNext) {
       if (!db || unsubs.has(name)) return;
       try {
-        const un = onSnapshot(ref, (snap) => { readyOnce.add(name); noteSectionMeta(name, snap, false); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
-          (err) => { detach(name); readyOnce.delete(name); sectionMeta.delete(name); if (!listenerStillInScope(name)) return; window.__nafCloudReady = false; /* AUDIT92-14: dead listener invalidates completeness and reattaches */ setTimeout(() => { if (listenerStillInScope(name)) attach(name, ref, onNext); }, 5000); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
+        const un = onSnapshot(ref, (snap) => { listenerRetry.delete(name); readyOnce.add(name); noteSectionMeta(name, snap, false); clearSyncAlert("listener", name); try { onNext(snap); } catch (_) {} scheduleDeliver(false); },
+          (err) => { detach(name); readyOnce.delete(name); sectionMeta.delete(name); if (!listenerStillInScope(name)) return; window.__nafCloudReady = coreComplete(); const _code = String((err && err.code) || ""); const _try = (listenerRetry.get(name) || 0) + 1; listenerRetry.set(name, _try); const _delay = _code.indexOf("resource-exhausted") >= 0 ? 300000 : Math.min(120000, 5000 * Math.pow(3, _try - 1)); setTimeout(() => { if (listenerStillInScope(name)) attach(name, ref, onNext); }, _delay); const rawRedundant = (name === "pubTeamsRaw" && store.pubTeamsPublic.size) || (name.indexOf("archTeamsRaw:") === 0 && archiveSlot(name.slice(13)).teamsPublic.size); if (!rawRedundant) showSyncAlert("listener", name); try { console.error("[naf-cloud] listener failed:", name, String((err && (err.code || err.message)) || err).slice(0, 160)); } catch (_) {} try { if (typeof window.__reportPullFailure === "function") window.__reportPullFailure(); } catch (_) {} });
         unsubs.set(name, un);
       } catch (_) { showSyncAlert("listener", name); }
     }
@@ -26126,6 +26189,17 @@ ${cmaOwnOnly ? othersHtml : `
           return false;
         }
         let P = clone(payload) || {};
+        if (!P.__bulkIntent && !baseComplete()) {
+          // Routine save must not diff sections that never fully arrived:
+          // strip them (base does not advance over them) and save today.
+          const archReady = readyOnce.has("archive") && Array.from(store.archive.keys()).every((w) =>
+            readyOnce.has("archSup:" + w) && readyOnce.has("archTeams:" + w) && readyOnce.has("archSched:" + w) && readyOnce.has("archOfficers:" + w)
+            && (authRole !== "COL1" || readyOnce.has("archTeamsRaw:" + w)));
+          if (!archReady) delete P.archive;
+          if (authRole === "COL1" && !readyOnce.has("audit")) delete P.audit;
+          if (!(readyOnce.has("pubMeta") && readyOnce.has("pubSupervisors") && readyOnce.has("pubOfficers")
+              && (authRole !== "COL1" || readyOnce.has("pubTeamsRaw")))) delete P.published;
+        }
         if (arrivedBeforeComplete && completeDelivered && !P.__bulkIntent && ("state" in P) && typeof window.getCurrentPortalPayload === "function") { // AUDIT92-16: pinned bulk payload is never swapped for current
           try {
             const fresh = window.getCurrentPortalPayload();
@@ -26603,7 +26677,10 @@ ${cmaOwnOnly ? othersHtml : `
       sectionState() {
         const sections = {};
         sectionMeta.forEach((meta, name) => { if (unsubs.has(name)) sections[name] = { ...meta }; });
-        return { complete: baseComplete(), sections };
+        const archiveComplete = readyOnce.has("archive") && Array.from(store.archive.keys()).every((w) =>
+          readyOnce.has("archSup:" + w) && readyOnce.has("archTeams:" + w) && readyOnce.has("archSched:" + w) && readyOnce.has("archOfficers:" + w)
+          && (authRole !== "COL1" || readyOnce.has("archTeamsRaw:" + w)));
+        return { complete: baseComplete(), coreComplete: coreComplete(), archiveComplete, sections, failed: Array.from(failedListeners) };
       },
       publishedOfficers(week) {
         if (authRole !== "COL1" || !readyOnce.has("pubOfficers")) return null;
