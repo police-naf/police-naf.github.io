@@ -8038,6 +8038,38 @@ html.naf-desktop-mode .table-wrap{max-height:calc(100vh - 150px);overflow:auto;-
 html.naf-desktop-mode table.sup-table thead tr:first-child th,html.naf-desktop-mode table.off-table thead tr:first-child th{position:sticky;top:0;z-index:6;background:#132340}
 html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-mode table.off-table thead tr:nth-child(2) th{position:sticky;top:var(--naf-thead-row1,40px);z-index:6;background:#0d172b}
 </style>
+
+<style id="mobile-display-compact-20261231">
+/* display only: compact mobile, no save logic/values/rules */
+html,body{min-height:100dvh}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.container{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+body .top-header{padding:6px 10px !important;gap:6px !important;min-height:0 !important;top:env(safe-area-inset-top)}
+.tb-brand{gap:6px !important;flex-wrap:wrap}
+.tb-brand .brand-logo-img{height:32px !important;width:auto !important}
+.brand-title{font-size:.95rem !important;line-height:1.1 !important}
+.tb-sub{font-size:.68rem !important;line-height:1.1 !important}
+#syncStatusBar{position:static !important;transform:none !important;display:inline-flex;align-items:center;gap:6px;width:auto;max-width:min(52vw,340px);height:28px;margin:0;padding:2px 8px;border-radius:999px;font-size:11px;line-height:1;box-shadow:none;pointer-events:auto;white-space:nowrap;overflow:hidden}
+#syncStatusBar.hidden{display:none !important}
+#syncStatusBar .ssb-text{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#syncStatusBar .ssb-retry{padding:2px 8px;font-size:11px;min-height:24px}
+#syncStatusBar[data-state="error"],#syncStatusBar[data-state="pending"]{border-width:2px;font-weight:900}
+.undo-bar{bottom:calc(64px + env(safe-area-inset-bottom)) !important;height:44px;max-height:44px;padding:0 8px !important;gap:6px !important;border-radius:12px !important;font-size:.78rem !important;line-height:1 !important;max-width:calc(100vw - 16px)}
+.undo-bar .undo-ico{width:24px;height:24px}
+.undo-bar .undo-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.undo-bar .undo-btn{min-height:44px;padding:0 10px}
+.undo-bar .undo-close{min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}
+table.sup-table tbody tr,table.off-table tbody tr{min-height:68px;height:68px}
+table.sup-table td,table.off-table td{padding:4px 5px !important;vertical-align:middle}
+table.sup-table .period-btn,table.off-table .period-btn,table.sup-table button[data-period-idx],table.off-table button[data-off-att]{width:44px !important;height:44px !important;min-width:44px;min-height:44px}
+table.sup-table td.name-cell input{font-size:.8rem !important}
+.sup-rankdate{font-size:.72rem !important;line-height:1.15 !important}
+.mobile-bottom-nav{padding:2px 4px calc(2px + env(safe-area-inset-bottom)) !important}
+.mobile-bottom-nav .mbn-item{min-height:48px !important;padding:2px 2px !important;font-size:.68rem !important;gap:1px !important}
+.mobile-bottom-nav .mbn-item svg{width:18px;height:18px}
+@media(max-width:640px){#syncStatusBar{max-width:62vw}.tb-brand #weekNumberBadge{width:auto;max-width:132px}}
+@media(min-width:821px){.undo-bar{bottom:calc(16px + env(safe-area-inset-bottom)) !important}table.sup-table tbody tr,table.off-table tbody tr{height:64px}}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -8089,6 +8121,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           <div class="tb-sub">فصيل الشرطة — شمال أفريقيا</div>
         </div>
         <button id="weekNumberBadge" type="button" class="badge badge-week" style="cursor:pointer;" title="عرض الأسابيع السابقة المحفوظة">الأسبوع — ▾</button>
+        <div id="syncStatusBar" class="sync-status-bar hidden" role="status"><span class="ssb-text"></span><button type="button" class="ssb-retry hidden" id="syncBarRetryBtn">إعادة المحاولة</button></div>
       </div>
       <span id="liveDateBadge" class="badge badge-date">—</span>
       <div class="tb-chips">
@@ -8193,7 +8226,6 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
     <div id="offlineBanner" class="offline-banner hidden" role="alert">انقطع الاتصال — تعديلاتك محفوظة محلياً وستتم المزامنة تلقائياً عند عودة الاتصال</div>
 
     <!-- V17: sticky nav bar (moved out of the header) + side-drawer button -->
-    <div id="syncStatusBar" class="sync-status-bar hidden" role="status"><span class="ssb-text"></span><button type="button" class="ssb-retry hidden" id="syncBarRetryBtn">إعادة المحاولة</button></div>
     <div class="nav-bar">
       <div class="tabs-group" role="tablist">
         <button id="tabSchedule" type="button" class="tab-btn active" role="tab" aria-selected="true">المواعيد والتدريبات</button>
@@ -13366,7 +13398,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         bar.classList.remove("hidden");
         bar.dataset.state = info.state;
         const t = bar.querySelector(".ssb-text");
-        if (t && t.textContent !== info.text) t.textContent = info.text;
+        if (t && t.textContent !== info.text) t.textContent = info.text; bar.title = info.text;
         const rb = document.getElementById("syncBarRetryBtn");
         if (rb) {
           rb.classList.toggle("hidden", !info.retry);
@@ -17699,14 +17731,15 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           bar = document.createElement("div");
           bar.id = "undoBar";
           bar.className = "undo-bar hidden";
-          bar.innerHTML = '<span class="undo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg></span><span class="undo-text"></span><button type="button" class="undo-btn">تراجع</button>';
+          bar.innerHTML = '<span class="undo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg></span><span class="undo-text"></span><button type="button" class="undo-btn">تراجع</button><button type="button" class="undo-close" aria-label="إغلاق">×</button>';
           document.body.appendChild(bar);
         }
         bar.querySelector(".undo-text").textContent = text;
         bar.querySelector(".undo-btn").onclick = () => { hideUndoBar(); try { onUndo(); } catch (_) {} };
+        const _uc = bar.querySelector(".undo-close"); if (_uc) _uc.onclick = hideUndoBar;
         bar.classList.remove("hidden");
         if (undoTimer) clearTimeout(undoTimer);
-        undoTimer = setTimeout(hideUndoBar, 10000);
+        undoTimer = setTimeout(hideUndoBar, 5000);
       }
 
       // v6.17.0: one apply-path for officer attendance cells —
