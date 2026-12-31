@@ -3775,6 +3775,13 @@
       padding: 7px 12px; margin-bottom: 10px; border-radius: 12px; font-size: 0.82rem; font-weight: 700;
       background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-sub);
     }
+    /* table-jump fix (trial): the sync bar floats fixed above the
+       bottom nav/undo bar, out of flow, so show/hide never shifts
+       the tables. Clicks pass through except the retry button. */
+    #syncStatusBar { position: fixed; left: 12px; right: 12px; bottom: 150px; z-index: 2190; margin-bottom: 0; pointer-events: none; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+    #syncStatusBar .ssb-retry { pointer-events: auto; }
+    @media (min-width: 821px) { #syncStatusBar { left: auto; right: 24px; bottom: 92px; max-width: 480px; } }
+    #saveHealthBox { min-height: 38px; }
     .sync-status-bar[data-state="ok"] { color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
     .sync-status-bar[data-state="dirty"] { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); }
     .sync-status-bar[data-state="pending"], .sync-status-bar[data-state="error"] { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
@@ -21215,6 +21222,39 @@ ${cmaOwnOnly ? othersHtml : `
           </tr>`;
         }).join("");
       }
+
+      // table-jump fix (trial): attendance clicks rebuild the whole
+      // tbody (innerHTML), destroying the focused cell and resetting
+      // horizontal/window scroll on phones. Capture and restore both.
+      function __nafCaptureTableView() {
+        const ae = document.activeElement;
+        let sel = null, selStart = null, selEnd = null;
+        if (ae && ae.closest && ae.closest(".table-wrap")) {
+          const parts = [];
+          for (const a of ae.attributes || []) {
+            if (a.name.startsWith("data-")) parts.push(`[${a.name}="${String(a.value).replace(/"/g, '\\"')}"]`);
+          }
+          if (parts.length) sel = ae.tagName.toLowerCase() + parts.join("");
+          try { selStart = ae.selectionStart; selEnd = ae.selectionEnd; } catch (_) {}
+        }
+        const wraps = {};
+        document.querySelectorAll(".table-wrap[id]").forEach((w) => { wraps[w.id] = [w.scrollLeft, w.scrollTop]; });
+        return { x: window.scrollX, y: window.scrollY, wraps, sel, selStart, selEnd };
+      }
+      function __nafRestoreTableView(v) {
+        if (!v) return;
+        for (const id in v.wraps) { const w = document.getElementById(id); if (w) { w.scrollLeft = v.wraps[id][0]; w.scrollTop = v.wraps[id][1]; } }
+        if (window.scrollX !== v.x || window.scrollY !== v.y) window.scrollTo(v.x, v.y);
+        if (v.sel && (!document.activeElement || document.activeElement === document.body)) {
+          const el = document.querySelector(v.sel);
+          if (el) { try { el.focus({ preventScroll: true }); if (v.selStart !== null && el.setSelectionRange) el.setSelectionRange(v.selStart, v.selEnd); } catch (_) {} }
+        }
+      }
+      function __nafWrapTableRender(fn) {
+        return function () { const v = __nafCaptureTableView(); const r = fn.apply(this, arguments); __nafRestoreTableView(v); return r; };
+      }
+      renderOfficers = __nafWrapTableRender(renderOfficers);
+      renderSupervisionTable = __nafWrapTableRender(renderSupervisionTable);
 
       function renderAll(scope) {
         // v1.3.9 (Phase 3, A13): a scoped render refreshes only the active
