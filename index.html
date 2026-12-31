@@ -8087,25 +8087,27 @@ table.sup-table td.name-cell input{font-size:.8rem !important}
 </style>
 
 <style id="save-slide-20261231">
-/* display only v2: slides down inside the top header AND slides back in.
-   v1 vanished instantly on hide (display:none) and shifted content in one jump;
-   v2 keeps the bar rendered but collapsed, so height/margin/opacity transition
-   smoothly in both directions. Never overlays rows. Save logic untouched. */
-.tb-brand{flex-wrap:wrap !important}
-#syncStatusBar{order:99;flex:1 1 100%;max-width:none !important;width:100%;height:38px;justify-content:center;border-radius:10px;font-size:13.5px;font-weight:800;padding:4px 10px;overflow:hidden;opacity:1;visibility:visible;transition:height .38s cubic-bezier(.2,.9,.25,1),margin-top .38s cubic-bezier(.2,.9,.25,1),padding-top .38s,padding-bottom .38s,opacity .3s,visibility 0s}
-#syncStatusBar.hidden{display:inline-flex !important;height:0 !important;margin-top:-6px;padding-top:0 !important;padding-bottom:0 !important;border-width:0 !important;opacity:0;visibility:hidden;pointer-events:none;transition:height .38s cubic-bezier(.2,.9,.25,1),margin-top .38s cubic-bezier(.2,.9,.25,1),padding-top .38s,padding-bottom .38s,opacity .3s,visibility 0s linear .38s}
-#syncStatusBar[data-state="ok"]{background:rgba(22,101,52,.92) !important;color:#dcfce7 !important;border:1px solid #22c55e}
-#syncStatusBar[data-state="pending"],#syncStatusBar[data-state="dirty"]{background:rgba(120,83,9,.92) !important;color:#fef3c7 !important;border:1px solid #e3b341}
-#syncStatusBar[data-state="error"]{background:rgba(127,29,29,.95) !important;color:#fee2e2 !important;border:2px solid #ef4444}
-#syncStatusBar .ssb-retry{min-height:30px;padding:2px 12px;border-radius:999px;font-weight:800}
+/* display only v4 (owner correction): card GLUED to the top bar, not inside it.
+   Starts at the bar's bottom edge, slides down out of it and back up into it.
+   Width = the writing only (max-content, 8px side padding, no side gaps).
+   Absolute: never pushes the table; covers only its own text-width strip
+   under the bar while visible. Retry: actual error only. Save logic untouched. */
+body .top-header{overflow:visible !important}
+#syncStatusBar{position:absolute !important;top:100%;left:50%;z-index:96;display:inline-flex !important;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 16px);height:auto;margin:-1px 0 0;padding:5px 8px;border-radius:0 0 10px 10px;border-top:0 !important;font-size:12.5px;font-weight:800;line-height:1.25;white-space:nowrap;box-shadow:0 8px 18px rgba(0,0,0,.35);pointer-events:none;opacity:1;visibility:visible;transform:translate(-50%,0);clip-path:inset(0 0 0 0);transition:transform .35s cubic-bezier(.2,.9,.25,1),clip-path .35s cubic-bezier(.2,.9,.25,1),opacity .25s ease,visibility 0s}
+#syncStatusBar .ssb-text{display:block;padding:0;background:none !important;border:0 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#syncStatusBar[data-state="pending"],#syncStatusBar[data-state="dirty"]{background:#1a2438 !important;color:#f5cf6b;border:1px solid rgba(227,179,65,.65)}
+#syncStatusBar[data-state="ok"]{background:#0e2a1a !important;color:#7ee2a8;border:1px solid rgba(34,197,94,.6)}
+#syncStatusBar[data-state="error"]{background:#2c1014 !important;color:#fca5a5;border:1.5px solid #ef4444}
+#syncStatusBar .ssb-retry{display:none !important}
+#syncStatusBar[data-state="error"] .ssb-retry{display:inline-flex !important;align-items:center;min-height:24px;margin:0;padding:2px 8px;border-radius:7px;background:#ef4444;color:#fff;border:0;font-size:11.5px;font-weight:800;cursor:pointer;pointer-events:auto}
+#syncStatusBar.hidden{display:inline-flex !important;opacity:0;visibility:hidden;transform:translate(-50%,-100%);clip-path:inset(0 0 100% 0);pointer-events:none;transition:transform .35s cubic-bezier(.2,.9,.25,1),clip-path .35s cubic-bezier(.2,.9,.25,1),opacity .25s ease,visibility 0s linear .35s}
+body.viewer-mode #syncStatusBar{display:none !important}
+#saveBadge,#cloudRetryBtn{display:none !important}
+.undo-bar{height:30px !important;max-height:30px !important;max-width:118px !important}
+.undo-bar .undo-btn{min-height:26px !important}
+.undo-bar .undo-close{min-height:30px !important}
 @media(prefers-reduced-motion:reduce){#syncStatusBar,#syncStatusBar.hidden{transition:none}}
 </style>
-<script id="save-slide-text-20261231">
-/* display only: shorten the status label; save logic untouched */
-(function(){function short(t){var m=t.match(/(\d{2}:\d{2})/);if(t.indexOf("محفوظة على الإنترنت")>=0)return "✓ تم الحفظ"+(m?" "+m[1]:"");if(t.indexOf("جارٍ الحفظ")>=0)return "جارٍ الحفظ…";if(t.indexOf("لم يُحفظ")>=0)return t.split("،")[0].replace("في السحابة بعد","");return t}
-function fix(){var el=document.querySelector("#syncStatusBar .ssb-text");if(!el)return;var v=short(el.textContent||"");if(v&&v!==el.textContent)el.textContent=v}
-new MutationObserver(fix).observe(document.documentElement,{subtree:true,childList:true,characterData:true});document.addEventListener("DOMContentLoaded",fix);})();
-</script>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -13402,16 +13404,16 @@ new MutationObserver(fix).observe(document.documentElement,{subtree:true,childLi
         if (window.__nafSyncAlert && window.__nafSyncAlert.active) {
           const _r = String(window.__pushRefusalReason || "");
           const _why = _r.indexOf("resource-exhausted")>=0 ? "الحصة مستنفدة" : _r.indexOf("permission")>=0 ? "الصلاحيات رفضت الكتابة" : _r.indexOf("base-not-ready")>=0 ? "بيانات الخادم لم تكتمل" : _r.indexOf("zero-overwrite")>=0 ? "حماية من نسخة قديمة — حدّث الصفحة" : _r.indexOf("scope")>=0||_r.indexOf("guard:")>=0 ? "عملية خارج نطاق الدور" : _r.indexOf("week-regression")>=0 ? "أسبوع أقدم من السحابة" : _r.indexOf("frozen")>=0 ? "الموقع مجمّد" : "تحقق من الاتصال";
-          return { state: "error", text: "✗ لم يُحفظ في السحابة بعد — " + _why + "، عملك على هذا الجهاز", retry: true };
+          return { state: "error", text: "✗ لم يُحفظ — " + _why, retry: true };
         }
-        if (isDirty) return { state: "dirty", text: "• جارٍ الحفظ التلقائي…" };
-        if (typeof pendingCloudSync !== "undefined" && pendingCloudSync) return { state: "pending", text: "جارٍ الحفظ… تعديلات غير مرفوعة بعد", retry: true };
+        if (isDirty) return { state: "dirty", text: "جارٍ الحفظ…" };
+        if (typeof pendingCloudSync !== "undefined" && pendingCloudSync) return { state: "pending", text: "جارٍ الحفظ…" };
         const badge = document.getElementById("cloudSyncBadge");
         const bt = badge ? badge.textContent : "";
-        if (/محلي فقط|تعذّر|فشل/.test(bt)) return { state: "pending", text: "جارٍ الحفظ… تعديلات غير مرفوعة بعد", retry: true };
+        if (/محلي فقط|تعذّر|فشل/.test(bt)) return { state: "error", text: "✗ لم يُحفظ — تحقق من الاتصال", retry: true };
         const m = bt.match(/تم التأكيد\s+(\d{2}:\d{2}:\d{2})/);
-        if (m) return { state: "ok", text: "✓ محفوظة على الإنترنت — آخر تأكيد " + m[1] };
-        if (/مزامن|متصل/.test(bt)) return { state: "ok", text: "✓ محفوظة على الإنترنت" };
+        if (m) return { state: "ok", text: "✓ تم الحفظ " + m[1].slice(0,5) };
+        if (/مزامن|متصل/.test(bt)) return { state: "ok", text: "✓ تم الحفظ" };
         return { state: "idle", text: "حالة المزامنة" };
       }
       function renderSyncStatusBar() {
@@ -13428,6 +13430,7 @@ new MutationObserver(fix).observe(document.documentElement,{subtree:true,childLi
           if (prev && prev !== "ok" && prev !== "idle" && !bar.dataset.okSince) bar.dataset.okSince = String(Date.now());
           const since = Number(bar.dataset.okSince || 0);
           if (!since || Date.now() - since > 5000) { bar.classList.add("hidden"); bar.dataset.state = info.state; return; }
+          if (!bar.dataset.okTimer) bar.dataset.okTimer = String(setTimeout(() => { delete bar.dataset.okTimer; renderSyncStatusBar(); }, 5100 - (Date.now() - since)));
         } else {
           delete bar.dataset.okSince;
         }
