@@ -11513,6 +11513,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       let frozenState = null; // {by, at, note} while frozen, else null
       try { const _f = localStorage.getItem(FROZEN_STORAGE_KEY); frozenState = _f ? JSON.parse(_f) : null; } catch (_) { frozenState = null; }
       let hasUnsyncedChanges = false; // a save happened but the push has not confirmed yet
+      try { if (localStorage.getItem("naf_save_draft_marker")) hasUnsyncedChanges = true; } catch (_) {} // save-fix: unconfirmed draft survives reload
       let pushFailed = false; // the last push failed — health box shows red + restore
       let lastReAuthAt = 0; // timestamp of the last successful re-auth
       let reauthPendingFn = null; // action to run after a successful re-auth
@@ -12591,6 +12592,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
             showToast("انتهت جلسة الدخول — سجّل الدخول مجدداً للتحرير.");
           }
         } catch (_) {}
+        try { if (typeof window.__scheduleDraftRecovery === "function") window.__scheduleDraftRecovery(); } catch (_) {}
       };
 
       function saveSessionTab(tab) {
@@ -12854,6 +12856,36 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       // never clobber edits that have not uploaded yet.
       let pendingFirebasePush = null;
       let pendingCloudSync = false;
+      // Save-fix 2026-12-31 (trial): truthful save state. Green only after
+      // server confirmation; draft marker survives reload until confirmed.
+      let lastSaveConfirmedAt = null;
+      let saveRetryTimer = null;
+      let saveRetryAttempt = 0;
+      const SAVE_DRAFT_MARKER = "naf_save_draft_marker";
+      function markSaveDraft() { try { localStorage.setItem(SAVE_DRAFT_MARKER, JSON.stringify({ at: new Date().toISOString(), role: currentRole || "", week: Number(appState.currentWeek) || 0, gen: window.__nafSaveGen || 0 })); } catch (_) {} }
+      function clearSaveDraft() { try { localStorage.removeItem(SAVE_DRAFT_MARKER); } catch (_) {} }
+      function logSaveError(code) {
+        try {
+          const key = "naf_save_error_ring";
+          const ring = JSON.parse(localStorage.getItem(key) || "[]");
+          ring.push({ at: new Date().toISOString(), code: String(code || "unknown").slice(0, 80), role: currentRole || "", week: Number(appState.currentWeek) || 0 });
+          localStorage.setItem(key, JSON.stringify(ring.slice(-200)));
+        } catch (_) {}
+      }
+      window.__nafSaveDiagnostics = function () {
+        let ring = []; try { ring = JSON.parse(localStorage.getItem("naf_save_error_ring") || "[]"); } catch (_) {}
+        const by = {}; ring.forEach((e) => { by[e.code] = (by[e.code] || 0) + 1; });
+        return { build: "20261231-savefix1", unsynced: !!hasUnsyncedChanges, pending: !!pendingCloudSync, lastConfirmedAt: lastSaveConfirmedAt, draft: !!localStorage.getItem(SAVE_DRAFT_MARKER), readback: window.__lastReadback || null, droppedOps: window.__lastDroppedOps || [], errorsByCode: by, totalErrors: ring.length };
+      };
+      function scheduleSaveRetry() {
+        if (saveRetryTimer || saveRetryAttempt >= 5) return;
+        const reason = String(window.__pushRefusalReason || "");
+        if (/permission|scope|zero-overwrite|week-regression|frozen/.test(reason)) return; // final: manual only
+        const delays = [5000, 15000, 45000, 120000, 300000];
+        const base = reason.indexOf("resource-exhausted") >= 0 ? 300000 : delays[Math.min(saveRetryAttempt, delays.length - 1)];
+        saveRetryAttempt++;
+        saveRetryTimer = setTimeout(() => { saveRetryTimer = null; if (hasUnsyncedChanges && !isFrozen()) pushStateToFirebaseNow(); }, base);
+      }
       function pushStateToFirebaseNow() {
         if (typeof window.__nafCloud?.pushDiff !== "function") return;
         const badge = document.getElementById("cloudSyncBadge");
@@ -12897,14 +12929,19 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
             // covered by it: keep the shield up until its own push lands,
             // or a remote assembly could adopt over it and lose it.
             pendingCloudSync = (window.__nafSaveGen || 0) !== _genAtPush;
-            if (ok !== false) {
+            if (ok === true) {
               firebaseHasState = true; firebaseSyncError = false;
               // v1.3.9 (Phase 3, A15): this push carried the keys above —
               // later edits (saved mid-flight) stay dirty.
               try { if (typeof window.__clearDirtyTopLevelKeys === "function") window.__clearDirtyTopLevelKeys(_dirtyAtPush); } catch (_) {}
               hasUnsyncedChanges = (window.__nafSaveGen || 0) !== _genAtPush; pushFailed = false;
+              lastSaveConfirmedAt = new Date(); saveRetryAttempt = 0;
+              if (!hasUnsyncedChanges) clearSaveDraft();
               // v1.3.7: backup on every successful save (append-only node).
               try {
+                const _lastBackup = Number(localStorage.getItem("naf_last_cloud_backup_at") || 0);
+                if (Date.now() - _lastBackup < 600000) { /* backup-throttled: owner-approved 10-min cadence, NOT a save error */ }
+                else { localStorage.setItem("naf_last_cloud_backup_at", String(Date.now()));
                 const meta = getUserLocalTimeMeta(new Date());
                 writeBackupToFirebase({
                   id: "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
@@ -12918,12 +12955,13 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
                   // publications so a restore brings them back.
                   published: hasPublishedResults() ? JSON.parse(JSON.stringify(publishedSnapshot)) : null,
                   publishedSchedule: hasPublishedSchedule() ? JSON.parse(JSON.stringify(publishedSchedule)) : null
-                });
+                }); }
               } catch (_) {}
             } else {
               // v1.3.7: push refused/failed — keep the edits marked unsynced
               // so the next poll cannot discard them, and show the red box.
               hasUnsyncedChanges = true; pushFailed = true; firebaseSyncError = true;
+              logSaveError(window.__pushRefusalReason || "push-refused"); scheduleSaveRetry();
               // v1.3.9 (Phase 3, A15): the state never reached the server —
               // re-mark every key dirty so the next push compares all.
               try { if (typeof window.__markAllTopLevelDirty === "function") window.__markAllTopLevelDirty(); } catch (_) {}
@@ -12931,12 +12969,13 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
             }
             renderSaveHealth();
             if (badge) {
-              badge.textContent = ok === false ? "محلي فقط (بانتظار المزامنة)" : "Firebase: متزامن";
+              badge.textContent = ok === true ? "Firebase: متزامن — تم التأكيد " + new Date().toTimeString().slice(0, 8) : "محلي فقط (بانتظار المزامنة)";
             }
           })
           .catch(() => {
             pendingCloudSync = false;
             hasUnsyncedChanges = true; pushFailed = true; firebaseSyncError = true;
+            logSaveError("push-exception"); scheduleSaveRetry();
             try { if (typeof window.__markAllTopLevelDirty === "function") window.__markAllTopLevelDirty(); } catch (_) {}
             renderSaveHealth();
             if (badge) badge.textContent = "محلي فقط (بانتظار المزامنة)";
@@ -12944,6 +12983,29 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       }
       // v1.3.7: retry hook used by the visibility/online listeners in the
       // module script — pushes stranded edits as soon as we are back.
+      // Owner condition 5: a draft marker surviving reload must be
+      // pushed automatically once signed in as the SAME role — never
+      // left as a permanent "unsaved" + close-warning. Attempts are
+      // bounded; pushDiff itself waits for completeness/base, and a
+      // no-op push (already saved before reload) clears the marker.
+      let draftRecoveryTimers = [];
+      function scheduleDraftRecovery() {
+        draftRecoveryTimers.forEach(clearTimeout); draftRecoveryTimers = [];
+        let marker = null;
+        try { marker = JSON.parse(localStorage.getItem(SAVE_DRAFT_MARKER) || "null"); } catch (_) {}
+        if (!marker) return;
+        [2000, 8000, 20000, 45000].forEach((ms) => {
+          draftRecoveryTimers.push(setTimeout(() => {
+            try {
+              if (!localStorage.getItem(SAVE_DRAFT_MARKER)) return;
+              if (!currentRole || currentRole === "VIEWER") return;
+              if (marker.role && marker.role !== currentRole) return; // never push another role's draft
+              if (typeof window.__retryPendingPush === "function") window.__retryPendingPush();
+            } catch (_) {}
+          }, ms));
+        });
+      }
+      window.__scheduleDraftRecovery = scheduleDraftRecovery;
       window.__retryPendingPush = function () {
         try {
           if (!hasUnsyncedChanges || isFrozen()) return;
@@ -12951,6 +13013,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           pushStateToFirebaseNow();
         } catch (_) {}
       };
+      try { scheduleDraftRecovery(); } catch (_) {}
       function scheduleFirebasePush(immediate) {
         if (typeof window.__nafCloud?.pushDiff !== "function") return;
         if (immediate) {
@@ -13146,6 +13209,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
           // dirty-key set, instead of re-serialising on every push.
           const stateJson = JSON.stringify(appState);
           localStorage.setItem(STORAGE_KEY, stateJson);
+          markSaveDraft();
           isDirty = false;
           // v1.3.7: the local save is done, but the cloud push has not
           // confirmed yet — keep the edits protected from incoming polls
@@ -13310,14 +13374,19 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       function updateSaveBadge() {
         const badge = document.getElementById("saveBadge");
         if (!badge) return;
-        if (isDirty) {
-          badge.textContent = "• جارٍ الحفظ التلقائي…";
-          badge.classList.remove("badge-save");
-          badge.classList.add("badge-save", "dirty");
-        } else {
-          badge.textContent = "✓ محفوظ";
+        badge.classList.add("badge-save");
+        if (typeof pushFailed !== "undefined" && pushFailed) {
+          badge.textContent = "✗ غير محفوظ — فشل الرفع، عملك على هذا الجهاز";
+          badge.classList.add("dirty");
+        } else if (isDirty || (typeof hasUnsyncedChanges !== "undefined" && hasUnsyncedChanges) || (typeof pendingCloudSync !== "undefined" && pendingCloudSync)) {
+          badge.textContent = "• غير محفوظ بعد — جارٍ الحفظ…";
+          badge.classList.add("dirty");
+        } else if (lastSaveConfirmedAt) {
+          badge.textContent = "✓ تم الحفظ " + lastSaveConfirmedAt.toTimeString().slice(0, 5);
           badge.classList.remove("dirty");
-          badge.classList.add("badge-save");
+        } else {
+          badge.textContent = "حالة الحفظ";
+          badge.classList.remove("dirty");
         }
         renderSyncStatusBar();
       }
@@ -24280,12 +24349,16 @@ ${cmaOwnOnly ? othersHtml : `
         // the "حفظ التغييرات" button, schedule edits save instantly, and
         // closing with unsaved changes warns first.
         window.addEventListener("beforeunload", (e) => {
-          if (isDirty) {
+          if (isDirty || hasUnsyncedChanges || pendingCloudSync) {
             e.preventDefault();
             e.returnValue = "";
           }
         });
         // v17.3: if the tab closes mid-burst, fire any pending debounced push.
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) return;
+          try { if (isDirty && currentRole !== "VIEWER" && !isFrozen()) saveState(false); if (hasUnsyncedChanges) markSaveDraft(); } catch (_) {}
+        });
         window.addEventListener("pagehide", () => {
           // Flush a pending autosave first so closing/reloading the tab
           // mid-edit can never drop the last keystrokes.
@@ -25229,7 +25302,7 @@ ${cmaOwnOnly ? othersHtml : `
                 ops.push({ kind: "set", path: "published_teams_public/" + docId, data: want });
               }
             });
-            if (ops.length) commitOps(ops).catch(() => {});
+            if (ops.length) commitOps(ops).catch((e) => { try { console.error('[naf-cloud] aggregate backfill failed', String((e && (e.code || e.message)) || e).slice(0,160)); localStorage.setItem('naf_save_error_ring', JSON.stringify((JSON.parse(localStorage.getItem('naf_save_error_ring') || '[]')).concat([{at:new Date().toISOString(),code:'aggregate-backfill',role:authRole||'',week:0}]).slice(-200))); } catch (_) {} });
           }
         }
         if (!aggBackfillTried.arch) {
@@ -25250,7 +25323,7 @@ ${cmaOwnOnly ? othersHtml : `
                 }
               });
             });
-            if (ops.length) commitOps(ops).catch(() => {});
+            if (ops.length) commitOps(ops).catch((e) => { try { console.error('[naf-cloud] aggregate backfill failed', String((e && (e.code || e.message)) || e).slice(0,160)); localStorage.setItem('naf_save_error_ring', JSON.stringify((JSON.parse(localStorage.getItem('naf_save_error_ring') || '[]')).concat([{at:new Date().toISOString(),code:'aggregate-backfill',role:authRole||'',week:0}]).slice(-200))); } catch (_) {} });
           }
         }
       } catch (_) {}
@@ -26290,12 +26363,15 @@ ${cmaOwnOnly ? othersHtml : `
         const scopedOps = ops.filter((op) => !droppable(op));
         if (droppedOps.length) {
           try { console.warn("[naf-cloud] dropped " + droppedOps.length + " out-of-scope op(s) for role " + authRole); } catch (_) {}
-          const materialDropped = authRole === "COL2" ? [] : droppedOps.filter((op) => window.__nafAudit92.materialOutOfScope(op));
-          if (materialDropped.length) {
-            reportPushFailure("scope-material: refused " + materialDropped.length + " out-of-scope create/delete op(s) for role " + (authRole || "signed-out") + ": " + materialDropped.map((op) => op.kind + " " + op.path).join(","));
-            window.__lastPushWroteChanges = false;
-            return false;
-          }
+          // Owner condition 3 (2026-12-31): out-of-scope diff noise in a
+          // routine save (stale/normalised sections a role holds but may
+          // not write, e.g. COL2 published_teams aggregate) must never
+          // turn a saved own-scope edit into a false "not saved" alarm.
+          // Dropped ops are never sent; base does not advance over them
+          // (adjustForRefused) and the listener re-adopts server values.
+          // Only a bulk-intent payload (rollover/import/restore) fails on
+          // dropped ops, below. Recorded for diagnostics, not an error.
+          window.__lastDroppedOps = droppedOps.map((op) => op.kind + " " + op.path);
         }
         if (!scopedOps.length) {
           lastPushRefusedCount = 0;
@@ -26309,9 +26385,13 @@ ${cmaOwnOnly ? othersHtml : `
           // A bulk-intent payload (rollover/import/restore by COL1) must
           // never drop anything silently: surface it as a failure.
           if (P.__bulkIntent) {
-            reportPushFailure("scope: dropped " + droppedOps.length + " op(s) from a bulk payload for role " + (authRole || "signed-out"));
+            reportPushFailure("scope: dropped " + droppedOps.length + " op(s) from a bulk payload for role " + (authRole || "signed-out") + " — nothing was written");
             return false;
           }
+          // Dropped-only routine save: nothing in this role's own scope
+          // changed, so there is nothing of the user's to save. Success
+          // (no false alarm); base keeps server values for dropped ops.
+          lastLocal = mergePayloadSections(prev, adjustForRefused(prev, P, droppedOps));
           return true;
         }
         ops.length = 0; scopedOps.forEach((op) => ops.push(op));
@@ -26377,6 +26457,67 @@ ${cmaOwnOnly ? othersHtml : `
           if (_akChanged) { try { localStorage.setItem("naf_appended_audit_keys", JSON.stringify(Array.from(appendedAuditKeys).slice(-500))); } catch (_) {} }
         }
         window.__lastPushWroteChanges = res.wrote;
+        if (res.ok && ops.length) {
+          // Save-fix readback (owner conditions 1-2): batch.commit()
+          // resolution is already the server acknowledgement, so the
+          // readback is ADVISORY ONLY — it can never flip a committed
+          // save to "failed". A role that cannot read the doc back
+          // (rules), a concurrent edit landing between commit and
+          // readback, or a server-side type change must not become a
+          // false alarm for leaders. Mismatch/exception is recorded in
+          // diagnostics (window.__lastReadback) for monitoring instead.
+          // Prefer an op this role is known to read (listener scopes);
+          // skip audit/backups/ops/videos/meta_schedule/raw team docs
+          // for non-COL1.
+          const _div = DIVISIONS.find((d) => authRole.indexOf(d) === 0) || "";
+          const _readable = (op) => {
+            const p = op.path, seg = p.split("/");
+            if (op.kind === "delete" || !op.data) return false;
+            if (/^(audit|backups|ops|videos)\//.test(p) || p.indexOf("meta_schedule") >= 0) return false;
+            if (p.indexOf("published_teams/") === 0) return authRole === "COL1";
+            if (/^archive\/[^/]+\/teams\//.test(p)) return authRole === "COL1";
+            if (p.indexOf("published_") === 0 || p.indexOf("archive/") === 0) return true;
+            if (seg[0] === "teams") {
+              if (seg[2] !== "evals") return authRole === "COL1";
+              return authRole === "COL1" || evalDocsForRole().includes(seg[3]);
+            }
+            if (seg[0] === "officers") return authRole === "COL1" || authRole === "COL2" || (!!_div && seg[1].indexOf(_div + "_") === 0);
+            if (seg[0] === "supervisors") return ["COL1","COL2","CMA1","CMA2"].includes(authRole) || !!_div;
+            if (seg[0] === "meta") return authRole === "COL1" || authRole === "COL2";
+            if (seg[0] === "tombstones") return authRole === "COL1" || authRole === "COL2" || (!!_div && seg[1].indexOf(_div + "__") === 0);
+            if (seg[0] === "officerAudit") return authRole === "COL1" || authRole === "COL2" || (!!_div && op.data.division === _div);
+            return authRole === "COL1";
+          };
+          const _rb = ops.find(_readable);
+          if (_rb) {
+            try {
+              const _snap = await getDocFromServer(doc(db, ..._rb.path.split("/")));
+              const _got = _snap.exists() ? _snap.data() : null;
+              const _at = (obj, dotted) => dotted.split(".").reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), obj);
+              const _sentinel = (v) => v && typeof v === "object" && typeof v._methodName === "string" ? v._methodName : "";
+              const _norm = (v) => {
+                if (v && typeof v === "object" && typeof v.toMillis === "function") return "ts:" + v.toMillis();
+                if (v && typeof v === "object" && typeof v.seconds === "number" && typeof v.nanoseconds === "number" && Object.keys(v).length <= 3) return "ts:" + (v.seconds * 1000 + Math.floor(v.nanoseconds / 1e6));
+                if (v instanceof Date) return "ts:" + v.getTime();
+                return canon(v);
+              };
+              const _keys = Object.keys(_rb.data || {}).filter((k) => !k.startsWith("__"));
+              const _bad = !_got || _keys.some((k) => {
+                const want = _rb.data[k], have = _at(_got, k), sen = _sentinel(want);
+                if (sen === "deleteField") return have !== undefined;
+                if (sen) return have === undefined; // serverTimestamp etc: presence only
+                if (want === undefined) return false;
+                return _norm(have) !== _norm(want);
+              });
+              window.__lastReadback = { path: _rb.path, status: _bad ? "mismatch-advisory" : "ok", at: new Date().toISOString() };
+              if (_bad) { try { console.warn("[naf-cloud] readback mismatch (advisory, save committed):", _rb.path); } catch (_) {} }
+            } catch (e) {
+              window.__lastReadback = { path: _rb.path, status: "unavailable-advisory", code: String((e && (e.code || e.message)) || e).slice(0, 80), at: new Date().toISOString() };
+            }
+          } else {
+            window.__lastReadback = { path: "", status: "skipped-no-readable-op", at: new Date().toISOString() };
+          }
+        }
         if (res.ok) {
           lastPushRefusedCount = refusedOps.length;
           // Never advance the base over refused OR scope-dropped ops:
@@ -26481,7 +26622,7 @@ ${cmaOwnOnly ? othersHtml : `
       return out;
     }
     let lastPushRefusedCount = 0;
-    const NAF_CLIENT_BUILD = 20261218;
+    const NAF_CLIENT_BUILD = 20261231; // save-fix build (owner condition C)
     function stage1aGate(payload) {
       const G = window.__nafStage1Guard; if (!G) return { ok: true };
       const f = G.flags(store.flagsDoc || null);
@@ -26741,12 +26882,24 @@ ${cmaOwnOnly ? othersHtml : `
     // user hunting for a new link. Cache is only an offline fallback.
     try {
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-        navigator.serviceWorker.register("sw.js?v=20261221-android-sup-fix").then((reg) => {
+        navigator.serviceWorker.register("sw.js?v=20261231-savefix1").then((reg) => {
           try { reg.update(); } catch (_) {}
+          // A newer SW taking control means this tab may be stale:
+          // reload once (draft marker/local state survive; guard
+          // prevents loops).
+          try {
+            navigator.serviceWorker.addEventListener("controllerchange", () => {
+              try {
+                if (sessionStorage.getItem("naf_sw_reloaded_20261231")) return;
+                sessionStorage.setItem("naf_sw_reloaded_20261231", "1");
+                location.reload();
+              } catch (_) {}
+            });
+          } catch (_) {}
           // Cache this exact page URL too, so an offline reload works
           // even on the very first visit (before the SW controls it).
           try {
-            if (window.caches) caches.open("glendale-naf-v2-netfirst-2").then((c) => c.add(location.pathname)).catch(() => {});
+            if (window.caches) caches.open("glendale-naf-savefix-20261231").then((c) => c.add(location.pathname)).catch(() => {});
           } catch (_) {}
         }).catch(() => {});
       }
@@ -33464,7 +33617,7 @@ var st=document.createElement("style");st.id="eng-audit-fix-css";st.textContent=
 /* SW registration independent of Firebase CDN module: offline reload
    must work even when the CDN import fails. */
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){
-  navigator.serviceWorker.register("sw.js?v=20261221-android-sup-fix").then(function(reg){
+  navigator.serviceWorker.register("sw.js?v=20261231-savefix1").then(function(reg){
     try{reg.update()}catch(_){}
   }).catch(function(){});
 }}catch(_){}
