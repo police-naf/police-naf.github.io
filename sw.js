@@ -1,11 +1,8 @@
 // Police Glendale NAF — official tables-load service worker (2026-12-23).
-// Before: install precached ~44 URLs (~7MB incl. duplicate ./ + ./index.html
-// and every identity/team image), competing with first paint; every
-// same-origin GET was network-first no-store, so warm loads refetched all.
-// Official: precache only the shell; versioned assets cache-first (runtime);
-// navigation network-first with 2.5s timeout -> cached shell fallback.
-// Firebase / cross-origin: untouched, straight to network.
-const CACHE = "glendale-naf-official-desktop-mode-20261226";
+// Save-fix 2026-12-31: cache bump + one forced navigation of stale tabs
+// on activation (owner condition C). Shell/strategy otherwise unchanged
+// from the live sw.js fetched 2026-12-31 (CACHE desktop-mode-20261226).
+const CACHE = "glendale-naf-savefix-20261231";
 const SHELL = [
   "./index.html",
   "./manifest.webmanifest?v=20261219-logo2",
@@ -21,6 +18,18 @@ self.addEventListener("activate", (e) => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
+    // Force stale open tabs onto the new build once. The marker query
+    // prevents loops; local draft/state in localStorage survives.
+    try {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      await Promise.allSettled(wins.map((w) => {
+        const u = new URL(w.url);
+        if (u.origin !== self.location.origin) return null;
+        if (u.searchParams.get("v") === "20261231-savefix1") return null;
+        u.searchParams.set("v", "20261231-savefix1");
+        return w.navigate(u.href);
+      }));
+    } catch (_) {}
   })());
 });
 self.addEventListener("fetch", (e) => {
@@ -50,7 +59,6 @@ self.addEventListener("fetch", (e) => {
     })());
     return;
   }
-  // Versioned static assets: cache-first, fill runtime cache on miss.
   e.respondWith((async () => {
     const cached = await caches.match(req, { ignoreSearch: false });
     if (cached) return cached;
