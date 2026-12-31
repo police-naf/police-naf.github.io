@@ -8126,7 +8126,11 @@ body.viewer-mode #syncStatusBar{display:none !important}
 @media(min-width:821px){.undo-bar{bottom:calc(16px + env(safe-area-inset-bottom)) !important}}
 @media(prefers-reduced-motion:reduce){.undo-bar,.undo-bar.hidden{transition:none}}
 </style>
-</head>
+<style id="menu-btn-phone-fix-20261231">
+/* display only: top menu button desktop-only; phone uses bottom menu */
+html body .top-header .tb-actions #drawerBtn{display:none !important}
+@media (min-width:821px){html body .top-header .tb-actions #drawerBtn:not(.hidden):not([hidden]){display:inline-flex !important}}
+</style></head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
     <div id="splashScreen" class="splash-screen" aria-hidden="true">
