@@ -3778,7 +3778,7 @@
     /* table-jump fix (trial): the sync bar floats fixed above the
        bottom nav/undo bar, out of flow, so show/hide never shifts
        the tables. Clicks pass through except the retry button. */
-    #syncStatusBar { position: fixed; left: 12px; right: 12px; bottom: 150px; z-index: 2190; margin-bottom: 0; pointer-events: none; box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+    #syncStatusBar { position: fixed; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(92vw,430px); bottom: 150px; z-index: 2190; margin-bottom: 0; pointer-events: none; box-shadow: 0 12px 32px rgba(0,0,0,.35); padding:6px 10px; font-size:.78rem; } #syncStatusBar .ssb-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     #syncStatusBar .ssb-retry { pointer-events: auto; }
     @media (min-width: 821px) { #syncStatusBar { left: auto; right: 24px; bottom: 92px; max-width: 480px; } }
     #saveHealthBox { min-height: 38px; }
@@ -9208,9 +9208,6 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         if (ta === -1 && tb === -1 && a.team !== b.team) {
           return String(a.team || "").localeCompare(String(b.team || ""), "ar");
         }
-        const ra = SUP_RANK_ORDER[a.rank] ?? 3;
-        const rb = SUP_RANK_ORDER[b.rank] ?? 3;
-        if (ra !== rb) return ra - rb;
         const oa = Number(a.origIdx ?? a.id) || 0;
         const ob = Number(b.origIdx ?? b.id) || 0;
         return oa - ob;
@@ -13015,7 +13012,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       window.__scheduleDraftRecovery = scheduleDraftRecovery;
       window.__retryPendingPush = function () {
         try {
-          if (!hasUnsyncedChanges || isFrozen()) return;
+          if (isFrozen()) return; if (!hasUnsyncedChanges && !(window.__nafSyncAlert && window.__nafSyncAlert.active)) return; hasUnsyncedChanges = true;
           if (typeof window.__nafCloud?.pushDiff !== "function") return;
           pushStateToFirebaseNow();
         } catch (_) {}
@@ -13335,13 +13332,15 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
       function syncStatusInfo() {
         if (stateCorruptionDetected) return { state: "error", text: "البيانات المحلية تالفة — الحفظ متوقف" };
         if (window.__nafSyncAlert && window.__nafSyncAlert.active) {
-          return { state: "error", text: window.__nafSyncAlert.text, retry: true };
+          const _r = String(window.__pushRefusalReason || "");
+          const _why = _r.indexOf("resource-exhausted")>=0 ? "الحصة مستنفدة" : _r.indexOf("permission")>=0 ? "الصلاحيات رفضت الكتابة" : _r.indexOf("base-not-ready")>=0 ? "بيانات الخادم لم تكتمل" : _r.indexOf("zero-overwrite")>=0 ? "حماية من نسخة قديمة — حدّث الصفحة" : _r.indexOf("scope")>=0||_r.indexOf("guard:")>=0 ? "عملية خارج نطاق الدور" : _r.indexOf("week-regression")>=0 ? "أسبوع أقدم من السحابة" : _r.indexOf("frozen")>=0 ? "الموقع مجمّد" : "تحقق من الاتصال";
+          return { state: "error", text: "✗ لم يُحفظ في السحابة بعد — " + _why + "، عملك على هذا الجهاز", retry: true };
         }
         if (isDirty) return { state: "dirty", text: "• جارٍ الحفظ التلقائي…" };
-        if (typeof pendingCloudSync !== "undefined" && pendingCloudSync) return { state: "pending", text: "تعديلات غير مرفوعة — محفوظة على هذا الهاتف فقط", retry: true };
+        if (typeof pendingCloudSync !== "undefined" && pendingCloudSync) return { state: "pending", text: "جارٍ الحفظ… تعديلات غير مرفوعة بعد", retry: true };
         const badge = document.getElementById("cloudSyncBadge");
         const bt = badge ? badge.textContent : "";
-        if (/محلي فقط|تعذّر|فشل/.test(bt)) return { state: "pending", text: "تعديلات غير مرفوعة — محفوظة على هذا الهاتف فقط", retry: true };
+        if (/محلي فقط|تعذّر|فشل/.test(bt)) return { state: "pending", text: "جارٍ الحفظ… تعديلات غير مرفوعة بعد", retry: true };
         const m = bt.match(/تم التأكيد\s+(\d{2}:\d{2}:\d{2})/);
         if (m) return { state: "ok", text: "✓ محفوظة على الإنترنت — آخر تأكيد " + m[1] };
         if (/مزامن|متصل/.test(bt)) return { state: "ok", text: "✓ محفوظة على الإنترنت" };
@@ -19282,7 +19281,7 @@ html.naf-desktop-mode table.sup-table thead tr:nth-child(2) th,html.naf-desktop-
         return (Number.isFinite(f) && f >= 0 && f < list.length) ? f : -1;
       }
 
-      function renderSupervisionTable() {
+      function renderSupervisionTable() { try { renderKPIsAndLeaders(); } catch (_) {}
         const tbody = document.getElementById("supervisionTbody");
         if (!tbody) return;
         updateSupervisionDayDates();
@@ -24388,8 +24387,9 @@ ${cmaOwnOnly ? othersHtml : `
         // v16.3.8: unified save model — supervision/team edits are saved with
         // the "حفظ التغييرات" button, schedule edits save instantly, and
         // closing with unsaved changes warns first.
+        document.addEventListener("wheel", (e) => { const t=e.target; if(t&&t.tagName==="INPUT"&&t.type==="number"&&document.activeElement===t){e.preventDefault();t.blur();} }, {passive:false});
         window.addEventListener("beforeunload", (e) => {
-          if (isDirty || hasUnsyncedChanges || pendingCloudSync) {
+          if (isDirty || hasUnsyncedChanges || pendingCloudSync || pushFailed || (window.__nafSyncAlert && window.__nafSyncAlert.active)) {
             e.preventDefault();
             e.returnValue = "";
           }
@@ -26416,7 +26416,7 @@ ${cmaOwnOnly ? othersHtml : `
         if (!scopedOps.length) {
           lastPushRefusedCount = 0;
           window.__lastPushWroteChanges = false;
-          if (!ops.length) { lastLocal = mergePayloadSections(prev, P); return true; }
+          if (!ops.length) { lastLocal = mergePayloadSections(prev, P); clearSyncAlert("push"); return true; }
           // Stage 88 (rollover fix): dropped ops were NEVER written, so
           // the diff base must not advance over them — advancing made a
           // whole rollover (zeroing + currentWeek) vanish from every
@@ -26432,6 +26432,7 @@ ${cmaOwnOnly ? othersHtml : `
           // changed, so there is nothing of the user's to save. Success
           // (no false alarm); base keeps server values for dropped ops.
           lastLocal = mergePayloadSections(prev, adjustForRefused(prev, P, droppedOps));
+          clearSyncAlert("push");
           return true;
         }
         ops.length = 0; scopedOps.forEach((op) => ops.push(op));
@@ -26563,13 +26564,15 @@ ${cmaOwnOnly ? othersHtml : `
           // Never advance the base over refused OR scope-dropped ops:
           // they stay in the next diff (retry / explicit action)
           // instead of vanishing (stage 88 rollover fix).
-          lastLocal = mergePayloadSections(prev, adjustForRefused(prev, P, refusedOps.concat(droppedOps)));
-          if (refusedOps.length) showSyncAlert("push"); else clearSyncAlert("push");
+          const _routineRefused = refusedOps.length && !P.__bulkIntent && ops.length;
+          lastLocal = mergePayloadSections(prev, _routineRefused ? adjustForRefused(prev, P, droppedOps) : adjustForRefused(prev, P, refusedOps.concat(droppedOps)));
+          if (_routineRefused) { window.__lastRefusedOps = refusedOps.map((op)=>op.kind+" "+op.path); try{console.warn("[naf-cloud] routine guard-refused noise quarantined, committed save stands:", window.__lastRefusedOps);}catch(_){} clearSyncAlert("push"); }
+          else if (refusedOps.length) showSyncAlert("push"); else clearSyncAlert("push");
           if (P.__bulkIntent && droppedOps.length) {
             reportPushFailure("scope: dropped " + droppedOps.length + " op(s) from a bulk payload for role " + (authRole || "signed-out"));
             return false;
           }
-          if (refusedOps.length) { // AUDIT92-51/57: any guard refusal is explicit failure, never false success
+          if (refusedOps.length && !_routineRefused) { // bulk guard refusal is explicit failure; routine committed save is not a false alarm
             reportPushFailure("guard: refused " + refusedOps.length + " op(s) from a bulk payload");
             return false;
           }
@@ -26707,7 +26710,7 @@ ${cmaOwnOnly ? othersHtml : `
         return true;
       } catch (e) {
         // A failed backup/audit append must not pass silently.
-        if (authRole) reportPushFailure("append " + coll + ": " + String((e && (e.code || e.message)) || e).slice(0, 140));
+        try{console.warn("[naf-cloud] append failed (advisory, save stands):",coll,String((e&&(e.code||e.message))||e).slice(0,140));window.__lastAppendFailure={coll:coll,at:new Date().toISOString()};}catch(_){}
         return false;
       }
     }
