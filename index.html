@@ -8070,6 +8070,21 @@ table.sup-table td.name-cell input{font-size:.8rem !important}
 @media(max-width:640px){#syncStatusBar{max-width:62vw}.tb-brand #weekNumberBadge{width:auto;max-width:132px}}
 @media(min-width:821px){.undo-bar{bottom:calc(16px + env(safe-area-inset-bottom)) !important}table.sup-table tbody tr,table.off-table tbody tr{height:64px}}
 </style>
+
+<style id="undo-chip-20261231">
+/* display only: header-integrated undo chip, never overlays the table */
+.undo-bar{position:relative !important;inset:auto !important;transform:none !important;display:inline-flex;align-items:center;gap:4px;height:36px;max-height:36px;padding:0 4px 0 8px !important;border-radius:999px !important;background:linear-gradient(135deg,#16294d,#0d172b) !important;border:1px solid rgba(227,179,65,.7) !important;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:.72rem !important;line-height:1 !important;max-width:230px;overflow:hidden;flex:0 1 auto;animation:undoChipIn .18s ease-out}
+.undo-bar.hidden{display:none !important}
+.undo-bar .undo-ico{width:20px;height:20px;background:transparent !important;color:#e3b341 !important}
+.undo-bar .undo-text{max-width:82px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e8edf7}
+.undo-bar .undo-btn{min-height:30px !important;padding:0 10px !important;border-radius:999px !important;background:#e3b341 !important;color:#14100a !important;font-weight:800;border:0 !important}
+.undo-bar .undo-close{min-width:28px !important;min-height:36px !important;background:transparent;border:0;color:#9fb0cc;font-size:16px;cursor:pointer;padding:0}
+.undo-bar .undo-progress{position:absolute;bottom:0;right:0;height:2px;background:#e3b341;animation:undoShrink 5s linear forwards}
+@keyframes undoShrink{from{width:100%}to{width:0}}
+@keyframes undoChipIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(max-width:640px){.undo-bar .undo-text{display:none}.undo-bar{max-width:132px}}
+@media(prefers-reduced-motion:reduce){.undo-bar{animation:none}.undo-bar .undo-progress{animation:none;width:100%}}
+</style>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
@@ -17731,10 +17746,10 @@ table.sup-table td.name-cell input{font-size:.8rem !important}
           bar = document.createElement("div");
           bar.id = "undoBar";
           bar.className = "undo-bar hidden";
-          bar.innerHTML = '<span class="undo-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg></span><span class="undo-text"></span><button type="button" class="undo-btn">تراجع</button><button type="button" class="undo-close" aria-label="إغلاق">×</button>';
-          document.body.appendChild(bar);
+          bar.innerHTML = '<span class="undo-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg></span><span class="undo-text"></span><button type="button" class="undo-btn">تراجع</button><button type="button" class="undo-close" aria-label="إغلاق">×</button><span class="undo-progress"></span>';
+          (document.querySelector(".tb-brand") || document.body).appendChild(bar);
         }
-        bar.querySelector(".undo-text").textContent = text;
+        bar.querySelector(".undo-text").textContent = text; bar.title = text; const _up = bar.querySelector(".undo-progress"); if (_up) { _up.style.animation = "none"; void _up.offsetWidth; _up.style.animation = ""; }
         bar.querySelector(".undo-btn").onclick = () => { hideUndoBar(); try { onUndo(); } catch (_) {} };
         const _uc = bar.querySelector(".undo-close"); if (_uc) _uc.onclick = hideUndoBar;
         bar.classList.remove("hidden");
