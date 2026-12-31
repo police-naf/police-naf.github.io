@@ -3277,7 +3277,7 @@
     body.viewer-mode:not(.theme-dark) .tb-chips .badge, body.theme-light .tb-chips .badge { background: #17181a; border-color: #2e3133; color: #c8c9cb; }
     .tb-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
     .tb-actions .drawer-btn {
-      width: 40px; height: 40px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+      width: 40px; height: 40px; border-radius: 8px; align-items: center; justify-content: center;
       background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-main); font-size: 1rem; cursor: pointer;
     }
     body.viewer-mode:not(.theme-dark) .tb-actions .drawer-btn, body.theme-light .tb-actions .drawer-btn { background: #17181a; border-color: #2e3133; color: #ffffff; }
@@ -8126,11 +8126,7 @@ body.viewer-mode #syncStatusBar{display:none !important}
 @media(min-width:821px){.undo-bar{bottom:calc(16px + env(safe-area-inset-bottom)) !important}}
 @media(prefers-reduced-motion:reduce){.undo-bar,.undo-bar.hidden{transition:none}}
 </style>
-<style id="menu-btn-phone-fix-20261231">
-/* display only: top menu button desktop-only; phone uses bottom menu */
-html body .top-header .tb-actions #drawerBtn{display:none !important}
-@media (min-width:821px){html body .top-header .tb-actions #drawerBtn:not(.hidden):not([hidden]){display:inline-flex !important}}
-</style></head>
+</head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
     <div id="splashScreen" class="splash-screen" aria-hidden="true">
@@ -32172,7 +32168,7 @@ body .top-header #loginBtn{
  background-image:linear-gradient(135deg,#1E6BFF,#0B3D91)!important;color:#fff!important;
  border:1px solid rgba(245,196,81,.65)!important;
  box-shadow:0 6px 16px -8px rgba(30,107,255,.8),inset 0 1px 0 rgba(255,255,255,.25)!important}
-body .top-header #themeToggleBtn,body .top-header #drawerBtn:not(.hidden),body .top-header #headerLogoutBtn:not(.hidden),body .top-header #cmdkBtn:not(.hidden){width:auto!important;min-width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;
+body .top-header #themeToggleBtn,body .top-header #headerLogoutBtn:not(.hidden),body .top-header #cmdkBtn:not(.hidden){width:auto!important;min-width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;
  padding:0!important;border-radius:10px!important;display:inline-flex!important;
  align-items:center!important;justify-content:center!important;
  background:rgba(199,210,224,.10)!important;color:inherit!important;
@@ -34450,7 +34446,7 @@ body .tb-actions{gap:4px !important;flex-wrap:nowrap !important}
 body .tb-actions #headerLogoutBtn,body .tb-actions #themeToggleBtn,body .tb-actions #drawerBtn{
   width:44px !important;height:44px !important;min-width:44px !important;max-width:44px !important;
   flex:0 0 44px !important;padding:2px !important;border-radius:50% !important;
-  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  align-items:center;justify-content:center;box-sizing:border-box;
   background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.14),rgba(255,255,255,.05) 70%) !important;
   border:1px solid rgba(255,255,255,.14) !important;color:#dbe6fb !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important;
@@ -34535,8 +34531,7 @@ body.theme-light .mobile-bottom-nav .mbn-item.active svg,body.viewer-mode:not(.t
 
 /* --- PR41 fixes: circular logout/theme/drawer (specificity root cause) --- */
 html body .top-header .tb-actions #headerLogoutBtn:not(.hidden),
-html body .top-header .tb-actions #themeToggleBtn,
-html body .top-header .tb-actions #drawerBtn:not(.hidden){
+html body .top-header .tb-actions #themeToggleBtn{
   width:44px !important;height:44px !important;min-width:44px !important;max-width:44px !important;
   min-height:44px !important;flex:0 0 44px !important;padding:2px !important;
   border-radius:50% !important;aspect-ratio:1/1 !important;
