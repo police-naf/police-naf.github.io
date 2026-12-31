@@ -72,8 +72,8 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cairo:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" /></noscript>
   <title>Police Glendale NAF — نتائج الأسبوع</title>
   <link rel="icon" href="favicon.ico?v=20261219-logo2" sizes="16x16 32x32 48x48" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=20261219-logo2" />
@@ -34402,6 +34402,126 @@ body .v21-place img,body .perf-scene img{color:transparent !important}
  window.addEventListener("resize",applyInputMode);
 })();
 </script>
+<style id="topbar-modern-20261231">
+/* Modern top bar — display only. No save/value/rule/account logic.
+   Navy + gold, glass blur, 56px, pill week, circular icon buttons.
+   Save card stays glued centered under the bar; undo untouched. */
+body .top-header{
+  min-height:56px !important;height:56px !important;box-sizing:border-box;
+  padding:0 12px !important;gap:10px !important;flex-wrap:nowrap !important;
+  align-items:center !important;border:0 !important;border-radius:18px !important;
+  background:linear-gradient(180deg,rgba(16,28,54,.78),rgba(9,17,35,.72)) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 10px 30px rgba(2,6,18,.45),inset 0 1px 0 rgba(255,255,255,.08) !important;
+  overflow:visible !important;transition:background .18s ease,box-shadow .18s ease;
+}
+body .top-header::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(227,179,65,.15) 18%,#e3b341 50%,rgba(227,179,65,.15) 82%,transparent);
+  pointer-events:none}
+body .tb-brand{gap:9px !important;flex-wrap:nowrap !important;min-width:0}
+body .tb-brand .brand-logo-img{width:34px !important;height:34px !important;flex:0 0 34px;
+  object-fit:contain;border:0 !important;background:none !important;
+  filter:drop-shadow(0 0 10px rgba(227,179,65,.55)) drop-shadow(0 2px 6px rgba(0,0,0,.5)) !important}
+body .tb-names .brand-title{font-family:'Cairo','Tajawal','IBM Plex Sans Arabic',sans-serif;
+  font-size:14px !important;font-weight:800 !important;color:#f4f7ff !important;letter-spacing:.2px}
+body .tb-sub{font-size:10.5px !important;color:#93a5c4 !important}
+/* week pill */
+body .tb-brand #weekNumberBadge{
+  position:relative;display:inline-flex !important;align-items:center;gap:7px;
+  height:38px;min-height:38px !important;width:auto !important;min-width:0 !important;
+  padding:0 14px 0 12px !important;border-radius:999px !important;white-space:nowrap;
+  font-family:'Cairo','Tajawal','IBM Plex Sans Arabic',sans-serif;
+  font-size:13.5px !important;font-weight:800 !important;color:#f7e7bd !important;
+  background:linear-gradient(180deg,rgba(227,179,65,.20),rgba(227,179,65,.08)) !important;
+  border:1px solid rgba(227,179,65,.55) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 14px rgba(227,179,65,.16) !important;
+  transition:transform .16s ease,background .16s ease,box-shadow .16s ease}
+body .tb-brand #weekNumberBadge::before{content:"";width:8px;height:8px;border-radius:50%;
+  background:#34d399;box-shadow:0 0 0 0 rgba(52,211,153,.55);flex:0 0 8px;
+  animation:nafWeekPulse 2.2s ease-out infinite}
+@keyframes nafWeekPulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+body .tb-brand #weekNumberBadge:active{transform:scale(.96)}
+/* circular icon buttons: 40 visual, 44 touch via padding box */
+body .tb-actions{gap:4px !important;flex-wrap:nowrap !important}
+body .tb-actions #headerLogoutBtn,body .tb-actions #themeToggleBtn,body .tb-actions #drawerBtn{
+  width:44px !important;height:44px !important;min-width:44px !important;max-width:44px !important;
+  flex:0 0 44px !important;padding:2px !important;border-radius:50% !important;
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.14),rgba(255,255,255,.05) 70%) !important;
+  border:1px solid rgba(255,255,255,.14) !important;color:#dbe6fb !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important;
+  transition:transform .16s ease,background .16s ease,color .16s ease,border-color .16s ease}
+body .tb-actions #headerLogoutBtn svg,body .tb-actions #themeToggleBtn svg,body .tb-actions #drawerBtn svg{
+  width:19px;height:19px;stroke-width:1.9}
+body .tb-actions #headerLogoutBtn:hover,body .tb-actions #themeToggleBtn:hover,body .tb-actions #drawerBtn:hover{
+  color:#f0c35c !important;border-color:rgba(227,179,65,.55) !important}
+body .tb-actions #headerLogoutBtn:active,body .tb-actions #themeToggleBtn:active,body .tb-actions #drawerBtn:active{transform:scale(.92)}
+body .tb-actions #headerLogoutBtn:focus-visible,body .tb-actions #themeToggleBtn:focus-visible,
+body .tb-brand #weekNumberBadge:focus-visible{outline:2px solid #e3b341;outline-offset:2px}
+/* chips/date/clock join the language, no beige anywhere in the bar */
+body .top-header .badge,body .top-header #liveDateBadge,body .top-header #liveClockBadge{
+  border-color:rgba(147,165,196,.35) !important;background:rgba(255,255,255,.06) !important;color:#c7d4ee !important}
+body .top-header #loginBtn{height:40px;border-radius:999px !important;padding:0 18px !important;
+  font-family:'Cairo','Tajawal',sans-serif;font-weight:800 !important;
+  background:linear-gradient(180deg,#f0c35c,#d9a62e) !important;color:#231a04 !important;border:0 !important;
+  box-shadow:0 6px 18px rgba(227,179,65,.30) !important;transition:transform .16s ease}
+body .top-header #loginBtn:active{transform:scale(.96)}
+/* save card: same glued centered card, modern glass-gold language */
+#syncStatusBar{border-radius:0 0 14px 14px !important;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  font-family:'Cairo','Tajawal','IBM Plex Sans Arabic',sans-serif}
+#syncStatusBar[data-state="pending"],#syncStatusBar[data-state="dirty"]{
+  background:rgba(16,28,54,.88) !important;color:#f5cf6b !important;border-color:rgba(227,179,65,.6) !important}
+#syncStatusBar[data-state="ok"]{background:rgba(8,42,28,.88) !important;color:#7ee2a8 !important}
+/* bottom nav: same language, gold active, no blue square */
+body .mobile-bottom-nav{
+  background:linear-gradient(180deg,rgba(16,28,54,.82),rgba(9,17,35,.88)) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+  border-top:1px solid rgba(227,179,65,.35) !important;
+  box-shadow:0 -10px 30px rgba(2,6,18,.4) !important}
+body .mobile-bottom-nav .mbn-item{color:#93a5c4 !important;border-radius:14px !important;
+  transition:color .16s ease,background .16s ease,transform .16s ease}
+body .mobile-bottom-nav .mbn-item svg{stroke-width:1.9}
+body .mobile-bottom-nav .mbn-item.active{color:#f0c35c !important;
+  background:linear-gradient(180deg,rgba(227,179,65,.22),rgba(227,179,65,.08)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important;font-weight:800}
+body .mobile-bottom-nav .mbn-item.active svg{color:#f0c35c !important;stroke:#f0c35c !important}
+body .mobile-bottom-nav .mbn-item:active{transform:scale(.94)}
+/* light mode: white-grey glass, same gold, no pale blue, no beige */
+body.theme-light .top-header,body.viewer-mode:not(.theme-dark) .top-header{
+  background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(243,244,246,.78)) !important;
+  box-shadow:0 10px 28px rgba(15,23,42,.10),inset 0 1px 0 #fff !important}
+body.theme-light .tb-names .brand-title,body.viewer-mode:not(.theme-dark) .tb-names .brand-title{color:#14213d !important}
+body.theme-light .tb-sub,body.viewer-mode:not(.theme-dark) .tb-sub{color:#64748b !important}
+body.theme-light .tb-brand #weekNumberBadge,body.viewer-mode:not(.theme-dark) .tb-brand #weekNumberBadge{
+  color:#7c5a08 !important;background:linear-gradient(180deg,rgba(227,179,65,.26),rgba(227,179,65,.12)) !important;
+  border-color:rgba(185,138,26,.55) !important}
+body.theme-light .tb-actions #headerLogoutBtn,body.theme-light .tb-actions #themeToggleBtn,
+body.theme-light .tb-actions #drawerBtn,body.viewer-mode:not(.theme-dark) .tb-actions #headerLogoutBtn,
+body.viewer-mode:not(.theme-dark) .tb-actions #themeToggleBtn,body.viewer-mode:not(.theme-dark) .tb-actions #drawerBtn{
+  background:radial-gradient(circle at 50% 38%,#fff,rgba(241,245,249,.7) 72%) !important;
+  border-color:rgba(100,116,139,.28) !important;color:#334155 !important;
+  box-shadow:0 3px 10px rgba(15,23,42,.08),inset 0 1px 0 #fff !important}
+body.theme-light .top-header .badge,body.viewer-mode:not(.theme-dark) .top-header .badge{
+  background:rgba(255,255,255,.75) !important;border-color:rgba(100,116,139,.3) !important;color:#475569 !important}
+body.theme-light .mobile-bottom-nav,body.viewer-mode:not(.theme-dark) .mobile-bottom-nav{
+  background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(243,244,246,.9)) !important;
+  border-top-color:rgba(185,138,26,.4) !important;box-shadow:0 -10px 28px rgba(15,23,42,.08) !important}
+body.theme-light .mobile-bottom-nav .mbn-item,body.viewer-mode:not(.theme-dark) .mobile-bottom-nav .mbn-item{color:#64748b !important}
+body.theme-light .mobile-bottom-nav .mbn-item.active,body.viewer-mode:not(.theme-dark) .mobile-bottom-nav .mbn-item.active{
+  color:#8a6508 !important;background:linear-gradient(180deg,rgba(227,179,65,.30),rgba(227,179,65,.14)) !important}
+body.theme-light .mobile-bottom-nav .mbn-item.active svg,body.viewer-mode:not(.theme-dark) .mobile-bottom-nav .mbn-item.active svg{
+  color:#8a6508 !important;stroke:#8a6508 !important}
+@media (max-width:480px){
+  body .tb-names{display:none !important}
+  body .tb-brand #weekNumberBadge{font-size:13px !important;padding:0 12px 0 10px !important}
+}
+@media (prefers-reduced-motion:reduce){
+  body .top-header,body .tb-brand #weekNumberBadge,body .tb-actions #headerLogoutBtn,
+  body .tb-actions #themeToggleBtn,body .mobile-bottom-nav .mbn-item{transition:none !important}
+  body .tb-brand #weekNumberBadge::before{animation:none !important}
+}
+</style>
 </body>
 
 
