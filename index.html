@@ -11,6 +11,39 @@
   window.__NAF_BUILD__="v2.1.0";
 }catch(_){}})();
 </script>
+<script id="naf-nostudio-early">
+/* Owner 2026-12-31: academy/studio flashed in the cockpit then vanished.
+   Root: hiding was gated on body.studio-allowed, added only after async
+   Auth resolved, while nav builders rendered the entry unconditionally.
+   Decide synchronously in <head> from the stored session the app itself
+   restores, so the entry is never painted in the cockpit. The auth
+   callback in studio-visibility removes the gate if the stored session
+   proves stale (viewer/other role), so nobody loses the academy. */
+(function(){try{
+  var ui=sessionStorage.getItem("glendale_active_role")||"";
+  var rem="";
+  if(!ui){try{rem=(JSON.parse(localStorage.getItem("glendale_remembered_session_v1")||"{}")||{}).role||""}catch(_){}}
+  var flag=sessionStorage.getItem("naf_studio_allowed")||"";
+  if(ui==="COL1"||rem==="COL1"||(!ui&&flag))
+    document.documentElement.classList.add("naf-nostudio");
+}catch(_){}})();
+</script>
+<style id="naf-nostudio-css">
+/* Studio deleted from cockpit (owner 2026-12-31): academy entry renamed
+   «استوديو» for COL1/MEDIA1 must never paint there. One rule, in head;
+   viewer and every other role keep the full academy. Entries only,
+   zero data deletion. */
+html.naf-nostudio .nu-nav-item[data-nu="academy"],
+html.naf-nostudio .v230-nav-item[data-v230="academy"],
+html.naf-nostudio [data-goto-tab="academy"],
+html.naf-nostudio #tabAcademy,
+html.naf-nostudio #drawerStudioBtn,
+html.naf-nostudio .hm-card:has([data-go="academy"]),
+html.naf-nostudio .nu-sheet-item[data-sheet-key="drawerStudioBtn"],
+html.naf-nostudio #ac-tabs [data-tab="studio"],
+html.naf-nostudio #tabs [data-tab="studio"],
+html.naf-nostudio #ac-s-studio,html.naf-nostudio #s-studio{display:none!important}
+</style>
 <!--
   Police Glendale NAF — week results (V1.3.1, ~16,660 lines, single HTML file, NO API).
   Index (approximate line ranges — they shift as the file grows):
@@ -29821,7 +29854,7 @@ function init(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);
 else init();
-setInterval(function(){if(document.body.classList.contains("home-mode"))refresh();var a=document.querySelector('.mobile-bottom-nav [data-goto-tab="academy"]');if(a&&a.style.display==="none")a.style.display="";if(a)a.classList.remove("hidden");},1500);
+setInterval(function(){if(document.body.classList.contains("home-mode"))refresh();},1500);
 window.__goHome=goHome;
 })();
 </script>
@@ -29986,8 +30019,17 @@ function sync(){
 document.addEventListener("naf-media-login",function(){setFlag(true);dispatched=true;sync()});
 document.addEventListener("click",function(e){
  var t=e.target.closest&&e.target.closest("#logoutBtn,#headerLogoutBtn,#ac-stLogout,#stLogout");
- if(t){setFlag(false);dispatched=false;setTimeout(sync,50)}
+ if(t){setFlag(false);dispatched=false;document.documentElement.classList.remove("naf-nostudio");setTimeout(sync,50)}
 },true);
+var prevAuthCb=window.__nafAuthStateChanged;
+window.__nafAuthStateChanged=function(r){
+ if(prevAuthCb)prevAuthCb(r);
+ try{
+  var keep=r==="COL1"||(!r&&!!uid()&&flag()===uid());
+  document.documentElement.classList.toggle("naf-nostudio",keep);
+ }catch(_){}
+ requestAnimationFrame(sync);
+};
 sync();
 new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:["class"]});
 setInterval(sync,1000);
@@ -34549,20 +34591,7 @@ html body .top-header .tb-brand #weekNumberBadge{
     font-size:12.5px !important;padding:0 11px !important;gap:6px !important;height:38px !important}
 }
 
-/* --- studio removed from cockpit (staff) — entries only, zero data --- */
-html body.studio-allowed .nu-nav-item[data-nu="academy"],
-html body.studio-allowed .mobile-bottom-nav [data-goto-tab="academy"],
-html body.studio-allowed #tabAcademy,
-html body.studio-allowed #drawerStudioBtn,
-html body.studio-allowed .drawer-item[data-goto-tab="academy"],
-html body.studio-allowed .hm-card:has([data-go="academy"]),
-html body.studio-only .nu-nav-item[data-nu="academy"],
-html body.studio-only .mobile-bottom-nav [data-goto-tab="academy"],
-html body.studio-only #drawerStudioBtn,
-html body.studio-allowed .nu-sheet-item[data-sheet-key="drawerStudioBtn"],
-html body.studio-allowed #ac-tabs [data-tab="studio"],
-html body.studio-allowed #tabs [data-tab="studio"],
-html body.studio-allowed #ac-s-studio,html body.studio-allowed #s-studio{display:none !important}
+/* studio-hiding rule lives once in <head> (#naf-nostudio-css) */
 
 /* --- bottom bar: same glass navy + gold identity as top bar --- */
 html body.nav-unified .nu-nav,html body.viewer-mode.v230 .v230-nav,html body .mobile-bottom-nav{
