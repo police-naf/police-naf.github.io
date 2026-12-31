@@ -8085,6 +8085,27 @@ table.sup-table td.name-cell input{font-size:.8rem !important}
 @media(max-width:640px){.undo-bar .undo-text{display:none}.undo-bar{max-width:132px}}
 @media(prefers-reduced-motion:reduce){.undo-bar{animation:none}.undo-bar .undo-progress{animation:none;width:100%}}
 </style>
+
+<style id="save-slide-20261231">
+/* display only v2: slides down inside the top header AND slides back in.
+   v1 vanished instantly on hide (display:none) and shifted content in one jump;
+   v2 keeps the bar rendered but collapsed, so height/margin/opacity transition
+   smoothly in both directions. Never overlays rows. Save logic untouched. */
+.tb-brand{flex-wrap:wrap !important}
+#syncStatusBar{order:99;flex:1 1 100%;max-width:none !important;width:100%;height:38px;justify-content:center;border-radius:10px;font-size:13.5px;font-weight:800;padding:4px 10px;overflow:hidden;opacity:1;visibility:visible;transition:height .38s cubic-bezier(.2,.9,.25,1),margin-top .38s cubic-bezier(.2,.9,.25,1),padding-top .38s,padding-bottom .38s,opacity .3s,visibility 0s}
+#syncStatusBar.hidden{display:inline-flex !important;height:0 !important;margin-top:-6px;padding-top:0 !important;padding-bottom:0 !important;border-width:0 !important;opacity:0;visibility:hidden;pointer-events:none;transition:height .38s cubic-bezier(.2,.9,.25,1),margin-top .38s cubic-bezier(.2,.9,.25,1),padding-top .38s,padding-bottom .38s,opacity .3s,visibility 0s linear .38s}
+#syncStatusBar[data-state="ok"]{background:rgba(22,101,52,.92) !important;color:#dcfce7 !important;border:1px solid #22c55e}
+#syncStatusBar[data-state="pending"],#syncStatusBar[data-state="dirty"]{background:rgba(120,83,9,.92) !important;color:#fef3c7 !important;border:1px solid #e3b341}
+#syncStatusBar[data-state="error"]{background:rgba(127,29,29,.95) !important;color:#fee2e2 !important;border:2px solid #ef4444}
+#syncStatusBar .ssb-retry{min-height:30px;padding:2px 12px;border-radius:999px;font-weight:800}
+@media(prefers-reduced-motion:reduce){#syncStatusBar,#syncStatusBar.hidden{transition:none}}
+</style>
+<script id="save-slide-text-20261231">
+/* display only: shorten the status label; save logic untouched */
+(function(){function short(t){var m=t.match(/(\d{2}:\d{2})/);if(t.indexOf("محفوظة على الإنترنت")>=0)return "✓ تم الحفظ"+(m?" "+m[1]:"");if(t.indexOf("جارٍ الحفظ")>=0)return "جارٍ الحفظ…";if(t.indexOf("لم يُحفظ")>=0)return t.split("،")[0].replace("في السحابة بعد","");return t}
+function fix(){var el=document.querySelector("#syncStatusBar .ssb-text");if(!el)return;var v=short(el.textContent||"");if(v&&v!==el.textContent)el.textContent=v}
+new MutationObserver(fix).observe(document.documentElement,{subtree:true,childList:true,characterData:true});document.addEventListener("DOMContentLoaded",fix);})();
+</script>
 </head>
 <body>
     <!-- Splash screen (v16.3.22) — loading screen like the OneState promo page -->
